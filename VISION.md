@@ -4,6 +4,7 @@ Fourier is a musical instrument you can immediately play, an interactive science
 
 | Destination | Purpose | Examples |
 | --- | --- | --- |
+| Instruments | Build and play a sound as an editable instrument | Sample patches, Synth 01 and Acid |
 | Rack | Combine instruments and hear how layers, automation and effects shape an arrangement | Independent acid, Synth 01, percussion and sample lanes |
 | Reconstructions | Rebuild an interesting musical sound, one audible change at a time | Acid bass from an original sequence and a resonant mono voice |
 | Playground | Make a sound, change it, make something with it | Remix a voice, build a beat, shape a tone |
@@ -32,3 +33,20 @@ Keep native Web Audio, TypeScript, local processing and static hosting. The desi
 Components → Sound → Processing → Instrument → Rack → Track are levels of abstraction, not difficulty levels or mandatory lessons. Enter at any layer and move in either direction. Construction takes a raw sound through processing into a playable instrument and a musical arrangement; deconstruction isolates a layer of a finished track and traces it back to its source and processing. Every layer should be independently explorable, with meaningful Inspect, Modify, Save, Combine and Compare actions where applicable.
 
 Distinguish instrument definitions (sound generation and controls), reusable patches (configuration and source assets), and rack instances (independent patch state, sequence, routing and lifecycle). A local user instrument library should make creations reusable and editable, with explicit saving, provenance and export. Preserve source assets and processing history where practical. Recordings remain ephemeral unless explicitly saved. Reconstructions are editable examples of the same model, not a separate engine. Future circuit and hardware modules extend this learning flow rather than introducing isolated applications.
+
+## Learning through instruments
+
+Playground starts with a sound. Laboratory makes a comparison repeatable
+and explains the mechanism. Instruments gives playing and shaping priority.
+Rack puts an independent instrument in a musical pattern and arrangement.
+Reconstructions begin with a sound worth investigating and let listeners
+trace it back through these layers.
+
+Explain behaviour before terminology. Intuition asks what the ear hears,
+Science explains the change, and Engineering exposes the signal path and
+math. Open any layer independently. When a musical control can show its
+result, use audio and measured or computed signal data alongside a
+keyboard-accessible graph or precise field. Reveal technical and management
+details as needed. Use the same controls and coral, ivory and near-black
+palette across destinations. Keep keyboard access and touch targets usable
+in portrait and landscape.

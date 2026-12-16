@@ -191,3 +191,22 @@ The 16-step grid can keep touch targets large by scrolling the bar within
 its own container. A pitch selector alongside the piano roll reaches notes
 outside the visible octave and exposes exact pitch and articulation. Both
 the grid and the existing text editor update the same validated pattern.
+
+## Learning through instrument controls · #78
+
+Using a fixed source and repeatable key-up makes the comparisons easier to
+hear. A static frequency response describes the base biquad and differs
+from the moving response during an Acid pulse or Synth 01 modulation.
+The opening-door comparison makes that difference audible and gives the
+listener a reason to try Rack cutoff automation.
+
+Chromium with a simulated microphone exercised capture, denial, cancellation
+and track release. The end-to-end check saved a recording, reopened it after
+reload, trimmed it in Microscope, transformed it with grains, and followed
+the original from its sample patch. Synth 01 and Acid were saved and
+recalled separately with edited cutoff settings. All three patch types
+entered Rack and the sample pattern was edited on the piano roll. Local
+sound count and PCM budgets rejected excess entries. Desktop, mobile portrait
+and mobile landscape captures measured no document overflow at 1440 × 900,
+390 × 844 and 844 × 390. Physical microphone and listening checks, Safari
+and real touch interaction still need human review.

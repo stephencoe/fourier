@@ -35,3 +35,13 @@ Offline Chromium renders verified 440 Hz for A4, audible output and silent tails
 The sequenced mono voice shares Synth 01’s MIDI-to-frequency conversion, native saw and square oscillators, short parameter smoothing and low-pass biquad approach. Its single voice accepts absolute audio timestamps so scheduling a future note cannot steal an interactive voice or overwrite unrelated automation. A fixed output ceiling also bounds dry playback at maximum resonance. The clock looks ahead 75 ms. An underrun restarts from step one instead of submitting a batch of late notes.
 
 A constant source controls filter detune in cents. Accents increase amplitude and send a larger, faster-decaying filter pulse. A slide belongs to the outgoing step and ties the gate only to a following pitched step within the bar. The destination pitch ramps exponentially in Hz. The incoming step preserves the existing cutoff envelope unless it has an accent. These rules approximate an acid articulation, with explicit independent controls where an analogue circuit may couple or accumulate changes.
+
+### Listening comparisons
+
+The envelope disclosure compares piano-like, organ-like, bowed and current
+gain shapes with a triangle oscillator. Its graph shows the configured
+linear segments and an example key-up at 0.8 seconds. The filter disclosure
+uses the browser biquad's static frequency response. Filter A/B compares the
+same local phrase with the filter bypassed and at its base settings.
+The opening-door example sweeps a low-pass cutoff over that phrase. Rack
+cutoff automation can apply the same idea to a track in an arrangement.

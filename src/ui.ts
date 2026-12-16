@@ -89,9 +89,11 @@ export function player(
     volume.gain.setTargetAtTime(0, t, 0.005);
     current.stop(t + 0.03);
     current = undefined;
+    noteRelease = undefined;
     status.textContent = "Stopped";
   }
   let started = 0;
+  let noteRelease: (() => void) | undefined;
   function play(preview?: Float32Array, offset = 0, speed = 1) {
     stop();
     try {
@@ -117,6 +119,7 @@ export function player(
       }
       const gain = volume;
       const filter = articulation && ac.createBiquadFilter();
+      const ceiling = articulation && ac.createWaveShaper();
       if (filter && articulation) {
         filter.type = sampleFilters[articulation.mode];
         filter.frequency.value = articulation.cutoff;
@@ -125,14 +128,33 @@ export function player(
         gain.gain.cancelScheduledValues(t);
         sampleEnvelope(gain.gain, { ...articulation, release }, t, duration - release, level * .65);
         source.connect(filter).connect(gain);
+        const gate = duration - release;
+        noteRelease = () => {
+          const now = ac.currentTime;
+          if (current !== source || now >= t + gate) return;
+          const elapsed = Math.max(0, now - t);
+          const { attack, decay, sustain } = articulation;
+          const atRelease = elapsed < attack ? elapsed / attack :
+            1 - (1 - sustain) * Math.min(1, (elapsed - attack) / decay);
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setValueAtTime(level * .65 * atRelease, now);
+          const end = Math.min(t + duration, now + articulation.release);
+          gain.gain.linearRampToValueAtTime(0, end);
+          source.stop(end);
+        };
       } else source.connect(gain);
-      gain.connect(ac.destination);
+      if (ceiling) {
+        ceiling.curve = Float32Array.from({ length: 257 }, (_, i) => Math.min(.14, Math.max(-.14, i / 128 - 1)));
+        gain.connect(ceiling).connect(ac.destination);
+      } else gain.connect(ac.destination);
       source.onended = () => {
         source.disconnect();
         gain.disconnect();
         filter?.disconnect();
+        ceiling?.disconnect();
         if (current === source) {
           current = undefined;
+          noteRelease = undefined;
           status.textContent = "Finished";
         }
       };
@@ -158,6 +180,7 @@ export function player(
   }, { signal: routeSignal() });
   return {
     stop,
+    release: () => { if (noteRelease) noteRelease(); else stop(); },
     play,
     phase: () =>
       current?.loop && current.buffer

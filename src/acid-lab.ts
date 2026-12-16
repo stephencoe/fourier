@@ -1,3 +1,4 @@
+import { bindFilterLesson, filterLesson } from "./sound-lessons.js";
 import { patternEditor } from "./pattern-editor.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
@@ -78,7 +79,7 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
     <details><summary>Pattern</summary><div id="acid-pattern-editor"></div><details><summary>Precise pattern text</summary>
     <label>16 steps (MIDI notes)<textarea id="acid-pattern" rows="2" aria-describedby="acid-help">${initialPattern}</textarea></label>
     <p id="acid-help">Use a dot for a rest, ! for an accent and ~ to slide into the next note. Valid edits apply to upcoming steps. Invalid edits keep the last playable pattern.</p>
-    </details></details><div class="synth-controls">
+    </details></details>${filterLesson}<div class="synth-controls">
       ${chart("acid-pitch", "Pitch · one bar, rests at bottom")}
       ${chart("acid-gate", "Gate · one bar")}
       ${chart("acid-cutoff", "Estimated cutoff · one bar")}
@@ -150,6 +151,7 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
       for (const [id] of ranges) patch[id] = value(id);
     }
     voice?.update(patch);
+    filterDemo?.draw();
     if (reconstruction) return;
     try {
       steps = parseAcidPattern(input.value);
@@ -298,6 +300,8 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
     $<HTMLInputElement>("bpm").value = String(resume.bpm);
     input.value = resume.sequence;
   }
+  const filterDemo = reconstruction ? undefined : bindFilterLesson(() => ({ ...patch, mode: "lowpass", bypass: !patch.filter }), stop);
+  $("play").addEventListener("click", () => filterDemo?.stop(), { capture: true });
   if (!reconstruction) {
     const refreshPattern = patternEditor($("acid-pattern-editor"), "acid", input.value, text => {
       input.value = text;

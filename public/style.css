@@ -601,3 +601,5 @@ html { scroll-padding-top: 5rem; }
 .pattern-grid button:nth-child(17n + 10),
 .pattern-grid button:nth-child(17n + 14) { border-left-width: 3px; }
 .pattern-grid button[aria-pressed="true"] { background: #3a2520; color: #fff2df; }
+
+#envelope-curve, #filter-curve { width: 100%; max-width: 640px; height: auto; }

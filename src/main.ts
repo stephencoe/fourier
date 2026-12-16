@@ -119,7 +119,7 @@ function render() {
   }
 
   const transfer = workspace();
-  if (transfer) {
+  if (transfer && !main.querySelector(".sound-picker")) {
     const actions = document.createElement("div");
     actions.className = "row";
     actions.id = "shared-actions";

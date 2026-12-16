@@ -1,3 +1,4 @@
+import { bindEnvelopeLesson, bindFilterLesson, envelopeLesson, filterLesson } from "./sound-lessons.js";
 import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
 import { makeInstrument } from "./patch-ui.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
@@ -31,6 +32,8 @@ export function synthInstrument(workbench = false) {
     patch = next;
     engine?.update(next);
     for (const binding of bindings) binding();
+    envelopeDemo.draw();
+    filterDemo.draw();
   }
   function edit(change: (next: SynthPatch) => void) {
     const next = structuredClone(patch);
@@ -123,12 +126,14 @@ export function synthInstrument(workbench = false) {
           ${range("synth-resonance", "Resonance", 0.3, 14, 0.1, "", p => p.filter.resonance, (p, v) => p.filter.resonance = v)}
           ${range("synth-filter-env", "Envelope depth", -3600, 3600, 10, " ¢", p => p.filter.envelope, (p, v) => p.filter.envelope = v)}
         </fieldset>
+        ${filterLesson}
         <fieldset class="synth-section"><legend>Shape · Envelope</legend>
           ${(["attack", "decay", "sustain", "release"] as const).map(key => range("synth-" + key,
             key[0].toUpperCase() + key.slice(1), key === "sustain" ? 0 : 0.008,
             key === "sustain" ? 1 : 2, key === "sustain" ? 0.01 : 0.001, key === "sustain" ? "" : " s",
             p => p.envelope[key], (p, v) => p.envelope[key] = v)).join("")}
         </fieldset>
+        ${envelopeLesson}
         <fieldset class="synth-section"><legend>Modulate</legend>
           ${choice("synth-lfo", "LFO waveform", waveforms, p => p.lfo.wave, (p, v) => p.lfo.wave = v)}
           ${range("synth-rate", "Rate", 0.1, 24, 0.01, " Hz", p => p.lfo.rate, (p, v) => p.lfo.rate = v)}
@@ -185,6 +190,8 @@ export function synthInstrument(workbench = false) {
     plot("synth-spectrum", spectrum, true);
   }
   function noteOn(token: string, note: number) {
+    envelopeDemo.stop();
+    filterDemo.stop();
     try {
       if (!engine) {
         ac = context();
@@ -212,6 +219,8 @@ export function synthInstrument(workbench = false) {
       status.textContent = "Audio could not start.";
     }
   }
+  const envelopeDemo = bindEnvelopeLesson(() => patch.envelope, () => { clearKeys(); filterDemo.stop(); });
+  const filterDemo = bindFilterLesson(() => patch.filter, () => { clearKeys(); envelopeDemo.stop(); });
   const clearKeys = bindKeyboard($("synth-keys"), () => Number(octave.value), signal, noteOn,
     token => {
       engine?.noteOff(token);
