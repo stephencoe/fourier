@@ -1,4 +1,5 @@
 import { acidPatch, acidPattern, articulation, createAcid, parseAcidPattern, sixteenth, type AcidPatch } from "./acid.js";
+import { createRack, rackSettings, type RackSettings } from "./rack.js";
 import { stepClock } from "./step-clock.js";
 import { $, chart, context, labels, onRouteExit, plot, routeSignal, slider, transport, value } from "./ui.js";
 
@@ -12,9 +13,11 @@ const ranges = [
   ["drive", "Drive", 1, 6, 0.1],
 ] as const;
 
-export function acidLab() {
+export function acidLab(rackMode = false) {
+  let rack: ReturnType<typeof createRack> | undefined;
+  let mixer: RackSettings = { ...rackSettings };
   $("content").innerHTML = `
-    <h1>Acid Laboratory</h1>
+    <h1>${rackMode ? "Rack" : "Acid Laboratory"}</h1>
     <p>Start the loop, then sweep cutoff and resonance.</p>
     ${transport}<button id="acid-reset">Reset</button>
     <div class="row">
@@ -25,13 +28,24 @@ export function acidLab() {
     <div class="row">
       ${(["filter", "accents", "slides"] as const).map(id => `<label><input id="${id}" type="checkbox" checked> ${id}</label>`).join("")}
     </div>
+    ${rackMode ? `<fieldset class="synth-section">
+      <legend>Mixer</legend>
+      ${slider("acidLevel", "Acid volume", 0, 1, mixer.acidLevel, 0.01)}
+      ${slider("drumsLevel", "Percussion volume", 0, 1, mixer.drumsLevel, 0.01)}
+      <div class="row"><label><input type="checkbox" id="acidMute"> Mute acid</label>
+      <label><input type="checkbox" id="drumsMute"> Mute percussion</label>
+      <label><input type="checkbox" id="delay"> Dotted eighth delay</label>
+      <label><input type="checkbox" id="saturation" checked> Master saturation</label></div>
+      <button id="rack-settings">Download Rack settings</button>
+      <p>Acid and Loop Machine percussion share the transport. Tempo changes at the next bar.</p>
+    </fieldset>` : ""}
     <label>16 steps (MIDI notes)<textarea id="acid-pattern" rows="2" aria-describedby="acid-help">${acidPattern}</textarea></label>
     <p id="acid-help">Use a dot for a rest, ! for an accent and ~ to slide into the next note. Valid edits apply to upcoming steps. Invalid edits keep the last playable pattern.</p>
     <div class="synth-controls">
       ${chart("acid-pitch", "Pitch · one bar, rests at bottom")}
       ${chart("acid-gate", "Gate · one bar")}
       ${chart("acid-cutoff", "Estimated cutoff · one bar")}
-      ${chart("acid-spectrum", "Output spectrum · 0 to Nyquist")}
+      ${chart("acid-spectrum", rackMode ? "Acid spectrum before mixer · 0 to Nyquist" : "Output spectrum · 0 to Nyquist")}
     </div>
     <details><summary>Why do slides and accents change the groove?</summary>
       <p>A fresh note opens the gate and kicks the cutoff envelope up. An accent increases gain and sends a stronger, faster pulse into the resonant filter. A slide holds the gate into the following step and changes pitch continuously, with no new filter pulse unless that step carries an accent. Rests close the gate and break ties. The bar boundary breaks ties too.</p>
@@ -56,6 +70,13 @@ export function acidLab() {
     };
     for (const [id] of ranges) patch[id] = value(id);
     voice?.update(patch);
+    if (rackMode) {
+      for (const id of ["acidMute", "drumsMute", "delay", "saturation"] as const)
+        mixer[id] = $<HTMLInputElement>(id).checked;
+      mixer.acidLevel = value("acidLevel");
+      mixer.drumsLevel = value("drumsLevel");
+      rack?.update(mixer);
+    }
     try {
       steps = parseAcidPattern(input.value);
       input.setCustomValidity("");
@@ -96,7 +117,9 @@ export function acidLab() {
     stopClock?.();
     stopClock = undefined;
     cancelAnimationFrame(frame);
-    voice?.dispose(context().currentTime);
+    if (rack) rack.dispose(context().currentTime);
+    else voice?.dispose(context().currentTime);
+    rack = undefined;
     voice = undefined;
     status.textContent = "Stopped";
   }
@@ -104,10 +127,17 @@ export function acidLab() {
     if (voice || !input.reportValidity()) return;
     const audio = context();
     const time = audio.currentTime + 0.04;
-    const active = createAcid(audio, audio.destination, patch, time);
+    rack = rackMode ? createRack(audio, audio.destination, patch, mixer, time) : undefined;
+    const active = rack?.acid ?? createAcid(audio, audio.destination, patch, time);
+    const instrument = rack ?? active;
+    let barDuration = sixteenth(value("bpm"));
     voice = active;
-    stopClock = stepClock(audio, time, 16, () => sixteenth(value("bpm")),
-      (index, at, duration) => active.schedule(steps, index, patch, at, duration));
+    stopClock = stepClock(audio, time, 16, index => {
+      if (index === 0 || !rackMode) barDuration = sixteenth(value("bpm"));
+      return barDuration;
+    }, (index, at, duration) => {
+      instrument.schedule(steps, index, patch, at, duration);
+    });
     monitor();
     status.textContent = "Playing";
     void audio.resume().catch(() => {
@@ -124,7 +154,22 @@ export function acidLab() {
     $<HTMLSelectElement>("acid-wave").value = acidPatch.wave;
     for (const id of ["filter", "accents", "slides"]) $<HTMLInputElement>(id).checked = true;
     input.value = acidPattern;
+    if (rackMode) {
+      for (const id of ["acidLevel", "drumsLevel"] as const) $<HTMLInputElement>(id).value = String(rackSettings[id]);
+      for (const id of ["acidMute", "drumsMute", "delay", "saturation"] as const)
+        $<HTMLInputElement>(id).checked = rackSettings[id];
+    }
     update();
+  };
+  if (rackMode) $("rack-settings").onclick = () => {
+    if (!input.reportValidity()) return;
+    const config = { version: 1, bpm: value("bpm"), patch, sequence: input.value.trim(), mixer };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "fourier-rack.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   $("content").oninput = update;
   onRouteExit(stop);
