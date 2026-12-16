@@ -22,3 +22,13 @@ One bar lasts 240 / BPM seconds. Round each onset from the bar origin to avoid a
 Headless Chromium with touch emulation at 320 and 390 px showed no horizontal overflow and about 17 ms between frames at the 95th percentile over 30 frames during playback. This short desktop simulation cannot predict phone thermal throttling or Safari codec support. Test real devices next.
 
 Recording stops after six seconds or on leaving the page. A pending browser permission prompt can outlive Cancel, so discard late grants and stop their tracks. The browser controls whether it remembers permission. No persistent stream is required.
+
+## 005 · Anatomy of a song
+
+At 120 BPM, eight four-beat bars take 16 seconds. The same D Dorian palette (D E F G A B C) connects the parts. Compare the break with the finale. Removing kick and bass changes the apparent weight of the same high textures.
+
+The kick has instantaneous frequency f(t) = 48 + 112 exp(−t/0.032) Hz. Integrating frequency gives phase 2π[48t + 112 × 0.032(1 − exp(−t/0.032))]. Simply multiplying f(t) by t would add an unwanted t f′(t) term to the pitch.
+
+The seven mono tracks at 24 kHz occupy about 10.3 MiB before mixing. Pre-rendering keeps onset timing independent of browser animation. Playback edits rebuild the mix and resume near the same musical position with a short fade. The plots sample the part before mute and solo, once per sixteenth, so they may miss short transients. A 2048-point Hann FFT spans 85 ms. Its 11.7 Hz bins cannot distinguish the string detuning. Try comparing longer windows in a future experiment.
+
+Humanise uses deterministic sine and cosine offsets for timing and velocity. Try listening for changes in kick and bass alignment. A future comparison could separate shared groove timing from independent player variation.

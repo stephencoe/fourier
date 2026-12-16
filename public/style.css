@@ -229,3 +229,58 @@ figcaption {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+.song #matrix,
+.song #notes {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+.song #matrix {
+  grid-template-columns: 40px 40px 72px repeat(8, 1fr);
+}
+.song #position {
+  font: bold 15px monospace;
+  color: #fcb568;
+  margin-bottom: 12px;
+}
+.song #matrix strong {
+  align-self: center;
+}
+.song #matrix button,
+.song #notes button {
+  padding: 0;
+  min-width: 0;
+  background: #203033;
+  color: #eef5ed;
+}
+.song #matrix .filled {
+  background: #58c5aa;
+  color: #101718;
+}
+.song #matrix .quiet {
+  opacity: 0.4;
+}
+.song #matrix .current {
+  border-bottom: 5px solid white;
+}
+.song #matrix [aria-pressed="true"],
+.song #notes [aria-pressed="true"] {
+  background: #fcb568;
+  color: #101718;
+  outline: 2px solid #ffe2c4;
+}
+.song #notes button:nth-child(4n + 1) {
+  border-left: 3px solid #fcb568;
+}
+@media (max-width: 600px) {
+  .song #matrix {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+  }
+  .song #matrix strong {
+    grid-column: span 6;
+  }
+  .song #matrix button {
+    min-height: 36px;
+  }
+}
