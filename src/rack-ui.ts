@@ -202,10 +202,10 @@ export function rackWorkbench() {
         cell.title = `Bar ${Math.floor(step / 16) + 1}, step ${index + 1}, ${!overview ? info : "Active beat"}`;
         if (!overview && note !== null && definition.pitched) {
           cell.style.top = (1 - (note - low) / spread) * (focus ? 60 : 68) + "%";
-          cell.style.width = gate * 100 + "%";
+          cell.style.setProperty("--gate", gate * 100 + "%");
         }
         if (!overview && note === null) cell.classList.add("rest");
-        if (accent && level) cell.classList.add("accent");
+        if (accent && !overview) cell.classList.add("accent");
         if (!overview && level >= 2) cell.textContent = note === null ? "·" : focus ?
           info + (definition.pitched ? " " + Math.round(gate * 100) + "%" : "") : accent ? "!" : tie ? "↗" : "";
         cell.setAttribute("aria-label", cell.title);
