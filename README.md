@@ -17,3 +17,7 @@ Choose Frozen chirp, scrub through the selection and save the three-second mono 
 Tap Play for a demo. Or tap Record, allow microphone access, make a sound and finish within six seconds. Try Surprise me, then save Song WAV. Delete & reset restores Plucks. Selecting another demo replaces your recording.
 
 Use HTTPS or localhost for recording. A browser with MediaRecorder and a compatible decoder is required. If access is blocked, check site permissions or use a demo. Audio stays in memory unless downloaded. Original WAV saves the unprocessed first channel at the lab’s reduced output level.
+
+### 005 · [Anatomy of a song](https://stephencoe.github.io/fourier/#Anatomy)
+
+Choose **Build the song** to hear *After Hours*, an original 16-second funk-pop study. Each column is one bar. Pick Bass in the third column, play from that bar and toggle S to hear how the bass fits the drums. Pick a step, change its pitch, then compare Humanise at 0% and 100%. Reset restores the original score.

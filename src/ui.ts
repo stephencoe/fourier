@@ -69,7 +69,7 @@ export function player(
     $("status").textContent = "Stopped";
   }
   let started = 0;
-  function play(preview?: Float32Array) {
+  function play(preview?: Float32Array, offset = 0) {
     stop();
     try {
       const ac = context();
@@ -99,8 +99,8 @@ export function player(
           $("status").textContent = "Finished";
         }
       };
-      started = ac.currentTime;
-      source.start();
+      started = ac.currentTime - offset;
+      source.start(0, offset);
       current = source;
       $("status").textContent = "Playing";
     } catch {
