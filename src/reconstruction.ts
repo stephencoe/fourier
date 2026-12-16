@@ -33,17 +33,17 @@ export const acidBass: Reconstruction = {
   ],
 };
 
-export const comparisons = ["Oscillator", "Filtered", "Accents and slides", "Processed"] as const;
+export const comparisons = ["Oscillator", "Resonant filter", "Envelope", "Accents & slides", "Full sound"] as const;
 export function comparison(config: Reconstruction, stage: number): Reconstruction {
-  const full = stage === 3;
+  const full = stage === 4;
   return {
     ...config,
     patch: {
       ...config.patch,
       filter: stage >= 1,
-      depth: stage >= 1 ? config.patch.depth : 0,
-      accents: stage >= 2,
-      slides: stage >= 2,
+      depth: stage >= 2 ? config.patch.depth : 0,
+      accents: stage >= 3,
+      slides: stage >= 3,
       drive: full ? config.patch.drive : 1,
     },
     mixer: {

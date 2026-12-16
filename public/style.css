@@ -372,6 +372,9 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
 }
 .factory #notice:empty { display: none; }
 
+.listening { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: .6rem; align-items: center; }
+.listening figure { margin: 0; }
+#stages button[aria-pressed=true] { background: var(--ink); color: var(--ivory); }
 #acid-pattern {
   display: block;
   width: 100%;
