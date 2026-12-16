@@ -48,3 +48,10 @@ A fixed 18 ms oscillator window makes the 220-to-440 Hz change visible: about fo
 The instrument and exhibit prototypes share the oscillator and transport. Instrument puts Play before the trace on phones, while Exhibit asks viewers to inspect the trace first. The comparison changes both hierarchy and styling, so a preference alone cannot isolate which matters. Observe time to first sound and ask people what they predicted.
 
 Review decisions remain open. Can beginners find the voice and beat entrances on a phone? Should reset preserve a source clip across every experiment? Is one explicit source-to-Microscope handoff enough for #26? What device and browser limits should guide supported recording and playback? The prototype routes voice and beat into the same existing Sound Factory screen and provides no shared sound state.
+
+
+### Instrument studies
+
+A layout can invite a different action before any text is read. Field Scope places measurement and adjustment on a single faceplate. Wave Press makes comparisons between waveform families the largest touch targets. Wave Sheet surfaces one-period measurement so pitch can be read in milliseconds as well as heard in hertz. They share the same oscillator and output settings. The sweep gives playback feedback and has no phase meaning.
+
+Open for review: whether Field Scope's equipment cues feel approachable, whether Press's four keys encourage meaningful comparisons, and whether Sheet's readouts make the pitch–period relationship clearer. The review route is the place to compare them. No shared application visual language has been selected.
