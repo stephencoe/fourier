@@ -40,7 +40,7 @@ ${slider("human", "Humanise · %", 0, 100, 0)}
 ${slider("tail", "Sustain for this part · %", 0, 100, 100)}
 <div class="grid">${chart("trace", "Wave")}${chart("bins", "Spectrum")}</div>
 <details open><summary>From a beat to a sample</summary><p id="math"></p>At 120 BPM a beat lasts 0.5 seconds. Each square lasts 0.125 seconds, or 3,000 samples at 24 kHz. Humanise moves each onset by up to 12 ms and varies its strength by up to 15%. Lowering sustain multiplies each sound by a faster exponential decay. The plots follow the selected part during playback. Stop to inspect the selected step.</details>`;
-  $("play").textContent = "▶ Build the song";
+  $("play").textContent = "Build the song";
   let notes = score(),
     r = 0,
     b = 0,

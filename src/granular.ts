@@ -7,14 +7,14 @@ import {
   labels,
   chart,
   plot,
+  plotColour,
   transport,
   player,
 } from "./ui.js";
 export function granular() {
   document.querySelector("main")!.innerHTML =
-    `<small>EXPERIMENT / 003</small><h1>Granular resampling</h1>${picker}
+    `<small>EXPERIMENT / 003</small><h1>Granular resampling</h1>${transport}${picker}
 <div class="grid">${chart("marks", "GRAINS · WITHIN SELECTION")}${chart("result", "OUTPUT · 3 s")}</div>
-${transport}
 <div id="controls"><div class="row"><button id="cloud">Pluck cloud</button><button id="ice">Frozen chirp</button><button id="download">↓ Save WAV</button></div>
 <div class="grid">
 ${slider("duration", "Duration · ms", 10, 300, 100)}
@@ -26,7 +26,7 @@ ${slider("seed", "Seed", 1, 999, 42)}
 </div><div class="row">
 <select id="envelope" aria-label="Grain envelope"><option>Hann</option><option>Triangle</option></select>
 <button id="freeze" aria-pressed="false">Freeze</button><button id="reverse" aria-pressed="false">Reverse</button></div></div>
-<details open><summary>Follow a grain</summary>Amber lines show source spans, earliest at the top. Each grain reads 2^(semitones / 12) samples per output sample. +12 doubles pitch and source distance while the output stays three seconds. Reverse reads each grain backwards. Scrub moves the scan origin. Freeze holds it while seeded scatter still moves individual starts. Reads wrap within the selection.<p>Density × duration in seconds estimates overlap. Hann and triangle windows soften edges. Try 100 ms at 20 grains/s for half-window spacing, then reduce density until you hear gaps. Peaks above unity are scaled down before quiet playback and export.</p></details>`;
+<details open><summary>Follow a grain</summary>Coral lines show source spans, earliest at the top. Each grain reads 2^(semitones / 12) samples per output sample. +12 doubles pitch and source distance while the output stays three seconds. Reverse reads each grain backwards. Scrub moves the scan origin. Freeze holds it while seeded scatter still moves individual starts. Reads wrap within the selection.<p>Density × duration in seconds estimates overlap. Hann and triangle windows soften edges. Try 100 ms at 20 grains/s for half-window spacing, then reduce density until you hear gaps. Peaks above unity are scaled down before quiet playback and export.</p></details>`;
   let x: Float32Array, hz: number, y: Float32Array;
   const audio = player(
     () => y,
@@ -50,7 +50,7 @@ ${slider("seed", "Seed", 1, 999, 42)}
     plot("result", y);
     plot("marks", x);
     const c = $<HTMLCanvasElement>("marks").getContext("2d")!;
-    c.fillStyle = "#ffae55cb";
+    c.fillStyle = plotColour("trace-accent");
     result.starts.forEach((start, i) => {
       const width = (960 * result.span) / x.length;
       const row = (i * 346) / result.starts.length;

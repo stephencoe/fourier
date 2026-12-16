@@ -3,7 +3,7 @@ import { spectrum } from "./dsp.js";
 import { $, chart, transport, player, plot } from "./ui.js";
 export function microscope() {
   document.querySelector("main")!.innerHTML =
-    `<small>EXPERIMENT / 002</small><h1>Audio microscope</h1>${picker}${transport}
+    `<small>EXPERIMENT / 002</small><h1>Audio microscope</h1>${transport}${picker}
 <div class="grid">${chart("bins", "FFT")}${chart("map", "SPECTROGRAM")}</div>
 <details open><summary>Reading the selection</summary>Start and end are thousandths of the full clip. The FFT measures the first 4096 selected samples. Bin k represents k × sample rate / 4096 Hz. A Hann window tapers frame edges to reduce leakage but widens peaks. The map takes 120 snapshots across the selection using shorter 1024-sample windows for finer timing and coarser frequency resolution. Brighter means louder (−80 to 0 dB). Short frames are padded with silence.</details>`;
   let x: Float32Array, hz: number;

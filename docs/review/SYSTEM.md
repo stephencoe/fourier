@@ -4,7 +4,7 @@ The review prototype combines Wave Press’s keys and Wave Sheet’s scientific 
 
 ## Semantic tokens
 
-[The prototype stylesheet](../../public/review.css) defines palette values separately from their roles. Use semantic tokens in components. The theme changes the resolved roles without changing markup, dimensions or audio behaviour.
+[The shared stylesheet](../../public/design.css) defines palette values separately from their roles. Use semantic tokens in components. The theme changes the resolved roles without changing markup, dimensions or audio behaviour.
 
 | Role | Experimental | Analogue Studio |
 | --- | --- | --- |
@@ -26,6 +26,6 @@ Use high contrast role pairs. Near-black ink on coral is about 6.4:1, near-black
 - **Keys and steps.** Use native radios for one selected sound or track and pressed buttons where steps toggle independently. The selected key changes colour and edge treatment. Keep targets at least 44 px high with accessible names, native keyboard semantics and visible focus.
 - **Control and display.** Keep Play, the main range and the trace adjacent. Let the controls stack ahead of the trace at narrow widths. Both instruments show real signal samples. Label the time window and identify the plotted source. The oscillator reads one period in milliseconds. The drum machine plots the complete mixed bar and uses the audio clock for the playback cursor. Suppress the moving cursor and key motion under reduced motion.
 - **Editorial section.** Offer one experiment to try in ordinary language. Keep Science, Maths and Engineering available as native disclosures independent of playback.
-- **Theme.** A labelled native select offers System, Experimental and Analogue Studio. System follows live OS changes. Explicit choices persist in local storage on the same origin, with the control still usable for the session when storage is unavailable. Returning to System removes the override. Changing a finish redraws the signal and preserves the current control and playback state.
+- **Theme.** The application and review prototype share a labelled native select with System, Experimental and Analogue Studio. System follows live OS changes. Explicit choices persist in local storage on the same origin, with the control still usable for the session when storage is unavailable. Returning to System removes the override. Changing a finish preserves the current controls and playback. The main application keeps contrasting mint and coral traces on the recessed display in both finishes. The review prototype repaints its traces for the selected finish.
 
-Review on desktop and a physical phone before #24. Watch whether someone can reach Play, make one change and read its result. Ask whether the reading surface gives them a reason to try a second change.
+Review on desktop and a physical phone. Watch whether someone can reach Play, make one change and read its result. Ask whether the reading surface gives them a reason to try a second change.
