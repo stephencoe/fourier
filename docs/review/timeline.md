@@ -1,0 +1,1 @@
+Overview marks occupied beats. Patterns show pitch and triggers. Bar adds rests and articulation. Select a mixer strip and choose Track for note names and gate percentages. Enable Automation on the evolving demo to compare steps with ramps. Peak meters sample channel outputs before the master ceiling.

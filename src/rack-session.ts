@@ -116,8 +116,11 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     const send = audio.createGain();
     send.gain.value = 0;
     gain.connect(bus);
+    const meter = audio.createAnalyser();
+    meter.fftSize = 512;
+    gain.connect(meter);
     gain.connect(send).connect(sendBus);
-    return { instrument, gain, insert, send, automated: new Set<AutomationTarget>(), pattern: "", bars: [] as ReturnType<typeof parseRackPattern>[] };
+    return { meter, instrument, gain, insert, send, automated: new Set<AutomationTarget>(), pattern: "", bars: [] as ReturnType<typeof parseRackPattern>[] };
   }
   function remove(channel: ReturnType<typeof createChannel>) {
     const now = audio.currentTime;
@@ -180,6 +183,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
   }
   return {
     sync, schedule, stepDuration,
+    meter(id: number) { return active.get(id)?.meter; },
     patch(id: number) { active.get(id)?.instrument.update(); },
     reset(id: number) {
       const channel = active.get(id);

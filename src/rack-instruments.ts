@@ -101,7 +101,7 @@ export function parseRackPattern(type: InstrumentType, text: string): AcidStep[]
   });
 }
 
-function acidParameters(p: InstrumentState["parameters"]) {
+export function acidParameters(p: InstrumentState["parameters"]) {
   return {
     ...acidPatch, ...p, wave: p.wave === 1 ? "square" as const : "sawtooth" as const,
     filter: Boolean(p.filter), accents: Boolean(p.accents), slides: Boolean(p.slides),
