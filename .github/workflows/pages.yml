@@ -15,6 +15,13 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      - name: Version Pages assets
+        working-directory: dist
+        run: |
+          assets="assets-${GITHUB_SHA}"
+          mkdir "$assets"
+          mv -- *.js *.css "$assets/"
+          sed -E -i "s@(href=\"\./|src=\"\./)([[:alnum:]_-]+\.(js|css)\")@\1$assets/\2@g" *.html
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'push'
         with:
