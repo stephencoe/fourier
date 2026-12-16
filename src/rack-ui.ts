@@ -47,20 +47,17 @@ export function rackWorkbench() {
     ${transport}
     <div class="row rack-tools">
       ${slider("rack-tempo", "Tempo (BPM)", 60, 180, config.bpm)}
-      <label>Instrument <select id="rack-type">${Object.entries(instruments).map(([type, definition]) =>
-        `<option value="${type}">${definition.name}</option>`).join("")}</select></label>
-      <button id="rack-add">Add instrument</button>
     </div>
     <section aria-labelledby="rack-arrangement-title">
       <h2 id="rack-arrangement-title">Arrangement</h2>
       <div class="row rack-tools">
-        <label>Loop length <select id="rack-bars">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join("")}</select> bars</label>
+        <label>Loop <select id="rack-bars">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join("")}</select> bars</label>
         <label id="rack-stage-label" hidden>Build-up stage <select id="rack-stage">
           <option value="1">Kick</option><option value="2">Hats and percussion</option>
           <option value="3">Acid bass</option><option value="4">Additional synth</option>
           <option value="5">Effects</option>
         </select></label>
-        <button id="rack-demo">Load evolving acid arrangement</button>
+        <button id="rack-demo">Load acid demo</button>
       </div>
       <div class="row">
         <label>Zoom <select id="zoom"><option>Overview</option><option selected>Patterns</option><option>Bar</option><option>Track</option></select></label>
@@ -76,7 +73,13 @@ export function rackWorkbench() {
       <p>Post-gain sends → shared dotted-eighth delay → mix. Delay feedback is fixed at 27%.</p>
       <label><input id="rack-echo" type="checkbox"> Shared delay enabled</label>
     </details>
-    <h2>Mixer</h2><div id="rack-tracks"></div>
+    <h2>Mixer</h2>
+    <div class="row rack-tools">
+      <label>Instrument <select id="rack-type">${Object.entries(instruments).map(([type, definition]) =>
+        `<option value="${type}">${definition.name}</option>`).join("")}</select></label>
+      <button id="rack-add">Add instrument</button>
+    </div>
+    <div id="rack-tracks"></div>
     <div class="row rack-tools">
       <button id="rack-reset">Reset Rack</button>
       <button id="rack-export">Download settings</button>
@@ -180,10 +183,10 @@ export function rackWorkbench() {
       const low = Math.min(...notes);
       const spread = Math.max(1, Math.max(...notes) - low);
       const patch = acidParameters(track.parameters);
+      const overview = !level || (level === 3 && !focus);
       for (let step = 0; step < config.bars * 16; step++) {
         const { barStart, index } = arrangementStep(step, events.length);
         const event = events[barStart + index];
-        const overview = !level || (level === 3 && !focus);
         if (overview) {
           // One mark per occupied beat.
           if (index % 4 || !events.slice(barStart + index, barStart + index + 4).some(e => e.note !== null)) continue;
@@ -208,6 +211,7 @@ export function rackWorkbench() {
         if (accent && !overview) cell.classList.add("accent");
         if (!overview && level >= 2) cell.textContent = note === null ? "·" : focus ?
           info + (definition.pitched ? " " + Math.round(gate * 100) + "%" : "") : accent ? "!" : tie ? "↗" : "";
+        cell.setAttribute("role", "img");
         cell.setAttribute("aria-label", cell.title);
         cells.append(cell);
       }
@@ -264,9 +268,6 @@ export function rackWorkbench() {
         <label><input name="solo" type="checkbox" ${track.solo ? "checked" : ""}> Solo</label>
       </div>
       <div class="inspector">
-      <details><summary>Manage instrument</summary>
-        <button name="reset">Reset instrument</button><button name="remove">Remove</button>
-      </details>
       <details>
         <summary>Patch</summary>
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
@@ -305,7 +306,11 @@ export function rackWorkbench() {
           </div>
           <small class="rack-error" aria-live="polite"></small>
         </fieldset>`).join("")}
-      </details>` : ""}</div>`;
+      </details>` : ""}
+      <details><summary>Manage instrument</summary>
+        <button name="reset">Reset instrument</button><button name="remove">Remove</button>
+      </details>
+      </div>`;
     card.querySelector<HTMLButtonElement>("[name=select]")!.onclick = () => select(track.id);
     const pattern = card.querySelector("textarea")!;
     const error = card.querySelector(".rack-error")!;

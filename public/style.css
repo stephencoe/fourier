@@ -452,6 +452,9 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   outline-offset: -2px;
 }
 .rack-lane > button, .rack-lane > span {
+  align-self: stretch;
+  border: 0;
+  box-shadow: 8px 0 var(--panel) !important;
   position: sticky;
   left: 0;
   z-index: 1;
@@ -477,7 +480,12 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
 .rack-mix label:has(input[type=range]) { flex: 1 1 9rem; }
 .rack-mix label:has(input[type=checkbox]) { display: flex; align-items: center; min-height: 44px; gap: .3rem; }
 .rack-mix input[type=checkbox], .workbench :is(#follow,#curves) { display: inline; width: 18px; min-height: 18px; }
-.inspector[hidden] { display: none; }
+.workbench .inspector[hidden] { display: none; }
+.workbench .inspector details { margin: 0; padding-block: 0; }
+.inspector { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap: 2px; }
+.inspector details[open] { grid-column: 1 / -1; }
+.rack-lane button[aria-pressed=true] { background: var(--ink); color: var(--ivory); }
+.rack-lane button { border-left: 2px solid var(--ink); }
 #rack-position {
   font: 700 0.8rem/1.35 var(--mono);
 }
