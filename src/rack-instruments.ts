@@ -1,3 +1,5 @@
+import { sampleEnvelope, sampleFilters } from "./sample-shape.js";
+import type { NativePatch } from "./native-patch.js";
 import { sampleSpeed, type SamplePatch } from "./patch-library.js";
 import type { Automation, AutomationTarget } from "./rack-automation.js";
 import type { Insert } from "./rack-effects.js";
@@ -17,6 +19,7 @@ type Parameter = {
 export interface InstrumentState {
   id: number;
   patch?: SamplePatch;
+  native?: NativePatch;
   type: InstrumentType;
   parameters: Record<string, number>;
   pattern: string;
@@ -68,11 +71,11 @@ export const instruments: Record<InstrumentType, {
     name: "Synth 01", pitched: true, pattern: ". . 65 . . . 68 . . . 72 . . . 68 .", parameters: [
       select("wave", "Wave A", 1, waveforms), select("waveB", "Wave B", 0, waveforms),
       range("levelB", "Oscillator B", 0.28, 0, 1, 0.01),
-      range("detune", "Detune B (cents)", 12, -50, 50),
-      range("cutoff", "Cutoff (Hz)", 1400, 90, 5000),
-      range("resonance", "Resonance", 0.7, 0.1, 12, 0.1),
-      range("depth", "LFO filter depth (cents)", 70, 0, 1800),
-      range("release", "Release (s)", 0.15, 0.01, 0.5, 0.01),
+      range("detune", "Detune B (cents)", 12, -80, 80),
+      range("cutoff", "Cutoff (Hz)", 1400, 80, 12000),
+      range("resonance", "Resonance", 0.7, 0.1, 14, 0.1),
+      range("depth", "LFO filter depth (cents)", 70, 0, 2400),
+      range("release", "Release (s)", 0.15, 0.008, 2, 0.001),
     ],
   },
   kick: { name: "Kick", pitched: false, pattern: "1000100010001000", parameters: [] },
@@ -114,13 +117,13 @@ export function acidParameters(p: InstrumentState["parameters"]) {
   };
 }
 
-function synthParameters(p: InstrumentState["parameters"]): SynthPatch {
-  const patch = startingPatch();
+function synthParameters(p: InstrumentState["parameters"], source?: SynthPatch): SynthPatch {
+  const patch = source ? structuredClone(source) : startingPatch();
   patch.oscillators[0].wave = waveforms[p.wave];
   patch.oscillators[1].wave = waveforms[p.waveB];
   patch.oscillators[1].level = p.levelB;
   patch.detune = p.detune;
-  Object.assign(patch.filter, { cutoff: p.cutoff, resonance: p.resonance, bypass: false });
+  Object.assign(patch.filter, { cutoff: p.cutoff, resonance: p.resonance, bypass: source?.filter.bypass ?? false });
   patch.lfo.filter = p.depth;
   patch.envelope.release = p.release;
   return patch;
@@ -143,9 +146,10 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
       break;
     }
     case "synth": {
-      const voice = createSynth(audio, synthParameters(state.parameters), output, false);
+      const native = state.native?.instrument === "synth" ? state.native.settings : undefined;
+      const voice = createSynth(audio, synthParameters(state.parameters, native), output, false);
       automation = voice.automation;
-      update = () => voice.update(synthParameters(state.parameters));
+      update = () => voice.update(synthParameters(state.parameters, native));
       schedule = (events, step, time, duration) => {
         const note = events[step].note;
         if (note !== null) voice.scheduleNote(note, time, duration * 0.7);
@@ -157,8 +161,10 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
       const sources = new Set<AudioBufferSourceNode>();
       const patch = state.patch;
       const filter = patch ? audio.createBiquadFilter() : undefined;
+      const shape = patch?.shape;
       if (filter) {
-        filter.Q.value = 0;
+        filter.Q.value = shape?.resonance ?? 0;
+        if (shape) filter.type = sampleFilters[shape.mode];
         filter.connect(output);
         automation = { cutoff: [filter.frequency] };
       }
@@ -180,16 +186,22 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
         buffer.getChannelData(0).set(data);
       };
       update();
-      schedule = (events, step, time) => {
+      schedule = (events, step, time, duration) => {
         const note = events[step].note;
         if (note === null || sources.size >= (patch ? 8 : 32)) return;
         const source = audio.createBufferSource();
         source.buffer = buffer;
         if (patch) source.playbackRate.value = sampleSpeed(note, state.parameters.root);
-        source.connect(filter ?? output);
+        const gain = shape && audio.createGain();
+        if (gain && shape) {
+          sampleEnvelope(gain.gain, shape, time, duration * .7, .65);
+          source.connect(gain).connect(filter!);
+
+        } else source.connect(filter ?? output);
         sources.add(source);
-        source.onended = () => { sources.delete(source); source.disconnect(); };
+        source.onended = () => { sources.delete(source); source.disconnect(); gain?.disconnect(); };
         source.start(time);
+        if (shape) source.stop(time + duration * .7 + shape.release);
       };
       dispose = time => {
         for (const source of sources) source.stop(time);

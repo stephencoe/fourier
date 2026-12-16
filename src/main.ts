@@ -15,7 +15,9 @@ import { $, releaseRoute } from "./ui.js";
 import { exportSound, forgetSound, handoff, workspace } from "./workspace.js";
 
 const labs = {
-  Synth: synthInstrument,
+  Synth: () => synthInstrument(),
+  InstrumentSynth: () => synthInstrument(true),
+  InstrumentAcid: () => acidLab("workbench"),
   Acid: () => acidLab(),
   Rack: rackWorkbench,
   Instruments: patchWorkbench,

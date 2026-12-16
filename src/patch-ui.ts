@@ -1,8 +1,11 @@
+import { defaultSampleShape, sampleFilters, sampleShapeControls } from "./sample-shape.js";
+import { openNative } from "./native-patch-ui.js";
+import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { builtinSound, soundPicker, soundSelector } from "./sound-selector.js";
 import { grainSettingsForSource } from "./grain-provenance.js";
 import { addPatchToRack } from "./rack-ui.js";
-import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, sampleSpeed, savePatch, type SamplePatch } from "./patch-library.js";
-import { $, player, routeSignal } from "./ui.js";
+import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, sampleSpeed, savePatch, type SamplePatch, type EditablePatch } from "./patch-library.js";
+import { $, chart, plot, player, routeSignal, slider } from "./ui.js";
 import { findSound, handoff, workspace, type SoundAsset } from "./workspace.js";
 
 let draft: SamplePatch | undefined;
@@ -24,7 +27,8 @@ export function patchWorkbench() {
   const signal = routeSignal();
   const transfer = workspace();
   $("content").innerHTML = `
-    <h1>Instrument library</h1>
+    <h1>Instruments</h1>
+    <p><a href="#InstrumentSynth">Play Synth 01</a> · <a href="#InstrumentAcid">Play Acid</a></p>
     <div class="row">
       <label>Saved patches <select id="patches"></select></label>
       <button id="recall-patch">Recall</button>
@@ -39,9 +43,14 @@ export function patchWorkbench() {
       </div>
       <div class="row" aria-label="Play notes">
         <label>Original pitch <select id="patch-root"></select></label>
-        ${[57, 60, 62, 64, 67, 69].map((note, i) =>
-          `<button data-pitch="${note}">${["A", "C", "D", "E", "G", "High A"][i]}</button>`).join("")}
+        <label>Keyboard octave <select id="sample-octave">${[2, 3, 4, 5, 6].map(n => `<option ${n === 4 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       </div>
+      <div class="synth-keys" id="sample-keys" role="group" aria-label="Sample keyboard">${keyboardMarkup()}</div>
+      <fieldset><legend>Shape</legend><div class="grid">
+        ${sampleShapeControls.map(([key, label, min, max, step]) => slider("sample-" + key, label, min, max, defaultSampleShape[key], step)).join("")}
+        <label>Filter <select id="sample-filter">${sampleFilters.map(mode => `<option>${mode}</option>`).join("")}</select></label>
+      </div></fieldset>
+      <details><summary>Source and processing history</summary>
       <div class="row">
         <button id="play-original">Compare original</button>
         <button id="inspect-original">Inspect original</button>
@@ -49,33 +58,35 @@ export function patchWorkbench() {
         <button id="modify-patch">Shape sample with grains</button>
         <button id="replay-grains" hidden>Reopen grain settings</button>
       </div>
+      ${chart("patch-wave", "Sample waveform")}
+      <p>Signal path · Sample → Filter → Amplitude → Output</p>
       <p id="patch-source"></p>
-      <ol id="patch-history"></ol>
+      <ol id="patch-history"></ol></details>
       <div class="row">
         <button id="save-patch">Save locally</button>
         <button id="rack-draft-patch">Add to Rack</button>
+      </div><details><summary>Manage patch</summary><div class="row">
         <button id="copy-patch">Duplicate and save</button>
         <button id="export-patch">Export patch with audio</button>
         <button id="delete-patch">Delete saved patch</button>
         <button id="discard-patch">Close patch</button>
       </div>
-      <p>Saving or exporting includes the sample and its original audio.</p>
+      <p>Saving or exporting includes the sample and its original audio.</p></details>
     </section>
     ${soundPicker}
-    <button id="shared-patch" ${transfer ? "" : "hidden"}>Make a patch from shared sound</button>
     <a href="#Rack">${fromRack ? "Return to Rack arrangement" : "Open Rack"}</a>
     <a href="#Playground">Find a sound in Playground</a>`;
   const editor = $("patch-editor");
   const select = $<HTMLSelectElement>("patches");
   const name = $<HTMLInputElement>("patch-name");
   const status = $("patch-status");
-  const controls = [...editor.querySelectorAll("button"), $("recall-patch"), $("rack-saved-patch"), $("shared-patch")] as HTMLButtonElement[];
+  const controls = [...editor.querySelectorAll("button"), $("recall-patch"), $("rack-saved-patch")] as HTMLButtonElement[];
   const root = $<HTMLSelectElement>("patch-root");
   const pitchNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   for (let note = 36; note <= 84; note++)
     root.add(new Option(pitchNames[note % 12] + (Math.floor(note / 12) - 1), String(note)));
-  let saved: SamplePatch[] = [];
-  const preview = player(() => draft!.sound.data, () => draft!.sound.rate, false, { controls: false });
+  let saved: EditablePatch[] = [];
+  const preview = player(() => draft!.sound.data, () => draft!.sound.rate, false, { controls: false, shape: () => draft?.shape });
   const original = player(() => draft!.original.data, () => draft!.original.rate, false, { controls: false });
   function stop() { preview.stop(); original.stop(); }
   function show(patch?: SamplePatch) {
@@ -84,6 +95,13 @@ export function patchWorkbench() {
     editor.hidden = !patch;
     if (!patch) return;
     name.value = patch.name;
+    const shape = patch.shape ?? defaultSampleShape;
+    for (const [key] of sampleShapeControls) {
+      $<HTMLInputElement>("sample-" + key).value = String(shape[key]);
+      $("sample-" + key + "Out").textContent = String(shape[key]);
+    }
+    $<HTMLSelectElement>("sample-filter").selectedIndex = shape.mode;
+    plot("patch-wave", patch.sound.data);
     root.value = String(patch.root);
     const recipe = grainSettingsForSource(patch.sound, patch.original);
     const reopen = $("replay-grains");
@@ -118,7 +136,7 @@ export function patchWorkbench() {
   }
   const named = () => ({ ...draft!, name: name.value.trim() || draft!.name });
   name.oninput = () => { draft = named(); };
-  function add(patch?: SamplePatch) {
+  function add(patch?: EditablePatch) {
     if (!patch) return;
     try { addPatchToRack(patch); }
     catch (error) { status.textContent = (error as Error).message; }
@@ -126,14 +144,11 @@ export function patchWorkbench() {
   $("rack-saved-patch").onclick = () => add(saved.find(item => item.id === select.value));
   $("rack-draft-patch").onclick = () => add(named());
   $("recall-patch").onclick = () => {
-    show(saved.find(item => item.id === select.value));
+    const patch = saved.find(item => item.id === select.value);
+    if (patch && patch.instrument !== "sample") { openNative(patch); return; }
+    show(patch);
     updateControls(false);
     status.textContent = "Patch opened.";
-  };
-  $("shared-patch").onclick = () => {
-    if (!transfer) return;
-    show(samplePatch(transfer.sound.name, transfer.sound, transfer.original));
-    updateControls(false);
   };
   $("save-patch").onclick = () => void act(async () => {
     const patch = named();
@@ -167,9 +182,20 @@ export function patchWorkbench() {
     stop();
     preview.play(undefined, 0, note === undefined ? 1 : sampleSpeed(note, draft!.root));
   }
+  function shapeChange() {
+    if (!draft) return;
+    const shape = { ...defaultSampleShape, mode: $<HTMLSelectElement>("sample-filter").selectedIndex };
+    for (const [key] of sampleShapeControls) {
+      shape[key] = $<HTMLInputElement>("sample-" + key).valueAsNumber;
+      $("sample-" + key + "Out").textContent = String(shape[key]);
+    }
+    draft = { ...draft, shape };
+  }
+  for (const [key] of sampleShapeControls) $("sample-" + key).oninput = shapeChange;
+  $("sample-filter").onchange = shapeChange;
   root.onchange = () => { draft = { ...draft!, root: Number(root.value) }; stop(); };
-  for (const button of editor.querySelectorAll<HTMLButtonElement>("[data-pitch]"))
-    button.onclick = () => play(Number(button.dataset.pitch));
+  bindKeyboard($("sample-keys"), () => Number($<HTMLSelectElement>("sample-octave").value), signal,
+    (_, note) => { if (draft) play(note); }, stop, stop);
   $("preview-patch").onclick = () => play();
   $("stop-patch").onclick = stop;
   $("play-original").onclick = () => { stop(); original.play(); };
@@ -184,7 +210,9 @@ export function patchWorkbench() {
     void act(async () => {
       if (file.size > 72 * 1024 * 1024) throw new Error("Patch file is too large.");
       const patch = readPatch(JSON.parse(await file.text()));
-      if (!signal.aborted) show({ ...patch, id: crypto.randomUUID() });
+      if (signal.aborted) return;
+      if (patch.instrument === "sample") show({ ...patch, id: crypto.randomUUID() });
+      else openNative({ ...patch, id: crypto.randomUUID() });
     });
   };
   const previous = draft;
@@ -192,6 +220,6 @@ export function patchWorkbench() {
     show(samplePatch(sound.name, sound, findSound(sound.originId) ?? sound));
     updateControls(false);
   }, stop);
-  show(previous);
+  if (previous) show(previous);
   void act(refresh);
 }

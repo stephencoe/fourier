@@ -177,3 +177,10 @@ Recording and import stay in tab memory until the user saves a sound or a
 patch containing it. Saving a variation with its original makes reverse
 inspection independent of the recent-sound cache. Separate PCM budgets
 bound the saved and recent collections.
+
+## Instrument Workbench · #76
+
+Saving synthesis parameters keeps a patch playable at new pitches without
+resampling a rendered note. Native patches have no PCM charge against the
+sample storage budget. Rack takes an independent snapshot, so changes in
+the library or in another channel can leave the arrangement intact.

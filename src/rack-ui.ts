@@ -1,4 +1,4 @@
-import { downloadJSON, type SamplePatch } from "./patch-library.js";
+import { downloadJSON, type EditablePatch } from "./patch-library.js";
 import { openPatch } from "./patch-ui.js";
 import { articulation } from "./acid.js";
 import { automationSegment, automationTargets, readLane } from "./rack-automation.js";
@@ -27,16 +27,16 @@ export function openArrangement(config: ReturnType<typeof newRack>) {
 }
 
 let resetRack: ReturnType<typeof newRack> | undefined;
-let pendingPatch: SamplePatch | undefined;
+let pendingPatch: EditablePatch | undefined;
 let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; scroll: number } | undefined;
 
-export function addPatchToRack(patch: SamplePatch) {
+export function addPatchToRack(patch: EditablePatch) {
   const tracks = savedRack?.tracks ?? newRack().tracks;
-  if (!canAddInstrument(tracks, "sample-patch")) throw new Error("Rack is full. Remove a track to make room.");
-  const snapshot = tracks.map(track => track.patch).find(item => item && item.id === patch.id &&
+  if (!canAddInstrument(tracks, patch.instrument === "sample" ? "sample-patch" : patch.instrument)) throw new Error("Rack is full. Remove a track to make room.");
+  const snapshot = patch.instrument !== "sample" ? structuredClone(patch) : tracks.map(track => track.patch).find(item => item && item.id === patch.id &&
     item.name === patch.name && item.root === patch.root && item.sound.id === patch.sound.id &&
-    item.original.id === patch.original.id) ?? patch;
-  if (!fitsRackAudio(tracks, snapshot)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
+    item.original.id === patch.original.id && JSON.stringify(item.shape) === JSON.stringify(patch.shape)) ?? patch;
+  if (snapshot.instrument === "sample" && !fitsRackAudio(tracks, snapshot)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
   pendingPatch = snapshot;
   location.hash = "Rack";
 }
@@ -146,11 +146,11 @@ export function rackWorkbench() {
     const track = trackFromPatch(pendingPatch, allocateTrackId());
     config.tracks.push(track);
     selected = track.id;
-    message.textContent = "Sample patch added. Press Play to hear it in the arrangement.";
+    message.textContent = "Patch added. Press Play to hear it in the arrangement.";
     pendingPatch = undefined;
   }
   function trackName(track: InstrumentState) {
-    return `${track.patch?.name ?? instruments[track.type].name} ${track.id}`;
+    return `${track.patch?.name ?? track.native?.name ?? instruments[track.type].name} ${track.id}`;
   }
   function select(id: number) {
     selected = id;
@@ -433,7 +433,7 @@ export function rackWorkbench() {
     };
     card.querySelector<HTMLButtonElement>("[name=reset]")!.onclick = () => {
       const defaults = initial.tracks.find(item => item.id === track.id && item.type === track.type)
-        ?? (track.patch ? trackFromPatch(track.patch, track.id) : instrumentState(track.type, track.id));
+        ?? ((track.patch ?? track.native) ? trackFromPatch((track.patch ?? track.native)!, track.id) : instrumentState(track.type, track.id));
       const { patch, ...settings } = defaults;
       Object.assign(track, structuredClone(settings), { patch });
       player?.reset(track.id);

@@ -1,3 +1,5 @@
+import { readSampleShape, type SampleShape } from "./sample-shape.js";
+import { readNativePatch, type NativePatch } from "./native-patch.js";
 import type { SoundAsset } from "./workspace.js";
 
 export interface SamplePatch {
@@ -6,15 +8,18 @@ export interface SamplePatch {
   readonly name: string;
   readonly instrument: "sample";
   readonly root: number;
+  readonly shape?: SampleShape;
   readonly sound: SoundAsset;
   readonly original: SoundAsset;
 }
+
+export type EditablePatch = SamplePatch | NativePatch;
 
 export const sampleSpeed = (note: number, root: number) => 2 ** ((note - root) / 12);
 
 export const patchLimit = 24;
 export const libraryByteLimit = 32 * 1024 * 1024;
-export const assetBytes = (patch: SamplePatch) => patch.sound.data.byteLength +
+export const assetBytes = (patch: EditablePatch) => patch.instrument !== "sample" ? 0 : patch.sound.data.byteLength +
   (patch.original.id === patch.sound.id ? 0 : patch.original.data.byteLength);
 
 export function samplePatch(name: string, sound: SoundAsset, original = sound, root = 57): SamplePatch {
@@ -31,7 +36,7 @@ async function database() {
   });
 }
 
-export async function listPatches(): Promise<SamplePatch[]> {
+export async function listPatches(): Promise<EditablePatch[]> {
   const db = await database();
   try {
     return await new Promise((resolve, reject) => {
@@ -42,7 +47,7 @@ export async function listPatches(): Promise<SamplePatch[]> {
   } finally { db.close(); }
 }
 
-async function changePatch(id: string, patch?: SamplePatch) {
+async function changePatch(id: string, patch?: EditablePatch) {
   const db = await database();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -53,7 +58,7 @@ async function changePatch(id: string, patch?: SamplePatch) {
       if (!patch) { store.delete(id); return; }
       const request = store.getAll();
       request.onsuccess = () => {
-        const others = (request.result as SamplePatch[]).filter(saved => saved.id !== id);
+        const others = (request.result as EditablePatch[]).filter(saved => saved.id !== id);
         if (others.length >= patchLimit ||
             others.reduce((bytes, saved) => bytes + assetBytes(saved), assetBytes(patch)) > libraryByteLimit) {
           reject(new Error("Library full. Export or delete a patch before saving."));
@@ -66,7 +71,7 @@ async function changePatch(id: string, patch?: SamplePatch) {
   } finally { db.close(); }
 }
 
-export const savePatch = (patch: SamplePatch) => changePatch(patch.id, patch);
+export const savePatch = (patch: EditablePatch) => changePatch(patch.id, patch);
 export const deletePatch = (id: string) => changePatch(id);
 
 export function downloadJSON(name: string, value: unknown) {
@@ -78,12 +83,13 @@ export function downloadJSON(name: string, value: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function packPatch(patch: SamplePatch) {
+export function packPatch(patch: EditablePatch) {
+  if (patch.instrument !== "sample") return patch;
   const pack = (asset: SoundAsset) => ({ ...asset, data: Array.from(asset.data) });
   return { ...patch, sound: pack(patch.sound), original: patch.original.id === patch.sound.id ? null : pack(patch.original) };
 }
 
-export function readPatch(value: unknown): SamplePatch {
+export function readPatch(value: unknown): EditablePatch {
   const record = (input: unknown) => {
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid patch.");
     return input as Record<string, unknown>;
@@ -108,6 +114,7 @@ export function readPatch(value: unknown): SamplePatch {
       history: history.map(step => string(step, 2048)), data: Float32Array.from(data) };
   };
   const item = record(value);
+  if (item.version === 2) return readNativePatch(item, string(item.id, 128), string(item.name, 80));
   const { root } = item;
   if (item.version !== 1 || item.instrument !== "sample" ||
       typeof root !== "number" || !Number.isInteger(root) || root < 36 || root > 84) {
@@ -117,5 +124,5 @@ export function readPatch(value: unknown): SamplePatch {
   const original = item.original === null ? sound : unpack(item.original);
   if (sound.originId !== original.id) throw new Error("The patch is missing its original sound.");
   return { version: 1, instrument: "sample", id: string(item.id, 128), name: string(item.name, 80),
-    root, sound, original };
+    root, sound, original, ...(item.shape !== undefined && { shape: readSampleShape(item.shape) }) };
 }
