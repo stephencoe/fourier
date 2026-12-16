@@ -47,6 +47,12 @@ button, .workbench select, .invitations a {
   color: var(--text);
   font-weight: 750;
 }
+.workbench :is(button, select, input):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  position: relative;
+  z-index: 1;
+}
 button:active:not(:disabled) { translate: 0 2px; }
 button:disabled { opacity: .55; cursor: default; }
 #play, .invitations .primary { background: var(--primary); color: var(--primary-text); }
@@ -136,7 +142,13 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   .catalogue div { grid-template-columns: 12rem 1fr; align-items: baseline; }
 }
 @media (prefers-reduced-motion: reduce) {
-  button:active:not(:disabled) { translate: none; }
+  .workbench :is(button, select, input):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  position: relative;
+  z-index: 1;
+}
+button:active:not(:disabled) { translate: none; }
 }
 .factory fieldset {
   border: 0;
@@ -205,13 +217,19 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   content: "·";
   font-size: 20px;
 }
+.lane button[aria-pressed="true"] {
+  background: var(--key-active);
+  color: var(--key-active-text);
+}
+.lane button:nth-child(4n + 1) {
+  border-inline-start-width: 3px;
+}
 .lane button[aria-pressed="true"]:before {
   content: "●";
   font-size: 12px;
 }
 .lane button.now {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  box-shadow: inset 0 -4px var(--focus);
 }
 @media (min-width: 820px) {
   #steps {
@@ -221,6 +239,9 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
 @media (max-width: 440px) {
   .factory button {
     font-size: .83rem;
+  }
+  #pads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   #effects {
     grid-template-columns: repeat(3, 1fr);
