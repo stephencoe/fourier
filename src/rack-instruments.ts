@@ -1,0 +1,163 @@
+import { acidPatch, acidPattern, createAcid, parseAcidPattern, type AcidStep } from "./acid.js";
+import { library, libraryRate, librarySound } from "./library.js";
+import { synth } from "./score.js";
+import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
+import { waveforms } from "./synth-voice.js";
+
+export type InstrumentType = "acid" | "synth" | "kick" | "hat" | "sample";
+type Parameter = {
+  id: string;
+  label: string;
+  initial: number;
+} & ({ min: number; max: number; step: number } | { choices: readonly string[] });
+
+export interface InstrumentState {
+  id: number;
+  type: InstrumentType;
+  parameters: Record<string, number>;
+  pattern: string;
+  gain: number;
+  mute: boolean;
+  solo: boolean;
+}
+
+export interface InstrumentInstance {
+  readonly state: InstrumentState;
+  readonly output: GainNode;
+  update(): void;
+  schedule(events: readonly AcidStep[], step: number, time: number, duration: number): void;
+  dispose(time: number): void;
+}
+
+const range = (id: string, label: string, initial: number, min: number, max: number, step = 1): Parameter =>
+  ({ id, label, initial, min, max, step });
+const select = (id: string, label: string, initial: number, choices: readonly string[]): Parameter =>
+  ({ id, label, initial, choices });
+const toggle = (id: string, initial: boolean) => select(id, id, Number(initial), ["Off", "On"]);
+
+export const instruments: Record<InstrumentType, {
+  name: string;
+  pitched: boolean;
+  pattern: string;
+  parameters: readonly Parameter[];
+}> = {
+  acid: {
+    name: "Acid", pitched: true, pattern: acidPattern, parameters: [
+      select("wave", "Wave", 0, ["Sawtooth", "Square"]),
+      range("cutoff", "Cutoff (Hz)", acidPatch.cutoff, 90, 5000),
+      range("resonance", "Resonance (dB)", acidPatch.resonance, 0, 18, 0.1),
+      range("depth", "Envelope depth (cents)", acidPatch.depth, 0, 3600),
+      range("decay", "Decay (s)", acidPatch.decay, 0.025, 0.6, 0.005),
+      range("gate", "Gate fraction", acidPatch.gate, 0.15, 0.95, 0.01),
+      range("glide", "Glide (s)", acidPatch.glide, 0.015, 0.11, 0.001),
+      range("drive", "Drive", acidPatch.drive, 1, 6, 0.1),
+      toggle("filter", acidPatch.filter), toggle("accents", acidPatch.accents), toggle("slides", acidPatch.slides),
+    ],
+  },
+  synth: {
+    name: "Synth 01", pitched: true, pattern: ". . 65 . . . 68 . . . 72 . . . 68 .", parameters: [
+      select("wave", "Wave A", 1, waveforms), select("waveB", "Wave B", 0, waveforms),
+      range("levelB", "Oscillator B", 0.28, 0, 1, 0.01),
+      range("detune", "Detune B (cents)", 12, -50, 50),
+      range("cutoff", "Cutoff (Hz)", 1400, 90, 5000),
+      range("resonance", "Resonance", 0.7, 0.1, 12, 0.1),
+      range("depth", "LFO filter depth (cents)", 70, 0, 1800),
+      range("release", "Release (s)", 0.15, 0.01, 0.5, 0.01),
+    ],
+  },
+  kick: { name: "Kick", pitched: false, pattern: "1000100010001000", parameters: [] },
+  hat: { name: "Hi-hat", pitched: false, pattern: "0010001000100010", parameters: [] },
+  sample: {
+    name: "Sample player", pitched: false, pattern: "0000100000001000",
+    parameters: [select("sample", "Sound", 1, library.map(sound => sound.name))],
+  },
+};
+
+export function instrumentState(type: InstrumentType, id: number): InstrumentState {
+  const definition = instruments[type];
+  return {
+    id, type, pattern: definition.pattern, gain: type === "synth" ? 0.6 : 0.45, mute: false, solo: false,
+    parameters: Object.fromEntries(definition.parameters.map(parameter => [parameter.id, parameter.initial])),
+  };
+}
+
+export function parseRackPattern(type: InstrumentType, text: string): AcidStep[] {
+  if (text.length > 512) throw new Error("Pattern is too long.");
+  if (instruments[type].pitched) return parseAcidPattern(text);
+  if (!/^[01]{16}$/.test(text.trim())) throw new Error("Enter sixteen triggers using 0 and 1.");
+  return Array.from(text.trim(), hit => ({ note: hit === "1" ? 0 : null, accent: false, slide: false }));
+}
+
+function acidParameters(p: InstrumentState["parameters"]) {
+  return {
+    ...acidPatch, ...p, wave: p.wave === 1 ? "square" as const : "sawtooth" as const,
+    filter: Boolean(p.filter), accents: Boolean(p.accents), slides: Boolean(p.slides),
+  };
+}
+
+function synthParameters(p: InstrumentState["parameters"]): SynthPatch {
+  const patch = startingPatch();
+  patch.oscillators[0].wave = waveforms[p.wave];
+  patch.oscillators[1].wave = waveforms[p.waveB];
+  patch.oscillators[1].level = p.levelB;
+  patch.detune = p.detune;
+  Object.assign(patch.filter, { cutoff: p.cutoff, resonance: p.resonance, bypass: false });
+  patch.lfo.filter = p.depth;
+  patch.envelope.release = p.release;
+  return patch;
+}
+
+export function createInstrument(audio: BaseAudioContext, state: InstrumentState, start: number): InstrumentInstance {
+  const output = audio.createGain();
+  let update = () => {};
+  let dispose = (_time: number) => {};
+  let schedule: InstrumentInstance["schedule"];
+  switch (state.type) {
+    case "acid": {
+      let patch = acidParameters(state.parameters);
+      const voice = createAcid(audio, output, patch, start);
+      update = () => { patch = acidParameters(state.parameters); voice.update(patch); };
+      schedule = (events, step, time, duration) => voice.schedule(events, step, patch, time, duration);
+      dispose = voice.dispose;
+      break;
+    }
+    case "synth": {
+      const voice = createSynth(audio, synthParameters(state.parameters), output, false);
+      update = () => voice.update(synthParameters(state.parameters));
+      schedule = (events, step, time, duration) => {
+        const note = events[step].note;
+        if (note !== null) voice.scheduleNote(note, time, duration * 0.7);
+      };
+      dispose = voice.dispose;
+      break;
+    }
+    default: {
+      const sources = new Set<AudioBufferSourceNode>();
+      let buffer: AudioBuffer;
+      update = () => {
+        const data = state.type === "sample" ? librarySound(state.parameters.sample).data :
+          synth(state.type === "kick" ? 0 : 2, 1, 65);
+        buffer = audio.createBuffer(1, data.length, libraryRate);
+        buffer.getChannelData(0).set(data);
+      };
+      update();
+      schedule = (events, step, time) => {
+        if (events[step].note === null || sources.size >= 32) return;
+        const source = audio.createBufferSource();
+        source.buffer = buffer;
+        source.connect(output);
+        sources.add(source);
+        source.onended = () => { sources.delete(source); source.disconnect(); };
+        source.start(time);
+      };
+      dispose = time => { for (const source of sources) source.stop(time); };
+    }
+  }
+  return {
+    state, output, update, schedule,
+    dispose(time) {
+      output.disconnect();
+      dispose(time);
+    },
+  };
+}

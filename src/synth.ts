@@ -49,12 +49,12 @@ function automate(audio: BaseAudioContext, params: AudioParam[]) {
       const value = envelopeValue(points, time);
       const now = audio.currentTime;
       const current = envelopeValue(points, now);
-      points = time > now ? [[now, current], [time, value], ...next] : [[time, value], ...next];
+      const pending = points.filter(([at]) => at > now && at < time);
+      points = time > now ? [[now, current], ...pending, [time, value], ...next] : [[time, value], ...next];
       for (const param of params) {
         param.cancelScheduledValues(now);
         param.setValueAtTime(current, now);
-        if (time > now) param.linearRampToValueAtTime(value, time);
-        for (const [at, target] of next) param.linearRampToValueAtTime(target, at);
+        for (const [at, target] of points.slice(1)) param.linearRampToValueAtTime(target, at);
       }
     },
   };
@@ -63,7 +63,7 @@ function automate(audio: BaseAudioContext, params: AudioParam[]) {
 export const stages = ["Mixer", "Filter", "Amplifier", "Output"] as const;
 export type Stage = typeof stages[number];
 
-export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destination = audio.destination, inspect = true) {
+export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destination: AudioNode = audio.destination, inspect = true) {
   let patch = initial;
   const buses = Object.fromEntries(stages.map(stage => [stage, audio.createGain()])) as Record<Stage, GainNode>;
   const analyzers = new Map<Stage, AnalyserNode>();
@@ -215,7 +215,7 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
   tremolo.gain.value = 0;
   update(patch);
   return {
-    noteOn: voices.noteOn, noteOff: voices.noteOff, panic: voices.panic, update, analyzers,
+    scheduleNote: voices.scheduleNote, noteOn: voices.noteOn, noteOff: voices.noteOff, panic: voices.panic, update, analyzers,
     dispose() {
       voices.dispose();
       for (const { source, blend } of lfos) {

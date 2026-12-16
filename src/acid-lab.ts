@@ -2,6 +2,7 @@ import { acidPatch, acidPattern, articulation, createAcid, parseAcidPattern, six
 import { createRack, rackSettings, type RackSettings } from "./rack.js";
 import { acidBass, comparison, comparisons, renderReconstruction, type Reconstruction } from "./reconstruction.js";
 import { exportSound, handoff, soundAsset } from "./workspace.js";
+import { openInRack } from "./rack-ui.js";
 import { stepClock } from "./step-clock.js";
 import { $, chart, context, labels, onRouteExit, plot, routeSignal, slider, transport, value } from "./ui.js";
 
@@ -17,7 +18,7 @@ const ranges = [
 
 let transfer: Reconstruction | undefined;
 
-export function acidLab(mode: "acid" | "rack" | "reconstruction" = "acid") {
+export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   const reconstruction = mode === "reconstruction";
   const rackMode = mode !== "acid";
   const preset = reconstruction ? acidBass : transfer;
@@ -29,7 +30,7 @@ export function acidLab(mode: "acid" | "rack" | "reconstruction" = "acid") {
   let rack: ReturnType<typeof createRack> | undefined;
   let mixer: RackSettings = { ...initialMixer };
   $("content").innerHTML = `
-    <h1>${reconstruction ? acidBass.title : rackMode ? "Rack" : "Acid Laboratory"}</h1>
+    <h1>${reconstruction ? acidBass.title : "Acid Laboratory"}</h1>
     <p>Start the loop, then sweep cutoff and resonance.</p>
     ${reconstruction ? `<p>Reference by ${acidBass.reference.artist}. <a href="${acidBass.reference.url}">${acidBass.reference.title} on Spotify</a></p>` : ""}
     ${transport}<button id="acid-reset">Reset</button>

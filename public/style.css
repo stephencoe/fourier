@@ -380,3 +380,17 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   color: var(--text);
   background: var(--key);
 }
+
+.rack-track {
+  min-inline-size: 0;
+}
+.rack-track textarea {
+  box-sizing: border-box;
+  width: 100%;
+}
+.rack-tools, .rack-mix, .rack-parameters {
+  flex-wrap: wrap;
+}
+.rack-error {
+  display: block;
+}

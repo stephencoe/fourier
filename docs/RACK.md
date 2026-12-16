@@ -7,3 +7,9 @@ Acid and percussion have individual smoothed gain and mute. The acid channel sen
 Rack settings export as versioned JSON with numeric tempo, acid patch, a sixteen-step string and mixer settings including three sixteen-character percussion rows. Apply the same settings through the instrument controls or supply the data to the player. The UI exports settings and has no file import. Generated audio continues to use the single-slot local sound workspace contract.
 
 This implements the percussion and delay needed by #46 using the Loop Machine grid and native Web Audio. #16 retains its instrument synthesis and swing work, #18 retains its delay studies and visualisations, and #26 retains the broader workspace and handoff work.
+
+## Instrument instances
+
+The Rack route uses the version 2 session in `src/rack-session.ts`. The version 1 graph still drives the Reconstruction's timbre comparisons and finite WAV render. A version 2 Rack can save and load its complete patch, pattern and mixer settings as local JSON. Opening a Reconstruction patch seeds Rack's acid and percussion settings.
+
+Definitions describe parameter domains and the default pattern. Every track has a numeric identity, instrument type, its own parameter values, pattern and mixer state. The session owns the shared clock and channel graph. Each live instance owns a source graph with one audio output and receives timestamped note or trigger events. The current sources require no audio inputs. Track removal fades its channel before disposing sources and connections. Reset touches only the selected track. Rack supports eight tracks including at most three eight-voice Synth 01 instances. The sample instrument selects from the built-in, bounded library. Each sample channel limits overlapping sources to 32.
