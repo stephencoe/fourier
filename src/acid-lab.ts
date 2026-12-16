@@ -6,6 +6,8 @@ import { openInRack } from "./rack-ui.js";
 import { stepClock } from "./step-clock.js";
 import { $, chart, context, labels, onRouteExit, plot, routeSignal, slider, transport, value } from "./ui.js";
 
+let listening: { stage: number; bpm: number; cutoff: number; resonance: number } | undefined;
+
 const ranges = [
   ["cutoff", "Cutoff (Hz)", 90, 5000, 1],
   ["resonance", "Resonance (dB)", 0, 18, 0.1],
@@ -196,6 +198,13 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
     sequence: input.value.trim(), mixer: { ...mixer },
   });
   if (reconstruction) {
+    if (listening) {
+      stage = listening.stage;
+      for (const key of ["bpm", "cutoff", "resonance"] as const) $<HTMLInputElement>(key).value = String(listening[key]);
+    }
+    onRouteExit(() => {
+      listening = { stage, bpm: value("bpm"), cutoff: patch.cutoff, resonance: patch.resonance };
+    });
     $("stages").querySelectorAll("button").forEach((button, i) => {
       button.onclick = () => {
         stage = i;
