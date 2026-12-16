@@ -135,3 +135,7 @@ An arrangement lane can repeat every bar even when a neighbouring lane uses a tw
 A three-sixteenth echo answers a straight kick between beats. In the four-bar acid demo, a slowly rising cutoff changes the repeating phrase without changing its notes. Resonance can step at a bar boundary while the cutoff and envelope depth ramp continuously. Compare their timing with the exact same source sequence and gain.
 
 Insert tails follow channel gain. A shared return mixes several sources, so a post-fader mute prevents new input while prior repeats decay. Both echo paths damp the feedback and use a fixed 0.27 loop gain. The master safety ceiling is 0.22 before a 0.75 output gain. The standalone Delay Laboratory studies in #18 remain open.
+
+## Instrument library · #66
+
+A Float32 mono sample needs four bytes per frame. Structured cloning in IndexedDB gives local PCM storage without converting each frame to text. A portable JSON export is larger and contains the original audio, so sharing that file also shares the recording. Closing a draft releases its patch reference. Local library deletion leaves independently exported files available.

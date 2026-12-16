@@ -1,0 +1,118 @@
+import type { SoundAsset } from "./workspace.js";
+
+export interface SamplePatch {
+  readonly version: 1;
+  readonly id: string;
+  readonly name: string;
+  readonly instrument: "sample";
+  readonly root: number;
+  readonly sound: SoundAsset;
+  readonly original: SoundAsset;
+}
+
+export const patchLimit = 24;
+export const libraryByteLimit = 32 * 1024 * 1024;
+export const assetBytes = (patch: SamplePatch) => patch.sound.data.byteLength +
+  (patch.original.id === patch.sound.id ? 0 : patch.original.data.byteLength);
+
+export function samplePatch(name: string, sound: SoundAsset, original = sound, root = 57): SamplePatch {
+  return { version: 1, id: crypto.randomUUID(), name: name.trim().slice(0, 80) || "Sample patch",
+    instrument: "sample", root, sound, original };
+}
+
+async function database() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("fourier-instruments", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("patches", { keyPath: "id" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function listPatches(): Promise<SamplePatch[]> {
+  const db = await database();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction("patches").objectStore("patches").getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  } finally { db.close(); }
+}
+
+async function changePatch(id: string, patch?: SamplePatch) {
+  const db = await database();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction("patches", "readwrite");
+      const store = transaction.objectStore("patches");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not change the library."));
+      if (!patch) { store.delete(id); return; }
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const others = (request.result as SamplePatch[]).filter(saved => saved.id !== id);
+        if (others.length >= patchLimit ||
+            others.reduce((bytes, saved) => bytes + assetBytes(saved), assetBytes(patch)) > libraryByteLimit) {
+          reject(new Error("Library full. Export or delete a patch before saving."));
+          transaction.abort();
+          return;
+        }
+        store.put(patch);
+      };
+    });
+  } finally { db.close(); }
+}
+
+export const savePatch = (patch: SamplePatch) => changePatch(patch.id, patch);
+export const deletePatch = (id: string) => changePatch(id);
+
+export function downloadJSON(name: string, value: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function packPatch(patch: SamplePatch) {
+  const pack = (asset: SoundAsset) => ({ ...asset, data: Array.from(asset.data) });
+  return { ...patch, sound: pack(patch.sound), original: patch.original.id === patch.sound.id ? null : pack(patch.original) };
+}
+
+export function readPatch(value: unknown): SamplePatch {
+  const record = (input: unknown) => {
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid patch.");
+    return input as Record<string, unknown>;
+  };
+  const string = (input: unknown, limit: number) => {
+    if (typeof input !== "string" || !input.trim() || input.length > limit) throw new Error("Invalid patch text.");
+    return input;
+  };
+  const unpack = (input: unknown): SoundAsset => {
+    const item = record(input);
+    const { rate, data, provenance, history } = item;
+    if (typeof rate !== "number" || !Number.isInteger(rate) || rate < 8000 || rate > 48000 ||
+        item.channels !== 1 || !Array.isArray(data) || !data.length || data.length > rate * 30 ||
+        !data.every(frame => typeof frame === "number" && Number.isFinite(frame) && Math.abs(frame) <= 1) ||
+        !Array.isArray(history) || history.length > 16 ||
+        !["microphone", "file", "library", "synthesis", "experiment"].includes(String(provenance))) {
+      throw new Error("Invalid patch audio.");
+    }
+    return { id: string(item.id, 128), originId: string(item.originId, 128), name: string(item.name, 512),
+      rate, channels: 1, duration: data.length / rate, provenance: provenance as SoundAsset["provenance"],
+      history: history.map(step => string(step, 2048)), data: Float32Array.from(data) };
+  };
+  const item = record(value);
+  const { root } = item;
+  if (item.version !== 1 || item.instrument !== "sample" ||
+      typeof root !== "number" || !Number.isInteger(root) || root < 36 || root > 84) {
+    throw new Error("Unsupported sample patch.");
+  }
+  const sound = unpack(item.sound);
+  const original = item.original === null ? sound : unpack(item.original);
+  if (sound.originId !== original.id) throw new Error("The patch is missing its original sound.");
+  return { version: 1, instrument: "sample", id: string(item.id, 128), name: string(item.name, 80),
+    root, sound, original };
+}
