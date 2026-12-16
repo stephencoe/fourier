@@ -60,7 +60,7 @@ export function factory() {
 </div>
 ${audioFileInput("factory-file")}
 <div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
-<h2>Banana Loops</h2><div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
+<h2>Loop Machine</h2><div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
 <div class="row"><button id="surprise">✦ Surprise me</button><button id="random">Shuffle beat</button><button id="reset-loop">Reset loop</button><button id="save">↓ Song WAV</button></div>
 
 <p>Tap a pad to hear it and select its rhythm. Tap squares to change the beat.</p>
@@ -344,7 +344,7 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
   $("inspect-source").onclick = () => handoff(asset, "Microscope");
   $("grain-source").onclick = () => handoff(asset, "Granular");
   $("send-loop").onclick = () => handoff(
-    soundAsset("Banana loop", bar, rate, "experiment", asset, `Eight-pad sequence at ${value("tempo")} BPM`),
+    soundAsset("Loop Machine render", bar, rate, "experiment", asset, `Eight-pad sequence at ${value("tempo")} BPM`),
     "Microscope", asset,
   );
   for (const id of ["delete", "bells", "chirp"])
