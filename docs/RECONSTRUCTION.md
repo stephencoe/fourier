@@ -35,3 +35,20 @@ Choose **Build up the arrangement in Rack** to take the current reconstruction p
 4. Solo Acid and compare Step and Linear cutoff automation, then reload the demo to restore the reference configuration. Record observations on groove, balance, cutoff movement, tail length and any unpleasant peaks.
 
 The digital checkpoint checks reproducible offline output, scheduled events, automation, bypass and tail decay. Human listening is pending.
+
+## Acid technical audit · #17
+
+A 120 BPM scheduling test checks the glide from MIDI 45 to MIDI 57
+(110 Hz to 220 Hz), including both ramp endpoints. An accent raises the
+scheduled gate target from 0.38 to 0.68 and the filter pulse from 1 to 1.33.
+It also shortens that pulse's decay time constant. The estimated cutoff
+display uses the same accent-dependent time constant as the audio graph.
+
+Chromium offline rendering measured 0.0924 RMS with accent enabled and
+0.0537 with accent disabled for the same note over the same 62.5 ms
+window. An accented pattern alternating MIDI 24 and 84 at maximum
+resonance and drive stayed finite for sawtooth and square at 44.1, 48
+and 96 kHz. The highest peak among those six cases was 0.192 and
+each render returned exact silence after disposal cleared the graph.
+These measurements cover the programmed response. Human listening,
+reference comparison and physical-device checks remain in #83.
