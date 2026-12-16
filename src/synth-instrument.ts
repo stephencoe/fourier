@@ -6,13 +6,15 @@ import { $, chart, context, onRouteExit, plot, routeSignal, slider } from "./ui.
 import { synthGuide } from "./synth-guide.js";
 import { handoff, soundAsset } from "./workspace.js";
 
+let saved: { patch: SynthPatch; lastPreset: number; preset: string; octave: string } | undefined;
+
 export function synthInstrument() {
-  let patch = presetPatch(0);
+  let patch = saved?.patch ?? presetPatch(0);
   let engine: ReturnType<typeof createSynth> | undefined;
   let ac: AudioContext | undefined;
   let scope: Stage = "Output";
   let lastNote = 60;
-  let lastPreset = 0;
+  let lastPreset = saved?.lastPreset ?? 0;
   let frame = 0;
   let drawing = false;
   let lastDraw = -Infinity;
@@ -141,6 +143,11 @@ export function synthInstrument() {
 
   const preset = $<HTMLSelectElement>("synth-preset");
   const octave = $<HTMLSelectElement>("synth-octave");
+  if (saved) {
+    octave.value = saved.octave;
+    preset.value = saved.preset;
+    $("synth-listen").textContent = saved.preset === "custom" ? "Play a note to hear your patch." : presets[lastPreset].listen;
+  }
   const status = $("synth-status");
   const wave = new Float32Array(2048);
   const display = new Float32Array(2048);
@@ -284,6 +291,7 @@ export function synthInstrument() {
     }
   };
   onRouteExit(() => {
+    saved = { patch, lastPreset, preset: preset.value, octave: octave.value };
     drawing = false;
     cancelAnimationFrame(frame);
     engine?.dispose();

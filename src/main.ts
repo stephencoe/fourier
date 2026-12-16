@@ -35,8 +35,9 @@ function render() {
   const playground = !lab && route !== "Laboratory";
   $("playground-link").removeAttribute("aria-current");
   $("laboratory-link").removeAttribute("aria-current");
+  $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
-  const current = route === "Reconstructions" ? "reconstructions-link" :
+  const current = route === "Rack" ? "rack-link" : route === "Reconstructions" ? "reconstructions-link" :
     playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 
@@ -70,7 +71,7 @@ function render() {
     main.innerHTML = `
       <section class="workbench landing">
         <h1>Play with sound.</h1>
-        <p>Discover how it works.</p>
+        <p>Pick a sound and press Play.</p>
         <label>Sound library <select id="library">${library.map(({ name }, index) => `<option value="${index}">${name}</option>`).join("")}</select></label>
         <p id="sound-description"></p>
         ${transport}
@@ -79,6 +80,8 @@ function render() {
           <a class="primary" href="#Factory">Sound Factory</a>
           <a href="#Synth">Play Synth 01</a>
           <a href="#Genres">Play five grooves</a>
+          <a href="#Rack">Combine instruments in Rack</a>
+          <a href="#Reconstructions">Rebuild an acid bass</a>
         </div>
       </section>
       <section class="reading">
@@ -101,11 +104,11 @@ function render() {
     selectSound();
   } else {
     main.innerHTML = `
-      <h1>Laboratory</h1>
+      <h1>Laboratory</h1><p>Experiment with one sound technique at a time.</p>
       <dl class="catalogue">
         <div><dt>Science of sound</dt><dd><a href="#Microscope">Audio microscope</a></dd></div>
         <div><dt>Sound Factory</dt><dd><a href="#Factory">Record, remix and sequence</a></dd></div>
-        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#Acid">Acid Laboratory</a><a href="#Rack">Rack</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
+        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
         <div><dt>Effects</dt><dd><a href="#Granular">Granular resampling</a></dd></div>
       </dl>`;

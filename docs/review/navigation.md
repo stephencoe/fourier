@@ -1,0 +1,1 @@
+Hash navigation keeps the shared sound alive. Keep instrument settings in this tab and release playing nodes on exit. Factory retains the rhythm and effects independently of the source. Local recordings still require an explicit sound handoff or export before leaving.
