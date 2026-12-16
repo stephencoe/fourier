@@ -45,7 +45,7 @@ function banana() {
   return soundAsset(sound.name, sound.data, sound.rate, "library");
 }
 
-let loop: { rows: string[]; voices: string[]; selected: number; controls: [string, number][] } | undefined;
+let loop: { sourceId: string; rows: string[]; voices: string[]; selected: number; controls: [string, number][] } | undefined;
 
 export function factory() {
   const main = document.querySelector("main")!;
@@ -374,13 +374,14 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     if (document.hidden) interrupt();
   }, { signal });
   const transfer = workspace();
-  load(transfer?.target === "Factory" ? transfer.sound : asset);
+  const previous = transfer && [transfer.sound, transfer.original].find(sound => sound.id === loop?.sourceId);
+  load(transfer?.target === "Factory" ? transfer.sound : previous ?? asset);
   if (loop) {
     ({ rows, voices, selected } = loop);
     for (const [id, setting] of loop.controls) set(id, setting);
     rebuild();
   }
   onRouteExit(() => {
-    loop = { rows, voices, selected, controls: ["tempo", "tune", "tone", "decay", "seed"].map(id => [id, value(id)]) };
+    loop = { sourceId: asset.id, rows, voices, selected, controls: ["tempo", "tune", "tone", "decay", "seed"].map(id => [id, value(id)]) };
   });
 }
