@@ -34,8 +34,8 @@ Play **Tour all five** for a four-bar theme arranged as disco, UK garage, liquid
 
 Open **Synth 01** from Playground and hold a key. Choose a preset, compare Mixer and Filter in the signal path, or send a note to the Microscope, Granular or Sound Factory through the shared workspace. See [Synth 01 architecture](docs/SYNTH.md).
 
-## One Sound, One Song
+## Sound Factory
 
-Open **One Sound, One Song** from Playground. Tap a Sample Pad immediately, or replace Robot banana with a local recording, WAV/MP3 file, library sound or an explicit handoff. Edit the sixteen-step Loop Machine pattern, change tempo, try Surprise Me, and export four repetitions as WAV. Open **How the pads are made** for the source and hit waveforms, pitch and envelope controls, and optional explanations.
+Open **Sound Factory** from Playground. Tap a Sample Pad immediately, or replace Robot banana with a local recording, WAV/MP3 file, library sound or an explicit handoff. Edit the sixteen-step Loop Machine pattern, change tempo, try Surprise Me, and export four repetitions as WAV. Open **How the pads are made** for the source and hit waveforms, pitch and envelope controls, and optional explanations.
 
 Use **Inspect source**, **Granular source** or **Inspect loop** to pass audio between experiments. The Oscillators can send a tone to the Factory, and Granular can send its current output. The shared sound and its original stay in memory until deleted, replaced, or the page reloads. Audio is processed locally. [Sound library provenance](docs/SOUNDS.md).
