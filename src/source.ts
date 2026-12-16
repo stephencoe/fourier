@@ -1,4 +1,4 @@
-import { $, value, slider, labels, chart, plot, plotColour, context } from "./ui.js";
+import { $, value, slider, labels, chart, plot, plotColour, decodeAudio } from "./ui.js";
 export function fixture(sweep: boolean, rate = 48000) {
   return Float32Array.from({ length: rate * 3 }, (_, i) => {
     const t = i / rate;
@@ -22,27 +22,32 @@ export const picker = `<div class="row"><button id="sweep">Rising chirp</button>
 <label>Local WAV / MP3 · ≤ 8 MiB · ≤ 30 seconds<input type="file" id="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label>
 <p role="status" id="message"></p>
 ${chart("source", "SOURCE")}<div class="grid">${slider("from", "Start · ‰", 0, 999, 0)}${slider("to", "End · ‰", 1, 1000, 1000)}</div>`;
-async function decode(file: File) {
+export async function importAudio(file: File) {
   if (!/\.(wav|mp3)$/i.test(file.name) || file.size > 8 * 1024 ** 2)
-    throw Error();
-  const ac = context();
+    throw Error("Choose a WAV or MP3 file up to 8 MiB.");
   const probe = new Audio();
   const url = URL.createObjectURL(file);
   try {
+    let timeout: ReturnType<typeof setTimeout>;
     await new Promise<void>((resolve, reject) => {
       probe.onloadedmetadata = () => resolve();
-      probe.onerror = () => reject(Error());
+      const error = () => reject(Error("Could not read this file. Try PCM WAV or MP3."));
+      timeout = setTimeout(error, 5000);
+      probe.onerror = error;
       probe.preload = "metadata";
       probe.src = url;
-    });
-    if (!(probe.duration > 0 && probe.duration <= 30)) throw Error();
+    }).finally(() => clearTimeout(timeout));
+    if (!(probe.duration > 0 && probe.duration <= 30)) throw Error("Choose an audio file no longer than 30 seconds.");
   } finally {
     probe.removeAttribute("src");
     probe.load();
     URL.revokeObjectURL(url);
   }
-  const buffer = await ac.decodeAudioData(await file.arrayBuffer());
-  if (buffer.duration > 30 || buffer.length > 3000000) throw Error();
+  const buffer = await decodeAudio(await file.arrayBuffer()).catch(() => {
+    throw Error("Could not decode this file. Try PCM WAV or MP3.");
+  });
+  if (!(buffer.duration > 0 && buffer.duration <= 30) || buffer.numberOfChannels > 8)
+    throw Error("Choose audio up to 30 seconds with eight channels or fewer.");
   const data = new Float32Array(buffer.length);
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
     const samples = buffer.getChannelData(ch);
@@ -111,12 +116,12 @@ export function source(
     file.disabled = true;
     $("message").textContent = "Decoding locally…";
     try {
-      const result = await decode(f);
+      const result = await importAudio(f);
       if (id === revision) load(result.data, result.rate, f.name);
-    } catch {
+    } catch (error) {
       if (id === revision)
         $("message").textContent =
-          "Cannot decode. Try a supported WAV or MP3 within the limits. Previous sound retained.";
+          `${error instanceof Error ? error.message : "Could not read this file."} Previous sound retained.`;
     } finally {
       file.disabled = false;
     }
