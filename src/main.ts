@@ -1,3 +1,4 @@
+import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";
 import { anatomy } from "./anatomy.js";
@@ -12,6 +13,7 @@ import { exportSound, forgetSound, handoff, soundAsset, workspace } from "./work
 
 const labs = {
   Synth: synthInstrument,
+  Acid: acidLab,
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
@@ -88,7 +90,7 @@ function render() {
       <dl class="catalogue">
         <div><dt>Science of sound</dt><dd><a href="#Microscope">Audio microscope</a></dd></div>
         <div><dt>Sound Factory</dt><dd><a href="#Factory">Record, remix and sequence</a></dd></div>
-        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
+        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
         <div><dt>Effects</dt><dd><a href="#Granular">Granular resampling</a></dd></div>
       </dl>`;

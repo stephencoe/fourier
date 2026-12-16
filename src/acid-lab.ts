@@ -1,0 +1,134 @@
+import { acidPatch, acidPattern, articulation, createAcid, parseAcidPattern, sixteenth, type AcidPatch } from "./acid.js";
+import { stepClock } from "./step-clock.js";
+import { $, chart, context, labels, onRouteExit, plot, routeSignal, slider, transport, value } from "./ui.js";
+
+const ranges = [
+  ["cutoff", "Cutoff (Hz)", 90, 5000, 1],
+  ["resonance", "Resonance (dB)", 0, 18, 0.1],
+  ["depth", "Filter envelope (cents)", 0, 3600, 1],
+  ["decay", "Decay (s)", 0.025, 0.6, 0.005],
+  ["gate", "Gate fraction", 0.15, 0.95, 0.01],
+  ["glide", "Glide (s)", 0.015, 0.11, 0.001],
+  ["drive", "Drive", 1, 6, 0.1],
+] as const;
+
+export function acidLab() {
+  $("content").innerHTML = `
+    <h1>Acid Laboratory</h1>
+    <p>Start the loop, then sweep cutoff and resonance.</p>
+    ${transport}<button id="acid-reset">Reset</button>
+    <div class="row">
+      <label>Oscillator <select id="acid-wave"><option value="sawtooth">Sawtooth</option><option value="square">Square</option></select></label>
+      ${slider("bpm", "Tempo (BPM)", 60, 180, 138)}
+      ${ranges.map(([id, label, min, max, step]) => slider(id, label, min, max, acidPatch[id], step)).join("")}
+    </div>
+    <div class="row">
+      ${(["filter", "accents", "slides"] as const).map(id => `<label><input id="${id}" type="checkbox" checked> ${id}</label>`).join("")}
+    </div>
+    <label>16 steps (MIDI notes)<textarea id="acid-pattern" rows="2" aria-describedby="acid-help">${acidPattern}</textarea></label>
+    <p id="acid-help">Use a dot for a rest, ! for an accent and ~ to slide into the next note. Valid edits apply to upcoming steps. Invalid edits keep the last playable pattern.</p>
+    <div class="synth-controls">
+      ${chart("acid-pitch", "Pitch · one bar, rests at bottom")}
+      ${chart("acid-gate", "Gate · one bar")}
+      ${chart("acid-cutoff", "Estimated cutoff · one bar")}
+      ${chart("acid-spectrum", "Output spectrum · 0 to Nyquist")}
+    </div>
+    <details><summary>Why do slides and accents change the groove?</summary>
+      <p>A fresh note opens the gate and kicks the cutoff envelope up. An accent increases gain and sends a stronger, faster pulse into the resonant filter. A slide holds the gate into the following step and changes pitch continuously, with no new filter pulse unless that step carries an accent. Rests close the gate and break ties. The bar boundary breaks ties too.</p>
+      <p>The cutoff moves by 2 raised to envelope cents divided by 1200. This uses a digital biquad, independent gain and filter controls, and a static soft clipper. A TB-303’s analogue filter and accent circuit couple these behaviours and can accumulate accent charge across notes.</p>
+    </details>`;
+  const input = $<HTMLTextAreaElement>("acid-pattern");
+  const status = $("status");
+  let steps = parseAcidPattern(acidPattern);
+  let patch: AcidPatch = { ...acidPatch };
+  let voice: ReturnType<typeof createAcid> | undefined;
+  let stopClock: (() => void) | undefined;
+  let frame = 0;
+  const bins = new Uint8Array(1024);
+  function update() {
+    labels();
+    patch = {
+      ...patch,
+      wave: $<HTMLSelectElement>("acid-wave").value as AcidPatch["wave"],
+      filter: $<HTMLInputElement>("filter").checked,
+      slides: $<HTMLInputElement>("slides").checked,
+      accents: $<HTMLInputElement>("accents").checked,
+    };
+    for (const [id] of ranges) patch[id] = value(id);
+    voice?.update(patch);
+    try {
+      steps = parseAcidPattern(input.value);
+      input.setCustomValidity("");
+    } catch (error) {
+      input.setCustomValidity((error as Error).message);
+    }
+    input.setAttribute("aria-invalid", String(!input.validity.valid));
+    const pitch = new Float32Array(960);
+    const gate = new Float32Array(960);
+    const cutoff = new Float32Array(960);
+    let lastPulse = 0;
+    for (let i = 0; i < pitch.length; i++) {
+      const index = Math.floor(i / 60);
+      const step = steps[index];
+      const elapsed = (i % 60) * sixteenth(value("bpm")) / 60;
+      const { legato, tie, accent } = articulation(steps, index, patch);
+      if (i % 60 === 0 && step.note !== null && (!legato || accent)) lastPulse = accent ? 1.33 : 1;
+      const note = step.note ?? 24;
+      const from = legato ? steps[index - 1].note! : note;
+      const glide = Math.min(patch.glide, sixteenth(value("bpm")) * 0.85);
+      pitch[i] = (from + (note - from) * Math.min(1, elapsed / glide) - 24) / 30 - 1;
+      const hold = legato ? Math.max(0.85, patch.gate) : patch.gate;
+      gate[i] = step.note !== null && (tie || i % 60 < hold * 60) ? (accent ? 0.95 : 0.5) : -0.95;
+      cutoff[i] = Math.min(1, Math.log2(patch.cutoff * 2 ** (patch.depth * lastPulse / 1200) / 90) / 4 - 1);
+      lastPulse *= Math.exp(-sixteenth(value("bpm")) / (60 * patch.decay * 0.4));
+    }
+    plot("acid-pitch", pitch);
+    plot("acid-gate", gate);
+    plot("acid-cutoff", cutoff);
+  }
+  function monitor() {
+    if (!voice) return;
+    voice.analyser.getByteFrequencyData(bins);
+    plot("acid-spectrum", Float32Array.from(bins, n => n / 255), true);
+    frame = requestAnimationFrame(monitor);
+  }
+  function stop() {
+    stopClock?.();
+    stopClock = undefined;
+    cancelAnimationFrame(frame);
+    voice?.dispose(context().currentTime);
+    voice = undefined;
+    status.textContent = "Stopped";
+  }
+  $("play").onclick = () => {
+    if (voice || !input.reportValidity()) return;
+    const audio = context();
+    const time = audio.currentTime + 0.04;
+    const active = createAcid(audio, audio.destination, patch, time);
+    voice = active;
+    stopClock = stepClock(audio, time, 16, () => sixteenth(value("bpm")),
+      (index, at, duration) => active.schedule(steps, index, patch, at, duration));
+    monitor();
+    status.textContent = "Playing";
+    void audio.resume().catch(() => {
+      if (voice !== active) return;
+      stop();
+      status.textContent = "Audio unavailable";
+    });
+  };
+  $("stop").onclick = stop;
+  $("acid-reset").onclick = () => {
+    stop();
+    for (const [id] of ranges) $<HTMLInputElement>(id).value = String(acidPatch[id]);
+    $<HTMLInputElement>("bpm").value = "138";
+    $<HTMLSelectElement>("acid-wave").value = acidPatch.wave;
+    for (const id of ["filter", "accents", "slides"]) $<HTMLInputElement>(id).checked = true;
+    input.value = acidPattern;
+    update();
+  };
+  $("content").oninput = update;
+  onRouteExit(stop);
+  window.addEventListener("pagehide", stop, { signal: routeSignal() });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal: routeSignal() });
+  update();
+}

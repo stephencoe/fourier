@@ -29,3 +29,9 @@ Unit tests cover chromatic tuning, allocator ordering, envelope interpolation an
 The integration ran all 11 test files. Headless Chromium with its default autoplay policy exercised pointer playback, keyboard chords and repeated notes, three simultaneous emulated touches and cancellation, preset changes during a chord, cutoff edits, filter bypass, stage selection, context suspension and recovery, and route exit. Layouts fit at 320, 390, 768 and 1440 pixels in both finishes. Static subpath loading and rendered-note handoffs to Microscope, Granular and Sound Factory passed, along with smoke checks of the original routes.
 
 Offline Chromium renders verified 440 Hz for A4, audible output and silent tails for all ten presets, attenuation for low-pass and high-pass test cases, a band-pass centred at 440 Hz, and the ±0.32 ceiling with 22 note-ons and maximum resonance.
+
+## Acid Laboratory
+
+The sequenced mono voice shares Synth 01’s MIDI-to-frequency conversion, native saw and square oscillators, short parameter smoothing and low-pass biquad approach. Its single voice accepts absolute audio timestamps so scheduling a future note cannot steal an interactive voice or overwrite unrelated automation. The clock looks ahead 75 ms. An underrun restarts from step one instead of submitting a batch of late notes.
+
+A constant source controls filter detune in cents. Accents increase amplitude and send a larger, faster-decaying filter pulse. A slide belongs to the outgoing step and ties the gate only to a following pitched step within the bar. The destination pitch ramps exponentially in Hz. The incoming step preserves the existing cutoff envelope unless it has an accent. These rules approximate an acid articulation, with explicit independent controls where an analogue circuit may couple or accumulate changes.
