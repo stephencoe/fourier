@@ -1,10 +1,11 @@
+import { type FMPatch } from "./fm.js";
 import { acidPatch, type AcidPatch } from "./acid.js";
 import { filterModes, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 
 export type NativePatch = {
   version: 2; id: string; name: string;
-} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch });
+} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch });
 
 export function readNativePatch(input: Record<string, unknown>, id: string, name: string): NativePatch {
   function object(value: unknown) {
@@ -26,6 +27,19 @@ export function readNativePatch(input: Record<string, unknown>, id: string, name
     return match;
   }
   const p = object(input.settings);
+  if (input.instrument === "fm") {
+    const envelope = (value: unknown) => {
+      const e = object(value);
+      return { attack: number(e.attack, .008, 2), decay: number(e.decay, .008, 2),
+        sustain: number(e.sustain, 0, 1), release: number(e.release, .008, 2) };
+    };
+    return { version: 2, id, name, instrument: "fm", settings: {
+      carrier: number(p.carrier, 110, 880), carrierWave: choice(p.carrierWave, waveforms),
+      modulatorWave: choice(p.modulatorWave, waveforms), mode: choice(p.mode, ["ratio", "fixed"] as const),
+      ratio: number(p.ratio, .125, 8), modulator: number(p.modulator, .1, 1000), index: number(p.index, 0, 8),
+      amplitude: envelope(p.amplitude), modulation: envelope(p.modulation),
+    } };
+  }
   if (input.instrument === "acid") {
     const settings = {
       ...acidPatch, wave: choice(p.wave, ["sawtooth", "square"] as const),

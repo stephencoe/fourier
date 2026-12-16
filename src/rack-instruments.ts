@@ -1,3 +1,4 @@
+import { createFM, fmDefault } from "./fm.js";
 import { sampleEnvelope, sampleFilters } from "./sample-shape.js";
 import type { NativePatch } from "./native-patch.js";
 import { sampleSpeed, type SamplePatch } from "./patch-library.js";
@@ -9,7 +10,7 @@ import { synth } from "./score.js";
 import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 
-export type InstrumentType = "acid" | "synth" | "kick" | "hat" | "sample" | "sample-patch";
+export type InstrumentType = "acid" | "synth" | "fm" | "kick" | "hat" | "sample" | "sample-patch";
 type Parameter = {
   id: string;
   label: string;
@@ -78,6 +79,7 @@ export const instruments: Record<InstrumentType, {
       range("release", "Release (s)", 0.15, 0.008, 2, 0.001),
     ],
   },
+  fm: { name: "Synth 02 · FM", pitched: true, pattern: "57 . . . 60 . . . 64 . . . 62 . . .", parameters: [] },
   kick: { name: "Kick", pitched: false, pattern: "1000100010001000", parameters: [] },
   hat: { name: "Hi-hat", pitched: false, pattern: "0010001000100010", parameters: [] },
   "sample-patch": {
@@ -136,6 +138,17 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
   let dispose = (_time: number) => {};
   let schedule: InstrumentInstance["schedule"];
   switch (state.type) {
+    case "fm": {
+      const voice = createFM(audio, output);
+      schedule = (events, step, time, duration) => {
+        const note = events[step].note;
+        if (note === null) return;
+        const patch = state.native?.instrument === "fm" ? state.native.settings : fmDefault;
+        voice.scheduleNote(note, patch, time, duration * .82);
+      };
+      dispose = voice.dispose;
+      break;
+    }
     case "acid": {
       let patch = acidParameters(state.parameters);
       const voice = createAcid(audio, output, patch, start);

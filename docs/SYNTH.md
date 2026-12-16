@@ -45,3 +45,20 @@ uses the browser biquad's static frequency response. Filter A/B compares the
 same local phrase with the filter bypassed and at its base settings.
 The opening-door example sweeps a low-pass cutoff over that phrase. Rack
 cutoff automation can apply the same idea to a track in an arrangement.
+
+## Synth 02 · FM
+
+Synth 02 uses two Web Audio oscillators per note. The modulator feeds a
+gain node connected to the carrier's frequency input in Hz. Peak deviation
+is modulation index multiplied by modulator frequency. Ratio mode derives
+the modulator frequency from the played carrier frequency. Fixed mode
+keeps the modulator rate constant while the carrier tracks the keyboard.
+Amplitude and modulation each have ADSR automation.
+
+The version 2 native patch union gains the `fm` discriminant. Rack retains
+a validated snapshot per lane, schedules note onsets against its existing
+clock and exposes the shared graphical pattern editor. FM parameter edits
+use Open in Instruments and Apply to Rack instance. Six voice slots per
+instance bound polyphony. Sequencing uses free slots, while the keyboard can
+steal a release tail or the oldest held note with a short fade. The
+Microscope handoff carries rendered mono PCM separately from patch settings.

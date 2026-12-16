@@ -1,3 +1,4 @@
+import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { patternEditor } from "./pattern-editor.js";
@@ -327,7 +328,7 @@ export function rackWorkbench() {
       <details>
         <summary>Patch</summary>
         ${track.patch ? '<button name="source">Open sample in Instruments</button>' : ""}
-        ${track.type === "synth" || track.type === "acid" ? '<button name="workbench">Open in Instruments</button>' : ""}
+        ${track.type === "synth" || track.type === "acid" || track.type === "fm" ? '<button name="workbench">Open in Instruments</button>' : ""}
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
           const current = track.parameters[parameter.id];
           if ("choices" in parameter) return `<label>${parameter.label}<select data-param="${parameter.id}">
@@ -389,7 +390,9 @@ export function rackWorkbench() {
       const metadata = { version: 2 as const, id: crypto.randomUUID(), name: track.native?.name ?? definition.name };
       const patch: NativePatch = track.type === "acid"
         ? { ...metadata, instrument: "acid", settings: acidParameters(track.parameters) }
-        : { ...metadata, instrument: "synth", settings: synthParameters(track.parameters,
+        : track.type === "fm"
+          ? { ...metadata, instrument: "fm", settings: track.native?.instrument === "fm" ? track.native.settings : fmDefault }
+          : { ...metadata, instrument: "synth", settings: synthParameters(track.parameters,
             track.native?.instrument === "synth" ? track.native.settings : undefined) };
       openNative(patch, updated => {
         const replacement = trackFromPatch(updated, track.id);

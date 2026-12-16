@@ -25,3 +25,8 @@ with something audible, use real signal data and identify what a listening
 analogy approximates. Keep the same experience open to all ages. Keep
 recordings local and ephemeral until explicitly saved, preserve originals
 and keep patch settings separate from Rack instances and rendered audio.
+
+Keep native patch readers additive when introducing a new instrument. Verify
+that the new type can be recalled in Instruments, copied into independent
+Rack lanes and reopened for editing. For modulation, compare zero depth
+and known sideband frequencies with a deterministic test signal.
