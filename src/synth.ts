@@ -1,4 +1,4 @@
-import { createVoices, fade, voiceCount, type VoiceSettings, type Waveform } from "./synth-voice.js";
+import { createVoices, fade, voiceCount, waveforms, type VoiceSettings, type Waveform } from "./synth-voice.js";
 
 export const filterModes = ["lowpass", "highpass", "bandpass"] as const;
 type FilterMode = typeof filterModes[number];
@@ -75,16 +75,25 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
   }
   const master = audio.createGain();
   const ceiling = audio.createWaveShaper();
-  ceiling.curve = new Float32Array([-0.32, 0, 0.32]);
+  ceiling.curve = Float32Array.from({ length: 1001 }, (_, i) =>
+    Math.max(-0.32, Math.min(0.32, i / 500 - 1)));
   buses.Amplifier.connect(master).connect(ceiling).connect(buses.Output).connect(destination);
-  const lfo = audio.createOscillator();
   const pitchLfo = audio.createGain();
   const filterLfo = audio.createGain();
   const tremolo = audio.createGain();
-  lfo.connect(pitchLfo);
-  lfo.connect(filterLfo);
-  lfo.connect(tremolo);
-  lfo.start();
+  const lfos = waveforms.map(wave => {
+    const source = audio.createOscillator();
+    const blend = audio.createGain();
+    source.type = wave;
+    source.frequency.value = initial.lfo.rate;
+    blend.gain.value = Number(wave === initial.lfo.wave);
+    source.connect(blend);
+    blend.connect(pitchLfo);
+    blend.connect(filterLfo);
+    blend.connect(tremolo);
+    source.start();
+    return { wave, source, blend };
+  });
   const edits: ((previous: SynthPatch) => void)[] = [];
 
   function smooth(param: AudioParam, value: number) {
@@ -190,9 +199,10 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
     const previous = patch;
     patch = next;
     voices.update(patch);
-    // Native LFO type changes affect the modulation signal, never the note gates.
-    lfo.type = patch.lfo.wave;
-    smooth(lfo.frequency, patch.lfo.rate);
+    for (const { wave, source, blend } of lfos) {
+      smooth(source.frequency, patch.lfo.rate);
+      smooth(blend.gain, Number(wave === patch.lfo.wave));
+    }
     smooth(pitchLfo.gain, patch.lfo.bypass ? 0 : patch.lfo.pitch);
     smooth(filterLfo.gain, patch.lfo.bypass ? 0 : patch.lfo.filter);
     smooth(tremolo.gain, patch.lfo.bypass ? 0 : patch.lfo.amplitude / 2);
@@ -208,8 +218,12 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
     noteOn: voices.noteOn, noteOff: voices.noteOff, panic: voices.panic, update, analyzers,
     dispose() {
       voices.dispose();
-      lfo.stop();
-      for (const node of [lfo, pitchLfo, filterLfo, tremolo, master, ceiling, ...Object.values(buses), ...analyzers.values()])
+      for (const { source, blend } of lfos) {
+        source.stop();
+        source.disconnect();
+        blend.disconnect();
+      }
+      for (const node of [pitchLfo, filterLfo, tremolo, master, ceiling, ...Object.values(buses), ...analyzers.values()])
         node.disconnect();
     },
   };

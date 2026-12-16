@@ -1,8 +1,9 @@
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { presetPatch, presets } from "./synth-presets.js";
-import { createSynth, filterModes, renderSynthNote, type Stage, type SynthPatch } from "./synth.js";
+import { createSynth, filterModes, renderSynthNote, stages, type Stage, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 import { $, chart, context, onRouteExit, plot, routeSignal, slider } from "./ui.js";
+import { synthGuide } from "./synth-guide.js";
 import { handoff, soundAsset } from "./workspace.js";
 
 export function synthInstrument() {
@@ -14,12 +15,14 @@ export function synthInstrument() {
   let lastPreset = 0;
   let frame = 0;
   let drawing = false;
+  let lastDraw = -Infinity;
+  let drawUntil = 0;
+  let waveScale = 0;
   let rendering = false;
   const signal = routeSignal();
   const bindings: (() => void)[] = [];
 
   function apply(next: SynthPatch) {
-    if (patch.mono !== next.mono) clearKeys();
     patch = next;
     engine?.update(next);
     for (const binding of bindings) binding();
@@ -84,7 +87,24 @@ export function synthInstrument() {
     <div class="synth-keys" id="synth-keys" role="group" aria-label="Synth keyboard">${keyboardMarkup()}</div>
     <p id="synth-listen">${presets[0].listen}</p>
     <p id="synth-status" role="status"></p>
+    <fieldset class="synth-path">
+      <legend>Signal path</legend>
+      <div class="row" id="synth-path">
+        <span>Oscillators →</span>
+        ${stages.map((stage, index) => `<button data-stage="${stage}" aria-pressed="${stage === scope}">${stage}</button>${index < 3 ? "<span aria-hidden=true>→</span>" : ""}`).join("")}
+      </div>
+      <p>Choose a stage to view its waveform and spectrum. ADSR → filter and amplifier. LFO → oscillator pitch, filter and amplifier.</p>
+      <div class="row" aria-label="Bypass stages">
+        ${(["filter", "envelope", "lfo"] as const).map(key => `<button id="synth-bypass-${key}" aria-pressed="false">${key === "lfo" ? "LFO" : key[0].toUpperCase() + key.slice(1)} bypass</button>`).join("")}
+      </div>
+    </fieldset>
     <div class="synth-deck">
+      <section class="synth-monitor" aria-label="Output">
+        ${chart("synth-wave", "Output waveform")}
+        ${chart("synth-spectrum", "Output spectrum")}
+        ${range("synth-volume", "Master volume", 0, 1, 0.01, "", p => p.volume, (p, v) => p.volume = v)}
+        <div class="row"><button id="synth-reset">Reset patch</button><button id="synth-random">Randomise</button></div>
+      </section>
       <div class="synth-controls">
         ${oscillator(0)}${oscillator(1)}
         <fieldset class="synth-section"><legend>Mixer</legend>
@@ -112,40 +132,49 @@ export function synthInstrument() {
           ${range("synth-tremolo", "Amplitude depth", 0, 1, 0.01, "", p => p.lfo.amplitude, (p, v) => p.lfo.amplitude = v)}
         </fieldset>
       </div>
-      <section class="synth-monitor" aria-label="Output">
-        ${chart("synth-wave", "Output waveform")}
-        ${chart("synth-spectrum", "Output spectrum")}
-        ${range("synth-volume", "Master volume", 0, 1, 0.01, "", p => p.volume, (p, v) => p.volume = v)}
-        <div class="row"><button id="synth-reset">Reset patch</button><button id="synth-random">Randomise</button></div>
-      </section>
     </div>
     <div class="row synth-capture">
       <label>Send a rendered note to <select id="synth-target"><option value="Microscope">Microscope</option><option value="Granular">Granular</option><option value="Factory">Sound Factory</option></select></label>
       <button id="synth-send">Send note</button>
-    </div>`;
+    </div>
+    ${synthGuide}`;
 
   const preset = $<HTMLSelectElement>("synth-preset");
   const octave = $<HTMLSelectElement>("synth-octave");
   const status = $("synth-status");
   const wave = new Float32Array(2048);
-  const spectrum = new Float32Array(1024);
+  const display = new Float32Array(2048);
+  const spectrum = new Float32Array(256);
   const bins = new Uint8Array(1024);
-  function draw() {
+  function draw(time = performance.now()) {
+    if (drawing && (time < drawUntil || $("synth-keys").querySelector(".pressed"))) {
+      frame = requestAnimationFrame(draw);
+    } else drawing = false;
+    if (drawing && time - lastDraw < 32) return;
+    lastDraw = time;
     const analyzer = engine?.analyzers.get(scope);
     if (analyzer) {
       analyzer.getFloatTimeDomainData(wave);
       analyzer.getByteFrequencyData(bins);
-      for (let i = 0; i < bins.length; i++) spectrum[i] = bins[i] / 255;
+      for (let i = 0; i < spectrum.length; i++) spectrum[i] = bins[i] / 255;
     }
-    plot("synth-wave", wave);
+    const peak = wave.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+    // A wider tap can exceed ±1 during a chord. Label each power-of-two display range.
+    const scale = Math.max(1 / 64, 2 ** Math.ceil(Math.log2(peak)));
+    if (waveScale !== scale) {
+      waveScale = scale;
+      $("synth-waveTitle").textContent = scope + " waveform · ±" + Number(scale.toFixed(4));
+    }
+    for (let i = 0; i < wave.length; i++) display[i] = wave[i] / scale;
+    plot("synth-wave", display);
     plot("synth-spectrum", spectrum, true);
-    if (drawing) frame = requestAnimationFrame(draw);
   }
   function noteOn(token: string, note: number) {
     try {
       if (!engine) {
         ac = context();
         engine = createSynth(ac, patch);
+        $("synth-spectrumTitle").textContent = scope + " spectrum · 0–" + (ac.sampleRate / 8).toLocaleString() + " Hz";
         ac.addEventListener("statechange", () => {
           if (ac?.state !== "running") clearKeys();
         }, { signal });
@@ -157,6 +186,7 @@ export function synthInstrument() {
       });
       lastNote = note;
       engine.noteOn(token, note);
+      drawUntil = performance.now() + 100;
       if (!drawing) {
         drawing = true;
         draw();
@@ -168,11 +198,48 @@ export function synthInstrument() {
     }
   }
   const clearKeys = bindKeyboard($("synth-keys"), () => Number(octave.value), signal, noteOn,
-    token => engine?.noteOff(token), () => engine?.panic());
+    token => {
+      engine?.noteOff(token);
+      drawUntil = performance.now() + patch.envelope.release * 1000 + 100;
+    }, () => {
+      engine?.panic();
+      drawUntil = performance.now() + 100;
+    });
   $("synth-panic").onclick = clearKeys;
+  const stagesButtons = $("synth-path").querySelectorAll<HTMLButtonElement>("[data-stage]");
+  for (const button of stagesButtons) button.onclick = () => {
+    scope = button.dataset.stage as Stage;
+    for (const stage of stagesButtons) stage.setAttribute("aria-pressed", String(stage === button));
+    waveScale = 0;
+    $("synth-spectrumTitle").textContent = scope + " spectrum · 0–" + ((ac?.sampleRate ?? 48000) / 8).toLocaleString() + " Hz";
+    if (!drawing) draw();
+  };
+  for (const key of ["filter", "envelope", "lfo"] as const) {
+    const button = $("synth-bypass-" + key);
+    bindings.push(() => button.setAttribute("aria-pressed", String(patch[key].bypass)));
+    button.onclick = () => edit(p => p[key].bypass = !p[key].bypass);
+  }
+  const resets: ((p: SynthPatch, original: SynthPatch) => void)[] = [
+    (p, original) => p.oscillators[0] = { ...original.oscillators[0], level: p.oscillators[0].level },
+    (p, original) => p.oscillators[1] = { ...original.oscillators[1], level: p.oscillators[1].level },
+    (p, original) => {
+      p.detune = original.detune;
+      p.oscillators.forEach((osc, i) => osc.level = original.oscillators[i].level);
+    },
+    (p, original) => p.filter = original.filter,
+    (p, original) => p.envelope = original.envelope,
+    (p, original) => p.lfo = original.lfo,
+  ];
+  document.querySelectorAll(".synth-section").forEach((section, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Reset " + section.querySelector("legend")!.textContent!.toLowerCase();
+    button.onclick = () => edit(p => resets[index](p, presetPatch(lastPreset)));
+    section.append(button);
+  });
   preset.onchange = () => {
     lastPreset = Number(preset.value);
-    apply(presetPatch(lastPreset));
+    apply({ ...presetPatch(lastPreset), volume: patch.volume });
     $("synth-listen").textContent = presets[lastPreset].listen;
   };
   $("synth-reset").onclick = () => {

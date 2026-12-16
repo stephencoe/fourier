@@ -101,6 +101,8 @@ export function createVoices(
   }
   function noteOn(token: string, note: number) {
     if (held.has(token)) return;
+    const oldest = held.keys().next().value;
+    if (held.size >= 128 && oldest !== undefined) noteOff(oldest);
     held.set(token, note);
     start(token, note);
   }
@@ -129,8 +131,18 @@ export function createVoices(
   return {
     noteOn, noteOff, panic,
     update(next: VoiceSettings) {
-      if (next.mono !== settings.mono) panic();
+      const changedMode = next.mono !== settings.mono;
       settings = next;
+      if (changedMode) {
+        const notes = [...held].slice(next.mono ? -1 : -voiceCount);
+        const now = audio.currentTime;
+        for (const voice of voices) {
+          voice.gate.silence(now);
+          voice.token = undefined;
+          voice.until = now + fade;
+        }
+        for (const [token, note] of notes) start(token, note);
+      }
       for (const voice of voices)
         tune(voice, Math.max(audio.currentTime, voice.starts), audio.currentTime < voice.starts);
     },
