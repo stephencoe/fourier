@@ -27,3 +27,18 @@ Acid and Synth 01 each expose cutoff, resonance and a modulation depth. An autom
 A channel can use a saturation or delay insert. Bypass returns the insert to its dry path. Dry channel gain feeds the mix and its post-fader send feeds one shared delay. An insert tail follows the channel's mute and solo. Material already sent to the shared delay can finish its tail. The shared delay switch fades the return and feedback down together. Both delays use dotted-eighth spacing, damping and fixed 27% feedback. Insert selection, bypass, send and automation points travel with the local JSON settings. Rack can also translate version 1 acid and percussion settings. Legacy master saturation translates to an acid insert in the instance graph. The original Reconstruction render keeps its version 1 routing.
 
 The Rack demo and an imported file become the reset baseline for their session. A reset reloads the saved values and leaves the transport stopped. Instrument reset recreates that instrument's source and insert only. Audio configuration stays in memory unless downloaded and explicitly loaded again.
+
+## Sample patches and portable arrangements
+
+Add a patch from the Instrument library or its open editor. Each addition owns
+its own pattern, root pitch, low-pass cutoff, cutoff automation, gain, solo,
+insert and send. The Patch inspector can open the original and sample for
+comparison and analysis. The same tab keeps the arrangement and selected track
+on return. Route changes stop playback.
+
+Audio-bearing downloads use version 3 with an embedded patch table. Multiple
+instances of a patch snapshot can share its immutable PCM. Library deletion
+has no effect on an open arrangement or a downloaded file. The download
+includes original audio. Loading validates all references before replacing
+the arrangement. Legacy versions 1 and 2 still load. Rack permits up to
+12 MiB of embedded PCM and eight concurrent one-shots per user sample track.

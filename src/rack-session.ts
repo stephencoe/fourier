@@ -1,3 +1,4 @@
+import { assetBytes, packPatch, readPatch, type SamplePatch } from "./patch-library.js";
 import { automationSegment, automationTargets, readLane, type AutomationTarget } from "./rack-automation.js";
 import { inserts, rackEcho, rackInsert } from "./rack-effects.js";
 import type { Reconstruction } from "./reconstruction.js";
@@ -7,6 +8,23 @@ import { stepClock } from "./step-clock.js";
 
 export const rackLimit = 8;
 export const synthLimit = 3;
+export const rackAudioLimit = 12 * 1024 * 1024;
+export const rackFileLimit = 80 * 1024 * 1024;
+
+export function fitsRackAudio(tracks: readonly InstrumentState[], patch: SamplePatch) {
+  const patches = new Set(tracks.flatMap(track => track.patch ? [track.patch] : []));
+  patches.add(patch);
+  return [...patches].reduce((bytes, item) => bytes + assetBytes(item), 0) <= rackAudioLimit;
+}
+
+export function trackFromPatch(patch: SamplePatch, id: number) {
+  const track = instrumentState("sample-patch", id);
+  track.patch = patch;
+  track.parameters.root = patch.root;
+  track.pattern = `${patch.root} . . . . . . . ${patch.root} . . . . . . .`;
+  return track;
+}
+
 
 export function canAddInstrument(tracks: readonly InstrumentState[], type: InstrumentState["type"]) {
   return tracks.length < rackLimit &&
@@ -52,15 +70,43 @@ export function rackFromReconstruction({ bpm, patch, sequence, mixer }: Pick<Rec
   return config;
 }
 
+export function copyRack(config: RackConfig): RackConfig {
+  return { ...config, tracks: config.tracks.map(({ patch, ...track }) => ({
+    ...structuredClone(track), ...(patch && { patch }),
+  })) };
+}
+
+export function packRack(config: RackConfig) {
+  const patches = new Map<SamplePatch, number>();
+  const tracks = config.tracks.map(({ patch, ...track }) => {
+    if (!patch) return track;
+    if (!patches.has(patch)) patches.set(patch, patches.size);
+    return { ...track, patch: patches.get(patch) };
+  });
+  return patches.size ? { ...config, version: 3, tracks, patches: [...patches.keys()].map(packPatch) } : config;
+}
+
 export function readRack(text: string): RackConfig {
+  if (text.length > rackFileLimit) throw new Error("Rack file is too large.");
   const parsed = JSON.parse(text);
   const value = parsed?.version === 1 ? rackFromReconstruction(parsed) : parsed;
-  if (value?.version !== 2 || !Array.isArray(value.tracks) ||
+  if (![2, 3].includes(value?.version) || !Array.isArray(value.tracks) || value.tracks.length > rackLimit ||
       !Number.isFinite(value.bpm) || value.bpm < 60 || value.bpm > 180) throw new Error("Invalid Rack configuration.");
   const { bars = 4, stage = 5, buildUp = false, echo = true } = value;
   if (!Number.isInteger(bars) || bars < 1 || bars > 4 ||
       !Number.isInteger(stage) || stage < 1 || stage > 5 || typeof buildUp !== "boolean" || typeof echo !== "boolean")
     throw new Error("Invalid arrangement settings.");
+  const portable = value.version === 3;
+  if (portable && (!Array.isArray(value.patches) || value.patches.length > rackLimit))
+    throw new Error("Invalid Rack asset list.");
+  const patches: SamplePatch[] = [];
+  let bytes = 0;
+  for (const packed of portable ? value.patches : []) {
+    const patch = readPatch(packed);
+    bytes += assetBytes(patch);
+    if (bytes > rackAudioLimit) throw new Error("Rack audio exceeds 12 MiB.");
+    patches.push(patch);
+  }
   const tracks: InstrumentState[] = [];
   for (const track of value.tracks) {
     if (!track || typeof track.type !== "string" || !Object.hasOwn(instruments, track.type) || !canAddInstrument(tracks, track.type) ||
@@ -72,11 +118,17 @@ export function readRack(text: string): RackConfig {
     if (!Number.isInteger(layer) || layer < 1 || layer > 4) throw new Error("Invalid layer stage.");
     parseRackPattern(track.type, track.pattern);
     const state = instrumentState(track.type, track.id);
+    if (state.type === "sample-patch") {
+      if (!portable || !Number.isInteger(track.patch) || !patches[track.patch])
+        throw new Error("A Rack track is missing its sample patch.");
+      state.patch = patches[track.patch];
+    }
     for (const parameter of instruments[state.type].parameters) {
       const setting = track.parameters?.[parameter.id];
       const valid = "choices" in parameter
         ? Number.isInteger(setting) && setting >= 0 && setting < parameter.choices.length
-        : Number.isFinite(setting) && setting >= parameter.min && setting <= parameter.max;
+        : Number.isFinite(setting) && setting >= parameter.min && setting <= parameter.max &&
+          (parameter.id !== "root" || Number.isInteger(setting));
       if (!valid) throw new Error("Invalid Rack parameter.");
       state.parameters[parameter.id] = setting;
     }
@@ -167,11 +219,13 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
       if (step % 16 === 0) insert.tempo(time, length);
       const state = instrument.state;
       if (instrument.automation) for (const target of automationTargets) {
+        const params = instrument.automation[target];
+        if (!params) continue;
         const lane = state.automation[target];
         if (!lane && !automated.delete(target)) continue;
         const base = state.parameters[target];
         const [from, to] = lane ? automationSegment(lane, step, config.bars, base) : [base, base];
-        for (const param of instrument.automation[target]) {
+        for (const param of params) {
           param.setValueAtTime(from, time);
           if (from !== to) param.linearRampToValueAtTime(to, time + length);
         }

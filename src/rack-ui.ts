@@ -1,8 +1,10 @@
+import { downloadJSON, type SamplePatch } from "./patch-library.js";
+import { openPatch } from "./patch-ui.js";
 import { articulation } from "./acid.js";
 import { automationSegment, automationTargets, readLane } from "./rack-automation.js";
 import { acidArrangement } from "./rack-demo.js";
 import { inserts } from "./rack-effects.js";
-import { arrangementStep, audibleTracks, canAddInstrument, newRack, rackFromReconstruction, readRack, startRack } from "./rack-session.js";
+import { arrangementStep, audibleTracks, canAddInstrument, copyRack, fitsRackAudio, newRack, packRack, rackFileLimit, rackFromReconstruction, readRack, startRack, trackFromPatch } from "./rack-session.js";
 import { acidParameters, instrumentState, instruments, parseRackPattern, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import type { Reconstruction } from "./reconstruction.js";
 import { $, context, labels, onRouteExit, routeSignal, slider, transport } from "./ui.js";
@@ -16,9 +18,20 @@ export function openInRack(source: Reconstruction, buildUp = false) {
 
 let savedRack: ReturnType<typeof newRack> | undefined;
 let resetRack: ReturnType<typeof newRack> | undefined;
+let pendingPatch: SamplePatch | undefined;
+let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; scroll: number } | undefined;
+
+export function addPatchToRack(patch: SamplePatch) {
+  const tracks = savedRack?.tracks ?? newRack().tracks;
+  if (!canAddInstrument(tracks, "sample-patch")) throw new Error("Rack is full. Remove a track to make room.");
+  if (!fitsRackAudio(tracks, patch)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
+  pendingPatch = patch;
+  location.hash = "Rack";
+}
+
 
 export function rackWorkbench() {
-  if (transfer) resetRack = undefined;
+  if (transfer) { resetRack = undefined; view = undefined; }
   const config = transfer ? rackFromReconstruction(transfer.source) : savedRack ?? newRack();
   if (transfer) {
     const [acid, kick, hat, clap] = config.tracks;
@@ -38,7 +51,7 @@ export function rackWorkbench() {
     }
     transfer = undefined;
   }
-  let initial = resetRack ?? structuredClone(config);
+  let initial = resetRack ?? copyRack(config);
   let importRequest = 0;
   let nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
   let frame = 0;
@@ -79,15 +92,16 @@ export function rackWorkbench() {
     </details>
     <h2>Mixer</h2>
     <div class="row rack-tools">
-      <label>Instrument <select id="rack-type">${Object.entries(instruments).map(([type, definition]) =>
+      <label>Instrument <select id="rack-type">${Object.entries(instruments).filter(([type]) => type !== "sample-patch").map(([type, definition]) =>
         `<option value="${type}">${definition.name}</option>`).join("")}</select></label>
-      <button id="rack-add">Add instrument</button>
+      <button id="rack-add">Add instrument</button><a href="#Instruments">Choose a library patch</a>
     </div>
     <div id="rack-tracks"></div>
     <div class="row rack-tools">
       <button id="rack-reset">Reset Rack</button>
-      <button id="rack-export">Download settings</button>
-      <label>Load settings <input id="rack-import" type="file" accept=".json,application/json"></label>
+      <button id="rack-export">Download arrangement</button>
+      <small id="rack-assets" hidden>Download includes sample audio and its original.</small>
+      <label>Load arrangement <input id="rack-import" type="file" accept=".json,application/json"></label>
       <span id="rack-message" role="status"></span>
     </div>`;
 
@@ -104,7 +118,28 @@ export function rackWorkbench() {
 
   const zoom = $<HTMLSelectElement>("zoom");
   const curves = $<HTMLInputElement>("curves");
-  let selected = config.tracks[0]?.id;
+  let selected = view?.selected ?? config.tracks[0]?.id;
+  const follow = $<HTMLInputElement>("follow");
+  if (view) {
+    zoom.selectedIndex = view.zoom;
+    curves.checked = view.curves;
+    follow.checked = view.follow;
+  }
+  function allocateTrackId() {
+    if (nextId > 1e9) nextId = 1;
+    while (config.tracks.some(track => track.id === nextId)) nextId++;
+    return nextId++;
+  }
+  if (pendingPatch) {
+    const track = trackFromPatch(pendingPatch, allocateTrackId());
+    config.tracks.push(track);
+    selected = track.id;
+    message.textContent = "Sample patch added. Press Play to hear it in the arrangement.";
+    pendingPatch = undefined;
+  }
+  function trackName(track: InstrumentState) {
+    return `${track.patch?.name ?? instruments[track.type].name} ${track.id}`;
+  }
   function select(id: number) {
     selected = id;
     renderArrangement();
@@ -127,6 +162,7 @@ export function rackWorkbench() {
 
   function updateAdd() {
     add.disabled = !canAddInstrument(config.tracks, type.value as InstrumentType);
+    $("rack-assets").hidden = !config.tracks.some(track => track.patch);
   }
 
   function paintPlayhead() {
@@ -170,11 +206,12 @@ export function rackWorkbench() {
       const lane = document.createElement("div");
       lane.className = "rack-lane";
       const enabled = active.has(track);
-      lane.innerHTML = `<span>${definition.name} ${track.id}<small>${enabled ? "Enabled" : "Silent"}</small></span>
-        <div class="rack-events ${enabled ? "" : "rack-silent"}" aria-label="${definition.name} ${track.id} pattern"></div>`;
+      lane.innerHTML = `<span><small>${enabled ? "Enabled" : "Silent"}</small></span>
+        <div class="rack-events ${enabled ? "" : "rack-silent"}"></div>`;
+      lane.lastElementChild!.setAttribute("aria-label", trackName(track) + " pattern");
       const focus = level === 3 && selected === track.id;
       const label = document.createElement("button");
-      label.innerHTML = lane.firstElementChild!.innerHTML;
+      label.append(trackName(track), lane.firstElementChild!.firstElementChild!);
       label.setAttribute("aria-pressed", String(selected === track.id));
       label.onclick = () => {
         select(track.id);
@@ -214,7 +251,7 @@ export function rackWorkbench() {
         if (!overview && note === null) cell.classList.add("rest");
         if (accent && !overview) cell.classList.add("accent");
         if (!overview && level >= 2) cell.textContent = note === null ? "·" : focus ?
-          info + (definition.pitched ? " " + Math.round(gate * 100) + "%" : "") : accent ? "!" : tie ? "↗" : "";
+          info + (definition.pitched && !track.patch ? " " + Math.round(gate * 100) + "%" : "") : accent ? "!" : tie ? "↗" : "";
         cell.setAttribute("role", "img");
         cell.setAttribute("aria-label", cell.title);
         cells.append(cell);
@@ -265,7 +302,7 @@ export function rackWorkbench() {
     card.innerHTML = `
 
       <div class="row rack-mix">
-        <button name="select">${definition.name} ${track.id}</button>
+        <button name="select"></button>
         <meter aria-label="Channel peak" data-track="${track.id}" max="0.24"></meter>
         ${slider(`rack-gain-${track.id}`, "Gain", 0, 1, track.gain, 0.01)}
         <label><input name="mute" type="checkbox" ${track.mute ? "checked" : ""}> Mute</label>
@@ -274,6 +311,7 @@ export function rackWorkbench() {
       <div class="inspector">
       <details>
         <summary>Patch</summary>
+        ${track.patch ? '<button name="source">Inspect sample and original</button>' : ""}
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
           const current = track.parameters[parameter.id];
           if ("choices" in parameter) return `<label>${parameter.label}<select data-param="${parameter.id}">
@@ -315,7 +353,11 @@ export function rackWorkbench() {
         <button name="reset">Reset instrument</button><button name="remove">Remove</button>
       </details>
       </div>`;
-    card.querySelector<HTMLButtonElement>("[name=select]")!.onclick = () => select(track.id);
+    const selectButton = card.querySelector<HTMLButtonElement>("[name=select]")!;
+    selectButton.textContent = trackName(track);
+    selectButton.onclick = () => select(track.id);
+    const source = card.querySelector<HTMLButtonElement>("[name=source]");
+    if (source) source.onclick = () => openPatch({ ...track.patch!, root: track.parameters.root }, true);
     const pattern = card.querySelector("textarea")!;
     const error = card.querySelector(".rack-error")!;
     pattern.value = track.pattern;
@@ -379,8 +421,9 @@ export function rackWorkbench() {
     };
     card.querySelector<HTMLButtonElement>("[name=reset]")!.onclick = () => {
       const defaults = initial.tracks.find(item => item.id === track.id && item.type === track.type)
-        ?? instrumentState(track.type, track.id);
-      Object.assign(track, structuredClone(defaults));
+        ?? (track.patch ? trackFromPatch(track.patch, track.id) : instrumentState(track.type, track.id));
+      const { patch, ...settings } = defaults;
+      Object.assign(track, structuredClone(settings), { patch });
       player?.reset(track.id);
       const replacement = renderTrack(track);
       replacement.querySelectorAll("details").forEach((details, index) => {
@@ -432,7 +475,7 @@ export function rackWorkbench() {
     importRequest++;
     stop();
     Object.assign(config, acidArrangement());
-    initial = structuredClone(config);
+    initial = copyRack(config);
     nextId = 6;
     render();
     message.textContent = "Evolving acid arrangement loaded";
@@ -451,9 +494,7 @@ export function rackWorkbench() {
   add.onclick = () => {
     const kind = type.value as InstrumentType;
     if (!canAddInstrument(config.tracks, kind)) return;
-    if (nextId > 1e9) nextId = 1;
-    while (config.tracks.some(track => track.id === nextId)) nextId++;
-    const track = instrumentState(kind, nextId++);
+    const track = instrumentState(kind, allocateTrackId());
     config.tracks.push(track);
     player?.sync();
     selected = track.id;
@@ -485,19 +526,12 @@ export function rackWorkbench() {
   $("rack-reset").onclick = () => {
     importRequest++;
     stop();
-    Object.assign(config, structuredClone(initial));
+    Object.assign(config, copyRack(initial));
     nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
     message.textContent = "";
     render();
   };
-  $("rack-export").onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "fourier-rack.json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  $("rack-export").onclick = () => downloadJSON("fourier-rack", packRack(config));
   const signal = routeSignal();
   const fileInput = $<HTMLInputElement>("rack-import");
   fileInput.onchange = async () => {
@@ -506,12 +540,12 @@ export function rackWorkbench() {
     const request = ++importRequest;
     fileInput.value = "";
     try {
-      if (file.size > 65536) throw new Error("Rack settings must be smaller than 64 KiB.");
+      if (file.size > rackFileLimit) throw new Error("Rack file is too large.");
       const next = readRack(await file.text());
       if (signal.aborted || request !== importRequest) return;
       stop();
       Object.assign(config, next);
-      initial = structuredClone(config);
+      initial = copyRack(config);
       nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
       render();
       message.textContent = "Settings loaded";
@@ -520,8 +554,13 @@ export function rackWorkbench() {
     }
   };
   onRouteExit(stop);
-  onRouteExit(() => { savedRack = structuredClone(config); resetRack = initial; });
+  onRouteExit(() => {
+    savedRack = config;
+    resetRack = initial;
+    view = { selected, zoom: zoom.selectedIndex, curves: curves.checked, follow: follow.checked, scroll: timeline.scrollLeft };
+  });
   window.addEventListener("pagehide", stop, { signal });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });
   render();
+  if (view) timeline.scrollLeft = view.scroll;
 }

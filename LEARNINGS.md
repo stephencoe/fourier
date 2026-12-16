@@ -148,3 +148,12 @@ melody. Trim history gives time bounds and granular history keeps the selected
 range and renderer settings. The patch keeps the original and final PCM, with
 up to sixteen recent operations. Intermediate audio is reconstructed in the
 original tool when its settings and input are available.
+
+## User patches in Rack · #68
+
+Pitch transposition belongs to the instance, while the original recording
+and transformed PCM can be shared by multiple instances. A second instance
+can play a different rhythm and sweep its filter without changing the first.
+An arrangement download bundles original audio for inspection and can be
+restored independently of browser storage. Large PCM exports take longer
+to generate because the portable format uses JSON.
