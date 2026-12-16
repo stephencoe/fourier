@@ -117,3 +117,9 @@ The same sequence exposes different parts of the sound when played as a dry osci
 Synth 01's voice pool belongs to its audio graph. A sequenced note schedules both gate edges against the shared audio clock, including a release that can fall beyond the lookahead window. Acid keeps its own pitch and filter envelope, while percussion reuses the existing kick and hat synthesis and the local sample library. Gain and solo act on the channel output so they also affect notes already in flight.
 
 An arrangement lane can repeat every bar even when a neighbouring lane uses a two-bar phrase. The shared transport counts arrangement steps and each lane maps them into its local pattern. At a loop boundary all lanes return to their first bar. The display advances when the Web Audio clock reaches the scheduled onset, within the browser's display refresh interval.
+
+## Rack automation and routing · #53
+
+A three-sixteenth echo answers a straight kick between beats. In the four-bar acid demo, a slowly rising cutoff changes the repeating phrase without changing its notes. Resonance can step at a bar boundary while the cutoff and envelope depth ramp continuously. Compare their timing with the exact same source sequence and gain.
+
+Insert tails follow channel gain. A shared return mixes several sources, so a post-fader mute prevents new input while prior repeats decay. Both echo paths damp the feedback and use a fixed 0.27 loop gain. The master safety ceiling is 0.22 before a 0.75 output gain. The standalone Delay Laboratory studies in #18 remain open.

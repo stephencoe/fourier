@@ -1,4 +1,7 @@
-import { arrangementStep, audibleTracks, canAddInstrument, newRack, readRack, startRack } from "./rack-session.js";
+import { automationTargets, readLane } from "./rack-automation.js";
+import { acidArrangement } from "./rack-demo.js";
+import { inserts } from "./rack-effects.js";
+import { arrangementStep, audibleTracks, canAddInstrument, newRack, rackFromReconstruction, readRack, startRack } from "./rack-session.js";
 import { instrumentState, instruments, parseRackPattern, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import type { Reconstruction } from "./reconstruction.js";
 import { $, context, labels, onRouteExit, routeSignal, slider, transport } from "./ui.js";
@@ -11,28 +14,16 @@ export function openInRack(source: Reconstruction, buildUp = false) {
 }
 
 export function rackWorkbench() {
-  const config = newRack();
+  const config = transfer ? rackFromReconstruction(transfer.source) : newRack();
   if (transfer) {
-    const { bpm, patch, sequence, mixer } = transfer.source;
-    config.bpm = bpm;
     const [acid, kick, hat, clap] = config.tracks;
-    acid.pattern = sequence;
-    acid.gain = mixer.acidLevel;
-    acid.mute = mixer.acidMute;
-    for (const parameter of instruments.acid.parameters) {
-      const key = parameter.id as keyof typeof patch;
-      acid.parameters[key] = key === "wave" ? Number(patch.wave === "square") : Number(patch[key]);
-    }
-    [kick.pattern, clap.pattern, hat.pattern] = mixer.drums;
-    for (const percussion of [kick, hat, clap]) {
-      percussion.mute = mixer.drumsMute;
-      percussion.gain = mixer.drumsLevel;
-    }
     if (transfer.buildUp) {
       config.buildUp = true;
       config.stage = 1;
       acid.layer = 3;
       acid.mute = false;
+      acid.send = 0.25;
+      acid.insert = "Saturation";
       for (const percussion of [kick, hat, clap]) percussion.mute = false;
       hat.layer = clap.layer = 2;
       const keys = instrumentState("synth", 5);
@@ -42,7 +33,8 @@ export function rackWorkbench() {
     }
     transfer = undefined;
   }
-  const initial = structuredClone(config);
+  let initial = structuredClone(config);
+  let importRequest = 0;
   let nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
   let frame = 0;
   let currentStep = -1;
@@ -65,10 +57,19 @@ export function rackWorkbench() {
         <label id="rack-stage-label" hidden>Build-up stage <select id="rack-stage">
           <option value="1">Kick</option><option value="2">Hats and percussion</option>
           <option value="3">Acid bass</option><option value="4">Additional synth</option>
+          <option value="5">Effects</option>
         </select></label>
+        <button id="rack-demo">Load evolving acid arrangement</button>
       </div>
-      <div id="rack-arrangement"></div>
+      <p id="rack-position" aria-label="Playback position">Stopped</p>
+      <div id="rack-arrangement" tabindex="0" role="region" aria-label="Arrangement lanes"></div>
     </section>
+    <details>
+      <summary>Signal routing</summary>
+      <p>Instrument → insert → channel gain and mute/solo → mix → output ceiling.</p>
+      <p>Post-gain sends → shared dotted-eighth delay → mix. Delay feedback is fixed at 27%.</p>
+      <label><input id="rack-echo" type="checkbox"> Shared delay enabled</label>
+    </details>
     <div id="rack-tracks"></div>
     <div class="row rack-tools">
       <button id="rack-reset">Reset Rack</button>
@@ -82,7 +83,9 @@ export function rackWorkbench() {
   const message = $("rack-message");
   const type = $<HTMLSelectElement>("rack-type");
   const timeline = $("rack-arrangement");
+  const position = $("rack-position");
   const loopLength = $<HTMLSelectElement>("rack-bars");
+  const echo = $<HTMLInputElement>("rack-echo");
   const stage = $<HTMLSelectElement>("rack-stage");
   const add = $<HTMLButtonElement>("rack-add");
 
@@ -91,8 +94,13 @@ export function rackWorkbench() {
   }
 
   function paintPlayhead() {
-    if (currentStep < 0) timeline.style.removeProperty("--rack-playhead");
-    else timeline.style.setProperty("--rack-playhead", String(currentStep));
+    if (currentStep < 0) {
+      timeline.style.removeProperty("--rack-playhead");
+      position.textContent = "Stopped";
+    } else {
+      timeline.style.setProperty("--rack-playhead", String(currentStep));
+      position.textContent = `Bar ${Math.floor(currentStep / 16) + 1} · Beat ${Math.floor(currentStep % 16 / 4) + 1}`;
+    }
     for (const lane of timeline.querySelectorAll(".rack-events")) {
       const now = [...lane.children].find(cell => (cell as HTMLElement).dataset.step === String(currentStep));
       lane.classList.toggle("rack-onset", Boolean(now) && !lane.classList.contains("rack-silent"));
@@ -147,6 +155,8 @@ export function rackWorkbench() {
 
   function renderTrack(track: InstrumentState) {
     const definition = instruments[track.type];
+    const automation = definition.parameters.filter(parameter =>
+      "min" in parameter && automationTargets.some(target => target === parameter.id));
     const card = document.createElement("fieldset");
     card.className = "synth-section rack-track";
     card.dataset.id = String(track.id);
@@ -174,10 +184,58 @@ export function rackWorkbench() {
         ${track.type === "acid" ? "<small>Append ! for accent or ~ for slide.</small>" : ""}
         <small>16 steps per bar. Separate bars with |.</small>
         <small class="rack-error" aria-live="polite"></small>
-      </details>`;
+      </details>
+      <details>
+        <summary>Effects</summary>
+        <div class="row rack-tools">
+          <label>Insert <select name="insert">${inserts.map(insert =>
+            `<option ${insert === track.insert ? "selected" : ""}>${insert}</option>`).join("")}</select></label>
+          <label><input name="bypass" type="checkbox" ${track.bypass ? "checked" : ""}> Bypass insert</label>
+          ${slider(`rack-send-${track.id}`, "Shared delay send", 0, 1, track.send, 0.01)}
+        </div>
+      </details>
+      ${automation.length ? `<details>
+        <summary>Automation</summary>
+        <p>Enter beat:value pairs in order, for example 1:300 5:900. Beats 1, 5, 9 and 13 start bars. Clear the points to use the patch setting.</p>
+        ${automation.map(parameter => `<fieldset data-automation="${parameter.id}">
+          <legend>${parameter.label}</legend>
+          <div class="row">
+            <label>Interpolation <select name="mode"><option value="step">Step</option><option value="linear">Linear</option></select></label>
+            <label>Points <input name="points" maxlength="240" type="text" autocomplete="off"></label>
+          </div>
+          <small class="rack-error" aria-live="polite"></small>
+        </fieldset>`).join("")}
+      </details>` : ""}`;
     const pattern = card.querySelector("textarea")!;
     const error = card.querySelector(".rack-error")!;
     pattern.value = track.pattern;
+    for (const editor of card.querySelectorAll<HTMLElement>("[data-automation]")) {
+      const id = editor.dataset.automation as keyof typeof track.automation;
+      const parameter = automation.find(item => item.id === id)!;
+      if (!("min" in parameter)) continue;
+      const mode = editor.querySelector<HTMLSelectElement>("select")!;
+      const points = editor.querySelector("input")!;
+      const feedback = editor.querySelector(".rack-error")!;
+      const lane = track.automation[id];
+      mode.value = lane?.mode ?? "step";
+      points.value = lane?.points.map(point => `${point.beat}:${point.value}`).join(" ") ?? "";
+      editor.oninput = event => {
+        event.stopPropagation();
+        try {
+          const values = points.value.trim().split(/\s+/).filter(Boolean).map(point => {
+            const [beat, value, ...extra] = point.split(":");
+            return { beat: Number(beat), value: value && !extra.length ? Number(value) : NaN };
+          });
+          if (values.length) track.automation[id] = readLane(mode.value, values, parameter.min, parameter.max);
+          else delete track.automation[id];
+          feedback.textContent = "";
+          points.removeAttribute("aria-invalid");
+        } catch (problem) {
+          feedback.textContent = (problem as Error).message;
+          points.setAttribute("aria-invalid", "true");
+        }
+      };
+    }
     card.oninput = event => {
       const input = event.target as HTMLInputElement | HTMLSelectElement;
       if (input === (pattern as HTMLElement)) {
@@ -193,6 +251,12 @@ export function rackWorkbench() {
       } else if (input.dataset.param) {
         track.parameters[input.dataset.param] = Number(input.value);
         player?.patch(track.id);
+      } else if (input instanceof HTMLSelectElement && input.name === "insert") {
+        track.insert = inserts[input.selectedIndex];
+      } else if (input instanceof HTMLInputElement && input.name === "bypass") {
+        track.bypass = input.checked;
+      } else if (input instanceof HTMLInputElement && input.id.startsWith("rack-send-")) {
+        track.send = input.valueAsNumber;
       } else if (input instanceof HTMLInputElement && (input.name === "mute" || input.name === "solo")) {
         track[input.name] = input.checked;
       } else if (input instanceof HTMLInputElement) {
@@ -206,10 +270,11 @@ export function rackWorkbench() {
       const defaults = initial.tracks.find(item => item.id === track.id && item.type === track.type)
         ?? instrumentState(track.type, track.id);
       Object.assign(track, structuredClone(defaults));
-      player?.patch(track.id);
-      player?.sync();
+      player?.reset(track.id);
       const replacement = renderTrack(track);
-      replacement.querySelector("details")!.open = card.querySelector("details")!.open;
+      replacement.querySelectorAll("details").forEach((details, index) => {
+        details.open = card.querySelectorAll("details")[index].open;
+      });
       card.replaceWith(replacement);
       renderArrangement();
       replacement.querySelector<HTMLButtonElement>("[name=reset]")!.focus();
@@ -232,6 +297,7 @@ export function rackWorkbench() {
     updateAdd();
     loopLength.value = String(config.bars);
     stage.value = String(config.stage);
+    echo.checked = config.echo;
     $("rack-stage-label").hidden = !config.buildUp;
     renderArrangement();
     labels();
@@ -246,6 +312,19 @@ export function rackWorkbench() {
     status.textContent = "Stopped";
   }
 
+  echo.oninput = () => {
+    config.echo = echo.checked;
+    player?.sync();
+  };
+  $("rack-demo").onclick = () => {
+    importRequest++;
+    stop();
+    Object.assign(config, acidArrangement());
+    initial = structuredClone(config);
+    nextId = 6;
+    render();
+    message.textContent = "Evolving acid arrangement loaded";
+  };
   loopLength.onchange = () => {
     stop();
     config.bars = Number(loopLength.value);
@@ -260,6 +339,8 @@ export function rackWorkbench() {
   add.onclick = () => {
     const kind = type.value as InstrumentType;
     if (!canAddInstrument(config.tracks, kind)) return;
+    if (nextId > 1e9) nextId = 1;
+    while (config.tracks.some(track => track.id === nextId)) nextId++;
     const track = instrumentState(kind, nextId++);
     config.tracks.push(track);
     player?.sync();
@@ -289,6 +370,7 @@ export function rackWorkbench() {
   };
   $("stop").onclick = stop;
   $("rack-reset").onclick = () => {
+    importRequest++;
     stop();
     Object.assign(config, structuredClone(initial));
     nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
@@ -305,7 +387,6 @@ export function rackWorkbench() {
   };
   const signal = routeSignal();
   const fileInput = $<HTMLInputElement>("rack-import");
-  let importRequest = 0;
   fileInput.onchange = async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
@@ -317,6 +398,7 @@ export function rackWorkbench() {
       if (signal.aborted || request !== importRequest) return;
       stop();
       Object.assign(config, next);
+      initial = structuredClone(config);
       nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
       render();
       message.textContent = "Settings loaded";

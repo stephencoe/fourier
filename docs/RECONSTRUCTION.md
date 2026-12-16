@@ -22,3 +22,16 @@ Open the edited patch and sequence in Acid Laboratory or Rack. Download JSON for
 4. Record whether the voice reads as classic acid dance bass, whether the articulations remain distinct, and whether any settings create harsh peaks or unhelpful level changes. Human musical sign-off is pending. The development checks use offline renders and muted headless Chromium.
 
 Browser emulation does not replace phone or microphone review. Physical Android microphone and recorder import checks, iOS Safari playback, and touch/assistive-technology review remain outstanding.
+
+## Layered acid arrangement in Rack
+
+Choose **Build up the arrangement in Rack** to take the current reconstruction patch into a staged arrangement. **Load evolving acid arrangement** in Rack gives a fixed four-bar example with an original two-bar bass phrase, kick, hats, clap and sparse Synth 01 responses. Compare kick → percussion → acid → synth → effects. Stages gate the layer and effects contributions while playback continues on the same grid. The acid cutoff and envelope depth rise across the arrangement, with a resonance change at bar three. The final bar brings the cutoff back toward the initial setting.
+
+### Musical review checkpoint
+
+1. At low output level, loop the example from the Kick stage. Add hats and clap and assess whether the kick pulse remains easy to follow.
+2. Add Acid bass and compare its first and third bars. Listen for the low end to stay distinct from the kick as cutoff opens. Check the return to bar one for an abrupt timbral or level change.
+3. Add Synth 01. Listen for its replies in bars two and four, then toggle its delay bypass and the shared delay. Compare the rhythmic clarity with and without the tails.
+4. Solo Acid and compare Step and Linear cutoff automation, then reload the demo to restore the reference configuration. Record observations on groove, balance, cutoff movement, tail length and any unpleasant peaks.
+
+The digital checkpoint checks reproducible offline output, scheduled events, automation, bypass and tail decay. Human listening is pending.

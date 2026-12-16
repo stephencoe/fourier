@@ -1,3 +1,5 @@
+import type { Automation, AutomationTarget } from "./rack-automation.js";
+import type { Insert } from "./rack-effects.js";
 import { acidPatch, acidPattern, createAcid, parseAcidPattern, type AcidStep } from "./acid.js";
 import { library, libraryRate, librarySound } from "./library.js";
 import { synth } from "./score.js";
@@ -20,11 +22,16 @@ export interface InstrumentState {
   mute: boolean;
   solo: boolean;
   layer: number;
+  automation: Automation;
+  insert: Insert;
+  bypass: boolean;
+  send: number;
 }
 
 export interface InstrumentInstance {
   readonly state: InstrumentState;
   readonly output: GainNode;
+  readonly automation?: Record<AutomationTarget, AudioParam[]>;
   update(): void;
   schedule(events: readonly AcidStep[], step: number, time: number, duration: number): void;
   dispose(time: number): void;
@@ -77,7 +84,8 @@ export const instruments: Record<InstrumentType, {
 export function instrumentState(type: InstrumentType, id: number): InstrumentState {
   const definition = instruments[type];
   return {
-    id, type, pattern: definition.pattern, gain: type === "synth" ? 0.6 : 0.45, mute: false, solo: false, layer: 1,
+    id, type, pattern: definition.pattern, gain: type === "synth" ? 0.6 : 0.45, mute: false, solo: false, layer: 1, automation: {},
+    insert: "Off", bypass: false, send: 0,
     parameters: Object.fromEntries(definition.parameters.map(parameter => [parameter.id, parameter.initial])),
   };
 }
@@ -114,6 +122,7 @@ function synthParameters(p: InstrumentState["parameters"]): SynthPatch {
 
 export function createInstrument(audio: BaseAudioContext, state: InstrumentState, start: number): InstrumentInstance {
   const output = audio.createGain();
+  let automation: InstrumentInstance["automation"];
   let update = () => {};
   let dispose = (_time: number) => {};
   let schedule: InstrumentInstance["schedule"];
@@ -121,6 +130,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     case "acid": {
       let patch = acidParameters(state.parameters);
       const voice = createAcid(audio, output, patch, start);
+      automation = voice.automation;
       update = () => { patch = acidParameters(state.parameters); voice.update(patch); };
       schedule = (events, step, time, duration) => voice.schedule(events, step, patch, time, duration);
       dispose = voice.dispose;
@@ -128,6 +138,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
     case "synth": {
       const voice = createSynth(audio, synthParameters(state.parameters), output, false);
+      automation = voice.automation;
       update = () => voice.update(synthParameters(state.parameters));
       schedule = (events, step, time, duration) => {
         const note = events[step].note;
@@ -159,7 +170,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
   }
   return {
-    state, output, update, schedule,
+    state, output, automation, update, schedule,
     dispose(time) {
       output.disconnect();
       dispose(time);

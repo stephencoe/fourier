@@ -1,3 +1,6 @@
+import { automationSegment, automationTargets, readLane, type AutomationTarget } from "./rack-automation.js";
+import { inserts, rackEcho, rackInsert } from "./rack-effects.js";
+import type { Reconstruction } from "./reconstruction.js";
 import { sixteenth } from "./acid.js";
 import { createInstrument, instrumentState, instruments, parseRackPattern, type InstrumentState } from "./rack-instruments.js";
 import { stepClock } from "./step-clock.js";
@@ -10,7 +13,7 @@ export function canAddInstrument(tracks: readonly InstrumentState[], type: Instr
     (type !== "synth" || tracks.filter(track => track.type === "synth").length < synthLimit);
 }
 
-export function audibleTracks(tracks: readonly InstrumentState[], stage = 4) {
+export function audibleTracks(tracks: readonly InstrumentState[], stage = 5) {
   const available = tracks.filter(track => !track.mute && track.layer <= stage);
   const solo = available.some(track => track.solo);
   return available.filter(track => !solo || track.solo);
@@ -22,22 +25,45 @@ export function arrangementStep(step: number, patternLength: number) {
 }
 
 export function newRack() {
-  return { version: 2, bpm: 138, bars: 4, stage: 4, buildUp: false, tracks: (["acid", "kick", "hat", "sample"] as const)
+  return { version: 2, bpm: 138, bars: 4, stage: 5, buildUp: false, echo: true, tracks: (["acid", "kick", "hat", "sample"] as const)
     .map((type, id) => instrumentState(type, id + 1)) };
 }
 export type RackConfig = ReturnType<typeof newRack>;
 
+export function rackFromReconstruction({ bpm, patch, sequence, mixer }: Pick<Reconstruction, "bpm" | "patch" | "sequence" | "mixer">): RackConfig {
+  const config = newRack();
+  config.bpm = bpm;
+  const [acid, kick, hat, clap] = config.tracks;
+  acid.pattern = sequence;
+  acid.gain = mixer.acidLevel;
+  acid.mute = mixer.acidMute;
+  acid.send = mixer.delay ? 0.8 : 0;
+  acid.insert = mixer.saturation ? "Saturation" : "Off";
+  for (const parameter of instruments.acid.parameters) {
+    const setting = patch[parameter.id as keyof typeof patch];
+    acid.parameters[parameter.id] = typeof setting === "boolean" ? Number(setting) :
+      setting === "square" ? 1 : setting === "sawtooth" ? 0 : Number.isFinite(setting) ? Number(setting) : NaN;
+  }
+  [kick.pattern, clap.pattern, hat.pattern] = mixer.drums;
+  for (const percussion of [kick, hat, clap]) {
+    percussion.mute = mixer.drumsMute;
+    percussion.gain = mixer.drumsLevel;
+  }
+  return config;
+}
+
 export function readRack(text: string): RackConfig {
-  const value = JSON.parse(text);
+  const parsed = JSON.parse(text);
+  const value = parsed?.version === 1 ? rackFromReconstruction(parsed) : parsed;
   if (value?.version !== 2 || !Array.isArray(value.tracks) ||
       !Number.isFinite(value.bpm) || value.bpm < 60 || value.bpm > 180) throw new Error("Invalid Rack configuration.");
-  const { bars = 4, stage = 4, buildUp = false } = value;
+  const { bars = 4, stage = 5, buildUp = false, echo = true } = value;
   if (!Number.isInteger(bars) || bars < 1 || bars > 4 ||
-      !Number.isInteger(stage) || stage < 1 || stage > 4 || typeof buildUp !== "boolean")
+      !Number.isInteger(stage) || stage < 1 || stage > 5 || typeof buildUp !== "boolean" || typeof echo !== "boolean")
     throw new Error("Invalid arrangement settings.");
   const tracks: InstrumentState[] = [];
   for (const track of value.tracks) {
-    if (!track || !Object.hasOwn(instruments, track.type) || !canAddInstrument(tracks, track.type) ||
+    if (!track || typeof track.type !== "string" || !Object.hasOwn(instruments, track.type) || !canAddInstrument(tracks, track.type) ||
         !Number.isSafeInteger(track.id) || track.id < 1 || track.id > 1e9 || tracks.some(item => item.id === track.id) ||
         !Number.isFinite(track.gain) || track.gain < 0 || track.gain > 1 ||
         typeof track.pattern !== "string" || typeof track.mute !== "boolean" || typeof track.solo !== "boolean")
@@ -54,35 +80,53 @@ export function readRack(text: string): RackConfig {
       if (!valid) throw new Error("Invalid Rack parameter.");
       state.parameters[parameter.id] = setting;
     }
-    tracks.push({ ...state, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo, layer });
+    const { insert = "Off", bypass = false, send = 0 } = track;
+    if (!inserts.includes(insert) || typeof bypass !== "boolean" || !Number.isFinite(send) || send < 0 || send > 1)
+      throw new Error("Invalid Rack routing.");
+    for (const target of automationTargets) {
+      const lane = track.automation?.[target];
+      if (lane === undefined) continue;
+      const parameter = instruments[state.type].parameters.find(item => item.id === target);
+      if (!parameter || !("min" in parameter)) throw new Error("Automation target is unavailable.");
+      state.automation[target] = readLane(lane?.mode, lane?.points, parameter.min, parameter.max);
+    }
+    tracks.push({ ...state, insert, bypass, send, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo, layer });
   }
-  return { version: 2, bpm: value.bpm, bars, stage, buildUp, tracks };
+  return { version: 2, bpm: value.bpm, bars, stage, buildUp, echo, tracks };
 }
 
-export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}) {
+export function createRackSession(audio: BaseAudioContext, config: RackConfig, start: number) {
   const bus = audio.createGain();
   const ceiling = audio.createWaveShaper();
   ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.max(-0.22, Math.min(0.22, i / 512 - 1)));
   const output = audio.createGain();
   output.gain.value = 0.75;
   bus.connect(ceiling).connect(output).connect(audio.destination);
+  const sendBus = audio.createGain();
+  const shared = rackEcho(audio, sendBus, bus);
   const active = new Map<number, ReturnType<typeof createChannel>>();
-  const start = audio.currentTime + 0.05;
   let duration = sixteenth(config.bpm);
 
   function createChannel(state: InstrumentState) {
     const instrument = createInstrument(audio, state, Math.max(start, audio.currentTime));
     const gain = audio.createGain();
     gain.gain.value = 0;
-    instrument.output.connect(gain).connect(bus);
-    return { instrument, gain, pattern: "", bars: [] as ReturnType<typeof parseRackPattern>[] };
+    const insert = rackInsert(audio, instrument.output, gain);
+    insert.tempo(audio.currentTime, duration);
+    const send = audio.createGain();
+    send.gain.value = 0;
+    gain.connect(bus);
+    gain.connect(send).connect(sendBus);
+    return { instrument, gain, insert, send, automated: new Set<AutomationTarget>(), pattern: "", bars: [] as ReturnType<typeof parseRackPattern>[] };
   }
   function remove(channel: ReturnType<typeof createChannel>) {
     const now = audio.currentTime;
     channel.gain.gain.setTargetAtTime(0, now, 0.004);
     setTimeout(() => {
+      channel.insert.dispose();
       channel.instrument.dispose(audio.currentTime);
       channel.gain.disconnect();
+      channel.send.disconnect();
     }, 30);
   }
   function sync() {
@@ -94,10 +138,14 @@ export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = 
       }
     }
     const audible = new Set(audibleTracks(config.tracks, config.stage).map(track => track.id));
+    const effects = !config.buildUp || config.stage >= 5;
+    shared.update(effects && config.echo);
     for (const track of config.tracks) {
       const channel = active.get(track.id) ?? createChannel(track);
       active.set(track.id, channel);
-      channel.gain.gain.setTargetAtTime(audible.has(track.id) ? track.gain * 0.32 : 0, audio.currentTime, 0.01);
+      channel.insert.update(effects && !track.bypass ? track.insert : "Off");
+      channel.send.gain.setTargetAtTime(effects && config.echo ? track.send : 0, audio.currentTime, 0.01);
+      channel.gain.gain.setTargetAtTime(audible.has(track.id) ? track.gain * 0.24 : 0, audio.currentTime, 0.01);
       if (channel.pattern !== track.pattern) {
         const events = parseRackPattern(track.type, track.pattern);
         channel.bars = Array.from({ length: events.length / 16 }, (_, bar) => events.slice(bar * 16, (bar + 1) * 16));
@@ -106,25 +154,68 @@ export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = 
     }
   }
   sync();
-  const stop = stepClock(audio, start, 16 * config.bars, step => {
+  function stepDuration(step: number) {
     if (step % 16 === 0) duration = sixteenth(config.bpm);
     return duration;
-  }, (step, time, length) => {
-    onStep(step, time);
-    for (const { instrument, bars } of active.values()) {
+  }
+  function schedule(step: number, time: number, length: number) {
+    if (step % 16 === 0) shared.tempo(time, length);
+    for (const { instrument, bars, insert, automated } of active.values()) {
+      if (step % 16 === 0) insert.tempo(time, length);
+      const state = instrument.state;
+      if (instrument.automation) for (const target of automationTargets) {
+        const lane = state.automation[target];
+        if (!lane && !automated.delete(target)) continue;
+        const base = state.parameters[target];
+        const [from, to] = lane ? automationSegment(lane, step, config.bars, base) : [base, base];
+        for (const param of instrument.automation[target]) {
+          param.setValueAtTime(from, time);
+          if (from !== to) param.linearRampToValueAtTime(to, time + length);
+        }
+        if (lane) automated.add(target);
+      }
       const { barStart, index } = arrangementStep(step, bars.length * 16);
       instrument.schedule(bars[barStart / 16], index, time, length);
     }
-  });
+  }
   return {
-    sync,
+    sync, schedule, stepDuration,
     patch(id: number) { active.get(id)?.instrument.update(); },
+    reset(id: number) {
+      const channel = active.get(id);
+      if (channel) {
+        active.delete(id);
+        remove(channel);
+      }
+      sync();
+    },
     dispose() {
-      stop();
       output.gain.setTargetAtTime(0, audio.currentTime, 0.004);
       for (const channel of active.values()) remove(channel);
       active.clear();
-      setTimeout(() => { bus.disconnect(); ceiling.disconnect(); output.disconnect(); }, 40);
+      setTimeout(() => {
+        shared.dispose();
+        bus.disconnect();
+        ceiling.disconnect();
+        output.disconnect();
+      }, 40);
+    },
+  };
+}
+
+
+export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}) {
+  const start = audio.currentTime + 0.05;
+  const session = createRackSession(audio, config, start);
+  const stop = stepClock(audio, start, 16 * config.bars, session.stepDuration, (step, at, length) => {
+    onStep(step, at);
+    session.schedule(step, at, length);
+  });
+  return {
+    ...session,
+    dispose() {
+      stop();
+      session.dispose();
     },
   };
 }
