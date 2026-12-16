@@ -86,7 +86,10 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
   gate.connect(pre).connect(drive).connect(shaped).connect(output);
   const analyser = audio.createAnalyser();
   analyser.fftSize = 2048;
-  output.connect(analyser).connect(destination);
+  const ceiling = audio.createWaveShaper();
+  ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) =>
+    Math.max(-0.24, Math.min(0.24, i / 512 - 1)));
+  output.connect(ceiling).connect(analyser).connect(destination);
   let pitch = noteFrequency(39);
   const smooth = (param: AudioParam, value: number, immediate: boolean) => {
     if (immediate) param.value = value;
@@ -138,7 +141,7 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
       for (const source of [saw, square, envelope]) source.stop(time + 0.025);
       saw.onended = () => {
         for (const node of [saw, square, sawLevel, squareLevel, oscillatorBus, filter,
-          envelope, depth, dry, wet, gate, drive, pre, shaped, clean, output, analyser])
+          envelope, depth, dry, wet, gate, drive, pre, shaped, clean, output, ceiling, analyser])
           node.disconnect();
       };
     },

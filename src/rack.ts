@@ -74,7 +74,8 @@ export function createRack(audio: BaseAudioContext, destination: AudioNode, patc
     acid.schedule(steps, index, next, at, duration);
     if (index !== 0) return;
     const bpm = 15 / duration;
-    delay.delayTime.setTargetAtTime(duration * 3, at, 0.02);
+    if (cachedBar) delay.delayTime.setTargetAtTime(duration * 3, at, 0.02);
+    else delay.delayTime.setValueAtTime(duration * 3, at);
     const key = [bpm, ...settings.drums].join("/");
     if (!cachedBar || cacheKey !== key) {
       const data = renderRackDrums(bpm, settings.drums);
@@ -82,6 +83,8 @@ export function createRack(audio: BaseAudioContext, destination: AudioNode, patc
       cachedBar.copyToChannel(new Float32Array(data), 0);
       cacheKey = key;
     }
+    // An underrun can restart the clock while the preceding percussion bar is active.
+    for (const source of sources) source.stop(at);
     const source = audio.createBufferSource();
     source.buffer = cachedBar;
     source.connect(drumsLevel);

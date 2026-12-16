@@ -22,3 +22,46 @@ test("clock range and soft clipping are bounded", () => {
   assert.equal(curve[512], 0);
   assert.ok(curve.every(value => Math.abs(value) <= 0.62));
 });
+
+test("live graph schedules glide endpoints and bounds filter and output", async () => {
+  const { createAcid } = await import("../dist/acid.js");
+  const param = () => ({
+    value: 0,
+    events: [],
+    setValueAtTime(value, time) { this.events.push(["set", value, time]); },
+    exponentialRampToValueAtTime(value, time) { this.events.push(["ramp", value, time]); },
+    setTargetAtTime(value, time, constant) { this.events.push(["target", value, time, constant]); },
+  });
+  const node = () => ({ connect(next) { return next; }, start() {} });
+  const oscillators = [];
+  const shapers = [];
+  const filter = { ...node(), frequency: param(), detune: param(), Q: param() };
+  const audio = {
+    createOscillator() {
+      const oscillator = { ...node(), frequency: param() };
+      oscillators.push(oscillator);
+      return oscillator;
+    },
+    createGain: () => ({ ...node(), gain: param() }),
+    createBiquadFilter: () => filter,
+    createConstantSource: () => ({ ...node(), offset: param() }),
+    createWaveShaper() {
+      const shaper = node();
+      shapers.push(shaper);
+      return shaper;
+    },
+    createAnalyser: node,
+  };
+  const patch = { ...acidPatch, resonance: 99 };
+  const steps = parseAcidPattern("45~ 57! . . . . . . . . . . . . . .");
+  const voice = createAcid(audio, node(), patch, 1);
+  voice.schedule(steps, 0, patch, 1, 0.125);
+  voice.schedule(steps, 1, patch, 1.125, 0.125);
+  for (const { frequency } of oscillators) {
+    assert.deepEqual(frequency.events, [
+      ["set", 110, 1], ["set", 110, 1.125], ["ramp", 220, 1.125 + patch.glide],
+    ]);
+  }
+  assert.equal(filter.Q.value, 18);
+  assert.ok(shapers.at(-1).curve.every(sample => Math.abs(sample) <= 0.24));
+});
