@@ -36,6 +36,6 @@ Open **Synth 01** from Playground and hold a key. Choose a preset, compare Mixer
 
 ## One Sound, One Song
 
-Open **One Sound, One Song** from Playground. Tap a Banana Pad immediately, or replace Robot banana with a local recording, WAV/MP3 file, library sound or an explicit handoff. Edit the sixteen-step Banana Loops pattern, change tempo, try Surprise Me, and export four repetitions as WAV. Open **How the pads are made** for the source and hit waveforms, pitch and envelope controls, and optional explanations.
+Open **One Sound, One Song** from Playground. Tap a Banana Pad immediately, or replace Robot banana with a local recording, WAV/MP3 file, library sound or an explicit handoff. Edit the sixteen-step Loop Machine pattern, change tempo, try Surprise Me, and export four repetitions as WAV. Open **How the pads are made** for the source and hit waveforms, pitch and envelope controls, and optional explanations.
 
 Use **Inspect source**, **Granular source** or **Inspect loop** to pass audio between experiments. The Oscillators can send a tone to the Factory, and Granular can send its current output. The shared sound and its original stay in memory until deleted, replaced, or the page reloads. Audio is processed locally. [Sound library provenance](docs/SOUNDS.md).
