@@ -136,7 +136,11 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
     dispose(time: number) {
       output.gain.setTargetAtTime(0, time, 0.004);
       for (const source of [saw, square, envelope]) source.stop(time + 0.025);
-      saw.onended = () => analyser.disconnect();
+      saw.onended = () => {
+        for (const node of [saw, square, sawLevel, squareLevel, oscillatorBus, filter,
+          envelope, depth, dry, wet, gate, drive, pre, shaped, clean, output, analyser])
+          node.disconnect();
+      };
     },
   };
 }

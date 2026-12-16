@@ -1,7 +1,7 @@
 // Use the audio clock as the source of truth. The interval only fills lookahead.
 export function stepClock(
   audio: BaseAudioContext, start: number, stepCount: number,
-  duration: () => number,
+  duration: (step: number) => number,
   schedule: (step: number, at: number, length: number) => void,
 ) {
   let time = start;
@@ -15,7 +15,7 @@ export function stepClock(
       step = 0;
     }
     while (time < now + 0.075) {
-      const length = duration();
+      const length = duration(step);
       schedule(step, time, length);
       step = (step + 1) % stepCount;
       time += length;

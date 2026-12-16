@@ -103,3 +103,7 @@ The Experimental palette now applies on both entry points regardless of system a
 ## Acid Laboratory · #17
 
 Resonance makes the envelope sweep audible as changing emphasis near cutoff. Listen for the accented step’s higher, shorter pulse and the connected pitch movement when a slide crosses into an unaccented step. The displayed cutoff is an estimate of the programmed envelope and does not measure the biquad’s instantaneous response. The digital stage has no analogue component variation, accent charge accumulation or circuit-modelled clipping.
+
+## Rack · #46
+
+An entire rendered Loop Machine bar can share an onset with the step-clock acid voice. Latching tempo at step one keeps the drum buffer and acid sequence aligned across a live tempo change. Mix gain, a soft saturation stage and a final ceiling serve different roles. Try toggling master saturation with percussion audible and listen for its effect on the tails.
