@@ -1,6 +1,6 @@
 import { library, librarySound } from "./library.js";
 import { recorder } from "./record.js";
-import { fixture, importAudio } from "./source.js";
+import { fixture, importAudio } from "./audio-source.js";
 import { $, decodeAudio, onRouteExit, player, routeSignal } from "./ui.js";
 import {
   deleteSound, exportSound, findSound, forgetSound, listSounds, recentSounds,
