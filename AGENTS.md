@@ -1,0 +1,3 @@
+# Working in Fourier
+
+Use main as the integration branch. Keep each issue in its own PR. Run npm test and check narrow and wide screens, keyboard interaction and quiet playback. Prefer plain TypeScript, native Web Audio, local files and transparent math. Give each lab an immediate reproducible example. Keep LEARNINGS.md current with observations, limits and proposed experiments. No DAW features.
