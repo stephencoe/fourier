@@ -32,3 +32,11 @@ The kick has instantaneous frequency f(t) = 48 + 112 exp(−t/0.032) Hz. Integra
 The seven mono tracks at 24 kHz occupy about 10.3 MiB before mixing. Pre-rendering keeps onset timing independent of browser animation. Playback edits rebuild the mix and resume near the same musical position with a short fade. The plots sample the part before mute and solo, once per sixteenth, so they may miss short transients. A 2048-point Hann FFT spans 85 ms. Its 11.7 Hz bins cannot distinguish the string detuning. Try comparing longer windows in a future experiment.
 
 Humanise uses deterministic sine and cosine offsets for timing and velocity. Try listening for changes in kick and bass alignment. A future comparison could separate shared groove timing from independent player variation.
+
+## 006 · The Genre Machine
+
+Keep the D Dorian roots D, G, C, A and the hook’s interval contour fixed. Moving a snare one sixteenth shifts it 15 / BPM seconds. Swing instead delays the second unit in each pair by (2 × swing fraction − 1) × unit duration. Garage uses a sixteenth as the unit here, jazz an eighth. Compare both at 132 BPM. The grid shows nominal positions and the playhead follows swing, omitting small human timing offsets.
+
+The bass in the liquid example pairs f with 1.014f. At 100 Hz the beating is 1.4 Hz. The techno filter moves between 90 and 710 Hz with a coefficient of 1 − exp(−2π cutoff / sample rate). Saturation uses tanh with gain compensation, so increasing drive also changes loudness.
+
+These five arrangements illustrate selected traits of broad traditions. The jazz ride and bass are synthesized approximations. Crossbreed swaps rhythms and timbres while global controls still shape the mix. The tour joins rendered loops with short edge fades and discrete tempo changes. It does not time-stretch a recording. Future experiment: compare these transitions against a gradual tempo ramp with loudness matching.
