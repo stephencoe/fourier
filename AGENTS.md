@@ -34,3 +34,8 @@ and known sideband frequencies with a deterministic test signal.
 For percussion, keep pad noise and example grooves reproducible. Verify
 pattern timing against scheduled onsets and check that copying a kit or
 editing one Rack lane leaves other kit instances independent.
+
+For reusable effects, measure the rendered graph with a known stimulus.
+Check bypass and tail cleanup when switching inserts, stopping and
+leaving a route. Preserve Rack defaults when imported settings omit
+new effect parameters.

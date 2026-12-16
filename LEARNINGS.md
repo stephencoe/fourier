@@ -244,3 +244,14 @@ short mono buffers and schedules them on the shared audio clock. Odd
 sixteenths can move later by a bounded fraction of one step, so the
 next bar starts on time. Each step can contain any subset of the eight
 voices and an accent. Per-step parameter locks remain open in #16.
+
+## Effects Workbench · #18 and #15
+
+At 120 BPM, three sixteenths is 375 ms. An offline Chromium impulse
+measurement found peaks near 0.224, 0.0120 and 0.0024 for the first
+three repeats of a 0.7 impulse with the default insert. Damping
+changes the shape and peak of the repeats, so these values are not
+simply successive powers of the feedback control. Disconnecting
+the old graph before restarting cleared the scheduled repeats.
+A/B compares the same source window using bounded RMS compensation.
+The comparison does not estimate perceived loudness.

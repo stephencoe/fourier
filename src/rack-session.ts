@@ -1,3 +1,4 @@
+import { readEffect } from "./effects.js";
 import { waveforms } from "./synth-voice.js";
 import { assetBytes, packPatch, readPatch, type SamplePatch, type EditablePatch } from "./patch-library.js";
 import { automationSegment, automationTargets, readLane, type AutomationTarget } from "./rack-automation.js";
@@ -168,6 +169,10 @@ export function readRack(text: string): RackConfig {
     const { insert = "Off", bypass = false, send = 0 } = track;
     if (!inserts.includes(insert) || typeof bypass !== "boolean" || !Number.isFinite(send) || send < 0 || send > 1)
       throw new Error("Invalid Rack routing.");
+    if (track.effect !== undefined) {
+      state.effect = readEffect(track.effect);
+      if (state.effect.kind !== insert) throw Error("Effect settings do not match the insert.");
+    }
     for (const target of automationTargets) {
       const lane = track.automation?.[target];
       if (lane === undefined) continue;
@@ -231,7 +236,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     for (const track of config.tracks) {
       const channel = active.get(track.id) ?? createChannel(track);
       active.set(track.id, channel);
-      channel.insert.update(effects && !track.bypass ? track.insert : "Off");
+      channel.insert.update(effects && !track.bypass ? track.insert : "Off", track.effect);
       channel.send.gain.setTargetAtTime(effects && config.echo ? track.send : 0, audio.currentTime, 0.01);
       channel.gain.gain.setTargetAtTime(audible.has(track.id) ? track.gain * 0.24 : 0, audio.currentTime, 0.01);
       if (channel.pattern !== track.pattern) {

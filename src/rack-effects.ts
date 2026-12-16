@@ -1,57 +1,44 @@
-import { driveCurve } from "./acid.js";
+import { connectEffect, defaultDelay, defaultSaturation, delayReturn, type EffectSettings } from "./effects.js";
 
 export const inserts = ["Off", "Saturation", "Delay"] as const;
 export type Insert = typeof inserts[number];
 
 export function rackEcho(audio: BaseAudioContext, input: AudioNode, output: AudioNode, wet = 0.3) {
-  const delay = audio.createDelay(1);
-  const feedback = audio.createGain();
-  const returnGain = audio.createGain();
-  const damping = audio.createBiquadFilter();
-  damping.type = "lowpass";
-  damping.frequency.value = 3400;
-  feedback.gain.value = 0;
-  returnGain.gain.value = 0;
-  delay.delayTime.value = 0.33;
-  input.connect(delay);
-  delay.connect(damping).connect(feedback).connect(delay);
-  delay.connect(returnGain).connect(output);
+  let echo: ReturnType<typeof delayReturn> | undefined;
+  let duration = .11;
   return {
     update(enabled: boolean) {
-      const now = audio.currentTime;
-      feedback.gain.setTargetAtTime(enabled ? 0.27 : 0, now, 0.01);
-      returnGain.gain.setTargetAtTime(enabled ? wet : 0, now, 0.01);
+      if (enabled && !echo) {
+        echo = delayReturn(audio, input, output, { ...defaultDelay, mix: wet });
+        echo.tempo(audio.currentTime, duration);
+      } else if (!enabled && echo) {
+        echo.dispose();
+        echo = undefined;
+      }
     },
-    tempo(time: number, stepLength: number) {
-      delay.delayTime.setValueAtTime(stepLength * 3, time);
-    },
-    dispose() {
-      input.disconnect(delay);
-      for (const node of [delay, damping, feedback, returnGain]) node.disconnect();
-    },
+    tempo(time: number, step: number) { duration = step; echo?.tempo(time, step); },
+    dispose() { echo?.dispose(); echo = undefined; },
   };
 }
 
 export function rackInsert(audio: BaseAudioContext, input: AudioNode, output: AudioNode) {
-  const dry = audio.createGain();
-  const saturation = audio.createWaveShaper();
-  saturation.curve = driveCurve(1.8, 0.65);
-  const wet = audio.createGain();
-  wet.gain.value = 0;
-  input.connect(dry).connect(output);
-  input.connect(saturation).connect(wet).connect(output);
-  const echo = rackEcho(audio, input, output, 0.32);
+  let effect: EffectSettings | undefined;
+  let duration = .11;
+  let graph = connectEffect(audio, input, output);
   return {
-    update(insert: Insert) {
-      const saturated = insert === "Saturation";
-      dry.gain.setTargetAtTime(saturated ? 0 : 1, audio.currentTime, 0.01);
-      wet.gain.setTargetAtTime(saturated ? 1 : 0, audio.currentTime, 0.01);
-      echo.update(insert === "Delay");
+    update(insert: Insert, configured?: EffectSettings) {
+      const next = insert === configured?.kind ? configured :
+        insert === "Delay" ? defaultDelay : insert === "Saturation" ? defaultSaturation : undefined;
+      if (next === effect) return;
+      graph.dispose();
+      graph = connectEffect(audio, input, output, next);
+      graph.tempo(audio.currentTime, duration);
+      effect = next;
     },
-    tempo: echo.tempo,
-    dispose() {
-      echo.dispose();
-      for (const node of [dry, saturation, wet]) node.disconnect();
+    tempo(time: number, step: number) {
+      duration = step;
+      graph.tempo(time, step);
     },
+    dispose() { graph.dispose(); },
   };
 }

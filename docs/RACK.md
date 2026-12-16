@@ -68,3 +68,23 @@ accent all hits on that step. An odd step is delayed by swing × step
 duration, leaving the bar length unchanged. Maximum per-hit buffer
 duration is one second. Each instance caps active sources and bounds
 the summed output with a soft ceiling.
+
+### Effects Workbench inserts
+
+An insert can carry optional validated `effect` parameters alongside
+its existing `insert` selector and `bypass` flag. Existing Rack files
+without parameters receive the default delay or saturation. Rack copies
+parameters into each track, runs the same Web Audio graphs as the
+Workbench and supplies its own sixteenth-note timing. The Workbench
+can apply its current effect to a chosen track. Open the track's
+Effects section to edit its snapshot.
+
+The delay uses at most a one-second DelayNode, including modulation.
+Feedback is capped at 0.6 and reduced further for longer repeats so the
+nominal loop gain falls below −60 dB in four seconds. Damping uses a
+low-pass biquad in the feedback path. The insert and the shared delay
+return use the same delay primitive. Bypass disconnects the active
+buffer and reenabling starts a fresh graph. The Workbench renders no
+more than six seconds of source plus four seconds of tail and shares
+the rendered PCM with Microscope. Reverb, dynamics and external
+sidechain routing remain tracked by #18 and #15.
