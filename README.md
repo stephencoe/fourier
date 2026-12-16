@@ -2,7 +2,7 @@
 
 Play with sound, discover how it works. Start with a preset, predict what one control will do, listen at low volume and compare the plots. Everything runs locally.
 
-Start in **Playground** to hear a preset, record a sound, build a beat or shape a tone. Open **Laboratory** to find the six experiments by learning area. Fourier uses coral instrument panels, ivory reading surfaces and recessed dark displays.
+Start in **Playground** to hear a preset, record a sound, build a beat or shape a tone. Open **Laboratory** to find the experiments by learning area. Fourier uses coral instrument panels, ivory reading surfaces and recessed dark displays.
 
 See the [product vision](VISION.md), [design system](docs/review/SYSTEM.md) and [rollout checks](docs/review/ROLLOUT.md).
 
@@ -39,3 +39,7 @@ Open **Synth 01** from Playground and hold a key. Choose a preset, compare Mixer
 Open **Sound Factory** from Playground. Tap a Sample Pad immediately, or replace Robot banana with a local recording, WAV/MP3 file, library sound or an explicit handoff. Edit the sixteen-step Loop Machine pattern, change tempo, try Surprise Me, and export four repetitions as WAV. Open **How the pads are made** for the source and hit waveforms, pitch and envelope controls, and optional explanations.
 
 Use **Inspect source**, **Granular source** or **Inspect loop** to pass audio between experiments. The Oscillators can send a tone to the Factory, and Granular can send its current output. The shared sound and its original stay in memory until deleted, replaced, or the page reloads. Audio is processed locally. [Sound library provenance](docs/SOUNDS.md).
+
+## Reconstruction 001 · Acid Bass
+
+Open Reconstructions, press Play and compare the oscillator, filtered voice, articulated sequence and processed version. Edit the pattern or patch, download the settings and a locally rendered WAV, or share the render with the Microscope. [Architecture and listening review](docs/RECONSTRUCTION.md)

@@ -1,0 +1,24 @@
+# Reconstruction 001 · Acid Bass
+
+The reference is Josh Wink’s [Higher State of Consciousness (Tweekin Acid Funk)](https://open.spotify.com/track/6cJ3yBgG1VzRpf4xrKsfB8), verified in Spotify’s catalogue. Listen for pitch changes that remain connected while the tone sweeps through a narrow, bright band and some steps push through more strongly. The reference is an external link. Fourier plays its own sequence and synthesis.
+
+## Techniques and interpretation
+
+The TB-303 family combines saw and square waveforms, resonant low-pass filtering, envelope modulation with decay, and step accents and slides. Roland’s TB-03 material documents its recreation of the original controls and sequencer. A plain saw supplies both even and odd harmonics. Square emphasises odd harmonics. Filtering removes upper partials and resonance emphasises the band near cutoff, so the filter envelope can make a fixed note sound as if it is opening and closing. [Roland TB-03](https://www.roland.com/global/products/tb-03/)
+
+Fourier approximates this with a native biquad, exponential pitch ramps, a stronger, faster envelope pulse for accented notes and soft clipping after the amplifier. These choices model audible behaviours and are independent of the exact oscillator setting, equipment, effect order or knob gestures used on the record. The analogue accent and filter circuits interact and can carry state from previous notes. Fourier uses separate gain and cutoff controls, with a new pulse on a sliding step only when that incoming step is accented. The saturation and optional delay are reconstruction choices. The production chain and settings for the reference remain unverified.
+
+## Configuration and sound handoff
+
+The version 1 configuration in `src/reconstruction.ts` contains reference metadata, tempo, patch, step text, mixer and effects, and learning notes. The corresponding interfaces use the same Acid Laboratory and Rack settings as live playback. The preset starts at 138 BPM with saw, 370 Hz cutoff, 15 dB resonance, 3200 cents filter depth, 115 ms decay, 62% gate and 67 ms glide. Drive is 3.7. The provided sixteen-step phrase is original. Percussion and echo start off.
+
+Open the edited patch and sequence in Acid Laboratory or Rack. Download JSON for inspection and reuse. The WAV export and Microscope handoff render two bars with the same voice and rack graph in a mono 24 kHz OfflineAudioContext, with room for the effect tail. The Microscope receives a synthesized asset through the existing local workspace.
+
+## Listening checkpoint
+
+1. At low listening volume, compare Oscillator, Filtered, Accents and slides, and Processed. Use the same sequence in each. Allow for accent and drive loudness changes when comparing.
+2. Listen for the squelch to follow cutoff without pitch drift. Check that a rest breaks a slide and an unaccented slide does not reopen the envelope. Toggle the square waveform, then try changing decay with resonance high.
+3. Compare the processed version with the reference for character. Sweep cutoff and resonance live, then try the mix with percussion and delay.
+4. Record whether the voice reads as classic acid dance bass, whether the articulations remain distinct, and whether any settings create harsh peaks or unhelpful level changes. Human musical sign-off is pending. The development checks use offline renders and muted headless Chromium.
+
+Browser emulation does not replace phone or microphone review. Physical Android microphone and recorder import checks, iOS Safari playback, and touch/assistive-technology review remain outstanding.

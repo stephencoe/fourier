@@ -6,16 +6,16 @@ The review prototype combines Wave Press’s keys and Wave Sheet’s scientific 
 
 [The shared stylesheet](../../public/design.css) defines palette values separately from their roles. Use semantic tokens in components.
 
-| Role |
-| --- |
-| `--page`, `--text` |
-| `--panel`, `--panel-text` |
-| `--key`, `--key-active` |
-| `--key-active-text` |
-| `--primary`, `--primary-text` |
-| `--scope`, `--signal` |
-| `--edge`, `--focus` |
-| `--accent` |
+| Role | Coral identity |
+| --- | --- |
+| `--page`, `--text` | Warm ivory, near-black |
+| `--panel`, `--panel-text` | Coral, near-black |
+| `--key`, `--key-active` | Ivory, muted sage |
+| `--key-active-text` | Near-black |
+| `--primary`, `--primary-text` | Near-black, ivory |
+| `--scope`, `--signal` | Near-black, ivory |
+| `--edge`, `--focus` | Near-black, deep green |
+| `--accent` | Darkened coral for small editorial text |
 
 Use high contrast role pairs. Near-black ink on coral is about 6.4:1, near-black on sage is about 5.9:1, and mint on the recessed scope is about 12.7:1. Use darkened coral against ivory for small text. Grid lines are secondary guides, with labelled plot boundaries and text readouts for the values. Validate normal text at 4.5:1 and focus and essential boundaries at 3:1.
 

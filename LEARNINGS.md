@@ -107,3 +107,7 @@ Resonance makes the envelope sweep audible as changing emphasis near cutoff. Lis
 ## Rack · #46
 
 An entire rendered Loop Machine bar can share an onset with the step-clock acid voice. Latching tempo at step one keeps the drum buffer and acid sequence aligned across a live tempo change. Mix gain, a soft saturation stage and a final ceiling serve different roles. Try toggling master saturation with percussion audible and listen for its effect on the tails.
+
+## Reconstruction 001 · #47
+
+The same sequence exposes different parts of the sound when played as a dry oscillator, filtered voice, accented and sliding line, then through drive and master saturation. The preset keeps percussion and delay off for that comparison. The reference link identifies a specific mix. The exact production chain remains unverified. Offline renders support the listening checkpoint, which still requires a human reviewer.
