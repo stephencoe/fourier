@@ -13,8 +13,10 @@ export function openInRack(source: Reconstruction, buildUp = false) {
   location.hash = "Rack";
 }
 
+let savedRack: ReturnType<typeof newRack> | undefined;
+
 export function rackWorkbench() {
-  const config = transfer ? rackFromReconstruction(transfer.source) : newRack();
+  const config = transfer ? rackFromReconstruction(transfer.source) : savedRack ?? newRack();
   if (transfer) {
     const [acid, kick, hat, clap] = config.tracks;
     if (transfer.buildUp) {
@@ -407,6 +409,7 @@ export function rackWorkbench() {
     }
   };
   onRouteExit(stop);
+  onRouteExit(() => { savedRack = structuredClone(config); });
   window.addEventListener("pagehide", stop, { signal });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });
   render();

@@ -17,11 +17,12 @@ const ranges = [
 ] as const;
 
 let transfer: Reconstruction | undefined;
+let savedAcid: Reconstruction | undefined;
 
 export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   const reconstruction = mode === "reconstruction";
   const rackMode = mode !== "acid";
-  const preset = reconstruction ? acidBass : transfer;
+  const preset = reconstruction ? acidBass : transfer ?? savedAcid;
   transfer = undefined;
   const initialPatch = preset?.patch ?? acidPatch;
   const initialPattern = preset?.sequence ?? acidPattern;
@@ -250,6 +251,9 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   };
   $("content").oninput = update;
   onRouteExit(stop);
+  onRouteExit(() => {
+    if (!reconstruction && input.validity.valid) savedAcid = settings();
+  });
   window.addEventListener("pagehide", stop, { signal: routeSignal() });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal: routeSignal() });
   update();
