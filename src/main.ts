@@ -5,7 +5,7 @@ import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
 import { setupTheme } from "./theme.js";
-import { fixture } from "./source.js";
+import { library, librarySound } from "./library.js";
 import { $, player, transport } from "./ui.js";
 
 const labs = {
@@ -47,6 +47,8 @@ if (lab) {
     <section class="workbench landing">
       <h1>Play with sound.</h1>
       <p>Discover how it works.</p>
+      <label>Sound library <select id="library">${library.map(({ name }, index) => `<option value="${index}">${name}</option>`).join("")}</select></label>
+      <p id="sound-description"></p>
       ${transport}
       <div class="invitations">
         <a class="primary" href="#Factory">Record a sound or build a beat</a>
@@ -59,9 +61,16 @@ if (lab) {
       <p>See the frequencies in a recording, build a tone from harmonics, or take apart a song.</p>
       <a href="#Laboratory">Explore the Laboratory</a>
     </section>`;
-  const plucks = fixture(false);
-  player(() => plucks, () => 48000);
-  $("play").textContent = "Play six plucks";
+  let sound = librarySound(0);
+  const preview = player(() => sound.data, () => sound.rate);
+  const select = $<HTMLSelectElement>("library");
+  function selectSound() {
+    preview.stop();
+    sound = librarySound(select.selectedIndex);
+    $("sound-description").textContent = sound.description;
+  }
+  select.onchange = selectSound;
+  selectSound();
 } else {
   main.innerHTML = `
     <h1>Laboratory</h1>

@@ -64,3 +64,45 @@ test("late microphone grant is released after cancellation", async (t) => {
   await request;
   assert.ok(stopped);
 });
+
+test("recorder falls back on startup and releases tracks before decoding", async t => {
+  let instance;
+  let stopped = false;
+  const phases = [];
+  class Capture {
+    static isTypeSupported() { return true; }
+    constructor(_stream, options) {
+      this.mimeType = options?.mimeType;
+      if (this.mimeType.includes("webm")) throw new DOMException("Unavailable", "NotSupportedError");
+      instance = this;
+      this.state = "inactive";
+    }
+    start() { this.state = "recording"; }
+    stop() { this.state = "inactive"; }
+  }
+  const stream = { getTracks: () => [{ stop() { stopped = true; } }] };
+  for (const [key, value] of Object.entries({
+    MediaRecorder: Capture,
+    navigator: { mediaDevices: { getUserMedia: async () => stream } },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => original
+      ? Object.defineProperty(globalThis, key, original)
+      : delete globalThis[key]);
+  }
+  let decoded = false;
+  const mic = recorder(async bytes => {
+    assert.ok(stopped);
+    assert.equal(bytes.byteLength, 1);
+    return { sampleRate: 48000, getChannelData: () => Float32Array.of(0.4) };
+  }, () => { decoded = true; }, phase => phases.push(phase));
+  await mic.start();
+  assert.equal(instance.mimeType, "audio/ogg;codecs=opus");
+  mic.finish();
+  assert.ok(stopped);
+  instance.ondataavailable({ data: new Blob(["x"]) });
+  await instance.onstop();
+  assert.ok(decoded);
+  assert.deepEqual(phases, ["waiting", "recording", "processing", "processing", "idle"]);
+});
