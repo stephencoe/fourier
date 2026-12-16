@@ -39,3 +39,8 @@ For reusable effects, measure the rendered graph with a known stimulus.
 Check bypass and tail cleanup when switching inserts, stopping and
 leaving a route. Preserve Rack defaults when imported settings omit
 new effect parameters.
+
+For circuit comparisons, document component units, ideal-model assumptions
+and the sample rate of the audible approximation. Preserve the shared
+sound's source and processing history. Keep physical measurements separate
+from simulated or analytical results.
