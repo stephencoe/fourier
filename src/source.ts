@@ -33,7 +33,7 @@ export function audioFileInput(id: string) {
 export const picker = `<div class="row"><button id="sweep">Rising chirp</button><button id="bells">Six plucks</button></div>
 ${audioFileInput("file")}
 <label>Library <select id="source-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
-<div class="row"><button id="send-source">Make a kit with selection</button> <button id="patch-selection">Play selection as an instrument</button></div><p role="status" id="message"></p>
+<div class="row"><button id="send-source">Make a kit with selection</button> <button id="patch-selection">Play selection as an instrument</button> <button id="shape-selection" hidden>Shape selection with grains</button></div><p role="status" id="message"></p>
 ${chart("source", "SOURCE")}<div class="grid">${slider("from", "Start · ‰", 0, 999, 0)}${slider("to", "End · ‰", 1, 1000, 1000)}</div>`;
 export async function importAudio(file: File) {
   if (!file.size) throw Error("This file is empty. Export the recording from your recorder and try again.");
@@ -140,6 +140,8 @@ export function source(
   }
   $("send-source").onclick = () => handoff(selectedSound(), "Factory", asset);
   $("patch-selection").onclick = () => makeInstrument(selectedSound(), asset);
+  $("shape-selection").hidden = plucks;
+  $("shape-selection").onclick = () => handoff(selectedSound(), "Granular", asset);
   file.onchange = async () => {
     const f = file.files?.[0];
     if (!f) return;
@@ -161,4 +163,9 @@ export function source(
   const transfer = workspace();
   if (transfer?.target === (plucks ? "Granular" : "Microscope")) load(transfer.sound);
   else preset(!plucks);
+  return (start: number, end: number) => {
+    from.value = String(start);
+    to.value = String(end);
+    draw();
+  };
 }

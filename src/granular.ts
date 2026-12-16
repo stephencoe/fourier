@@ -1,6 +1,8 @@
+import { grainSound } from "./grain-provenance.js";
+import { journeyGrains, journeyToneIndex } from "./journey-score.js";
 import { makeInstrument } from "./patch-ui.js";
-import { handoff, soundAsset, type SoundAsset } from "./workspace.js";
-import { grains, wav } from "./grains.js";
+import { handoff, workspace, type SoundAsset } from "./workspace.js";
+import { grains, wav, type Settings } from "./grains.js";
 import { source, picker } from "./source.js";
 import {
   $,
@@ -17,7 +19,7 @@ export function granular() {
   document.querySelector("main")!.innerHTML =
     `<small>EXPERIMENT / 003</small><h1>Granular resampling</h1>${transport}${picker}
 <div class="grid">${chart("marks", "GRAINS · WITHIN SELECTION")}${chart("result", "OUTPUT · 3 s")}</div>
-<div id="controls"><div class="row"><button id="cloud">Pluck cloud</button><button id="ice">Frozen chirp</button><button id="patch-grains">Play grain output as an instrument</button><button id="send-grains">Make a kit with grain output</button><button id="download">↓ Save WAV</button></div>
+<div id="controls"><div class="row"><button id="firefly-grains">Firefly tone</button><button id="cloud">Pluck cloud</button><button id="ice">Frozen chirp</button><button id="patch-grains">Play grain output as an instrument</button><button id="send-grains">Make a kit with grain output</button><button id="download">↓ Save WAV</button></div>
 <div class="grid">
 ${slider("duration", "Duration · ms", 10, 300, 100)}
 ${slider("density", "Grains / s", 1, 60, 20)}
@@ -96,14 +98,28 @@ ${slider("seed", "Seed", 1, 999, 42)}
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
-  const output = () => soundAsset("Granular texture", y, hz, "experiment", origin,
-    `Grains: ${value("from")}–${value("to")}‰; ${JSON.stringify(settings())}`);
+  const output = () => grainSound(y, origin, value("from"), value("to"), settings());
   $("send-grains").onclick = () => handoff(output(), "Factory", origin);
   $("patch-grains").onclick = () => makeInstrument(output(), origin);
-  source((samples, rate, asset) => {
+  function apply(settings: Settings) {
+    for (const id of ["duration", "density", "position", "scatter", "pitch", "seed"] as const)
+      $<HTMLInputElement>(id).value = String(settings[id]);
+    for (const id of ["freeze", "reverse"] as const) $(id).setAttribute("aria-pressed", String(settings[id]));
+    $<HTMLSelectElement>("envelope").selectedIndex = Number(settings.triangle);
+  }
+  $("firefly-grains").onclick = () => {
+    apply(journeyGrains);
+    const library = $<HTMLSelectElement>("source-library");
+    library.value = String(journeyToneIndex);
+    library.dispatchEvent(new Event("change"));
+  };
+  const replay = workspace()?.target === "Granular" ? workspace()?.grains : undefined;
+  if (replay) apply(replay.settings);
+  const choose = source((samples, rate, asset) => {
     origin = asset;
     x = samples;
     hz = rate;
     draw();
   }, true);
+  if (replay) choose(replay.from, replay.to);
 }

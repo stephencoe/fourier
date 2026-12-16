@@ -1,4 +1,4 @@
-import { wav } from "./grains.js";
+import { wav, type Settings } from "./grains.js";
 
 export interface SoundAsset {
   readonly id: string;
@@ -28,10 +28,11 @@ export function soundAsset(
 }
 
 // One handoff plus its original, with an explicit destination. Same-tab memory only.
-let slot: { sound: SoundAsset; original: SoundAsset; target: string } | undefined;
-export function handoff(sound: SoundAsset, target: "Factory" | "Microscope" | "Granular", origin = sound) {
+type GrainSelection = { from: number; to: number; settings: Settings };
+let slot: { sound: SoundAsset; original: SoundAsset; target: string; grains?: GrainSelection } | undefined;
+export function handoff(sound: SoundAsset, target: "Factory" | "Microscope" | "Granular", origin = sound, grains?: GrainSelection) {
   const original = slot?.original.id === sound.originId ? slot.original : origin;
-  slot = { sound, original, target };
+  slot = { sound, original, target, ...(grains && { grains }) };
   location.hash = target;
 }
 export function workspace() { return slot; }
