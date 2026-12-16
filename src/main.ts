@@ -1,5 +1,9 @@
+import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
-const labs: Record<string, () => void> = { Oscillators: oscillators };
+const labs: Record<string, () => void> = {
+  Oscillators: oscillators,
+  Microscope: microscope,
+};
 const main = document.querySelector("main")!;
 const nav = document.querySelector("nav")!;
 for (const name of Object.keys(labs)) {
