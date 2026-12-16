@@ -10,6 +10,7 @@ export function bindKeyboard(
   play: (token: string, note: number) => void, stop: (token: string) => void, panic: () => void,
 ) {
   const active = new Map<string, HTMLButtonElement>();
+  const pointers = new Set<number>();
   const options = { signal };
   function keyAt(target: EventTarget | null) {
     return target instanceof Element ? target.closest<HTMLButtonElement>("[data-key]") : null;
@@ -31,6 +32,10 @@ export function bindKeyboard(
   function clear() {
     for (const key of active.values()) key.classList.remove("pressed");
     active.clear();
+    for (const id of pointers) {
+      if (keys.hasPointerCapture(id)) keys.releasePointerCapture(id);
+    }
+    pointers.clear();
     panic();
   }
   keys.addEventListener("pointerdown", event => {
@@ -39,17 +44,21 @@ export function bindKeyboard(
     event.preventDefault();
     key.focus({ preventScroll: true });
     keys.setPointerCapture(event.pointerId);
+    pointers.add(event.pointerId);
     on("pointer" + event.pointerId, key);
   }, options);
   keys.addEventListener("pointermove", event => {
-    if (!keys.hasPointerCapture(event.pointerId)) return;
+    if (!pointers.has(event.pointerId)) return;
     const token = "pointer" + event.pointerId;
     const key = keyAt(document.elementFromPoint(event.clientX, event.clientY));
     if (key && keys.contains(key)) on(token, key);
     else off(token);
   }, options);
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const)
-    keys.addEventListener(type, event => off("pointer" + event.pointerId), options);
+    keys.addEventListener(type, event => {
+      pointers.delete(event.pointerId);
+      off("pointer" + event.pointerId);
+    }, options);
   window.addEventListener("keydown", event => {
     if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
     if (event.target instanceof Element && event.target.closest("input, select, textarea, [contenteditable]")) return;

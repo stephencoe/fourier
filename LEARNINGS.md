@@ -85,3 +85,13 @@ The current workspace supports a single shared sound and original, with routing 
 ### Android Recorder imports
 
 A WAV/MP3-only file picker can hide Android recorder exports before decoding starts. The picker now lets the user browse locally without a MIME or filename filter. Chrome still determines whether the selected container and codec can be decoded. A recorder that keeps clips inside its own app may require Share or Export to Files first.
+
+## Synth 01
+
+A few cents of difference between oscillators are audible as beating. With A4 at 440 Hz and oscillator B 12 cents sharp, the beat is approximately 3.06 Hz. Inspect the Mixer and Filter taps while sweeping cutoff to see which upper harmonics survive. The Amplifier and Output taps expose how the master level and ceiling affect the final signal.
+
+The same ADSR can open a filter and fade amplitude, but the destinations use different units. Gain scales sample amplitude while cutoff depth uses cents. Linear digital ramps and a native biquad offer repeatable settings. Physical envelope circuits can curve as capacitors charge, and voltage-controlled filters can become nonlinear at high resonance.
+
+The fixed voice graph bounds allocations and avoids note-on node churn. The short steal fade trades eight milliseconds for a quieter transition. Offline handoff renders the current patch at the last played pitch using the live graph. It captures the patch’s shape and decay with a repeatable gate and LFO phase. See [Synth 01 architecture](docs/SYNTH.md).
+
+A next listening study could compare the same low-pass sweep through Synth 01 and a simple digital RC approximation. Match cutoff and playback level, then use the scope to compare their response around cutoff before introducing physical electronics. Physical Android microphone and recorder import validation remain open.
