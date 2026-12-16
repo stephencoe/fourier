@@ -168,3 +168,12 @@ Headless Chromium exercised the handoffs, local recall after reload, keyboard
 audition, independent Rack instances and arrangement restore. The journey,
 Grains, library and Rack had no document overflow at 320, 390 and 1440 px.
 A listening session with children, physical phones and Safari remains open.
+
+## Shared sound workspace · #75
+
+A waveform region belongs to the sound being inspected. The shared selector
+switches the source, stops its audition and invalidates pending loads.
+Recording and import stay in tab memory until the user saves a sound or a
+patch containing it. Saving a variation with its original makes reverse
+inspection independent of the recent-sound cache. Separate PCM budgets
+bound the saved and recent collections.

@@ -87,7 +87,7 @@ ${slider("seed", "Seed", 1, 999, 42)}
     $("freeze").setAttribute("aria-pressed", String(ice));
     $("reverse").setAttribute("aria-pressed", "false");
     $<HTMLSelectElement>("envelope").selectedIndex = 0;
-    $(ice ? "sweep" : "bells").click();
+    choose.preset(ice);
   }
   $("cloud").onclick = () => preset(false);
   $("ice").onclick = () => preset(true);
@@ -98,7 +98,10 @@ ${slider("seed", "Seed", 1, 999, 42)}
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
-  const output = () => grainSound(y, origin, value("from"), value("to"), settings());
+  const output = () => {
+    const [start, end] = choose.frames();
+    return grainSound(y, origin, start / hz, end / hz, settings(), true);
+  };
   $("send-grains").onclick = () => handoff(output(), "Factory", origin);
   $("patch-grains").onclick = () => makeInstrument(output(), origin);
   function apply(settings: Settings) {
@@ -109,9 +112,7 @@ ${slider("seed", "Seed", 1, 999, 42)}
   }
   $("firefly-grains").onclick = () => {
     apply(journeyGrains);
-    const library = $<HTMLSelectElement>("source-library");
-    library.value = String(journeyToneIndex);
-    library.dispatchEvent(new Event("change"));
+    choose.library(journeyToneIndex);
   };
   const replay = workspace()?.target === "Granular" ? workspace()?.grains : undefined;
   if (replay) apply(replay.settings);
@@ -120,6 +121,10 @@ ${slider("seed", "Seed", 1, 999, 42)}
     x = samples;
     hz = rate;
     draw();
-  }, true);
-  if (replay) choose(replay.from, replay.to);
+  }, true, audio.stop);
+  if (replay) {
+    if (replay.seconds) choose.setSeconds(replay.from, replay.to);
+    else choose.setFractions(replay.from, replay.to);
+  }
+  $("play").addEventListener("click", choose.stop, { capture: true });
 }

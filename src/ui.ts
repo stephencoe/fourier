@@ -77,9 +77,9 @@ export function player(
   data: () => Float32Array,
   rate: () => number,
   loop = false,
-  { controls = true, level = 0.12 } = {},
+  { controls = true, level = 0.12, statusElement }: { controls?: boolean; level?: number; statusElement?: HTMLElement } = {},
 ) {
-  const status = controls ? $("status") : document.createElement("span");
+  const status = statusElement ?? (controls ? $("status") : document.createElement("span"));
   let current: AudioBufferSourceNode | undefined, volume: GainNode;
   function stop() {
     if (!current) return;

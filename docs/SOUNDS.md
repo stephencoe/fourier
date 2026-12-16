@@ -34,3 +34,20 @@ For a grain render whose input is the saved original, Reopen grain settings
 restores the selection and renderer settings. A multi-stage chain preserves
 the recent operation descriptions and endpoint audio. It does not cache
 intermediate PCM.
+
+## Sound workspace
+
+The source selector shares generation, microphone capture, built-in sounds,
+local import, quiet audition and local storage across the sound tools and
+sample Workbench. Recent sounds stay in tab memory, capped at 16 sounds
+and 24 MiB of PCM. The explicitly saved collection has its own 16-sound
+and 24 MiB budget in IndexedDB. Saving a variation includes its original
+when available. Deleting an entry releases it from the selector and leaves
+copies owned by patches and other saved variations intact. Derived sounds
+carry their own ID, their immediate parent ID, original ID and bounded
+operation history.
+
+Microscope and Granular use the same waveform region controls. Pointer
+handles and seconds fields update sample-frame bounds. Arrow keys move a
+field by 10 ms, or 100 ms with Shift. Older grain histories still replay
+their normalized bounds.
