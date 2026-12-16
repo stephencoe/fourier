@@ -1,3 +1,4 @@
+import { handoff, soundAsset } from "./workspace.js";
 import { oscillator, spectrum } from "./dsp.js";
 import {
   $,
@@ -12,7 +13,7 @@ import {
 export function oscillators() {
   document.querySelector("main")!.innerHTML =
     `<small>EXPERIMENT / 001</small><h1>Oscillators</h1>
-<div class="osc-console"><div>${transport}<div class="row"><select aria-label="Wave preset" id="shape">${["Sine", "Square", "Triangle", "Saw", "Additive"].map((x) => "<option>" + x + "</option>").join("")}</select></div>
+<div class="osc-console"><div>${transport}<button id="send-tone">Make a kit with this tone</button><div class="row"><select aria-label="Wave preset" id="shape">${["Sine", "Square", "Triangle", "Saw", "Additive"].map((x) => "<option>" + x + "</option>").join("")}</select></div>
 <div class="grid">${slider("hz", "Frequency · Hz", 40, 2000, 220)}${slider("gain", "Gain · %", 0, 100, 35)}</div></div>
 <div class="grid">${chart("wave", "WAVEFORM · 3 CYCLES")}${chart("fft", "AMPLITUDE · 0 – 12 kHz")}</div></div>
 <section id="mix"><h2>Harmonic weights</h2><div class="grid">${[100, 0, 33, 0, 20, 0].map((v, i) => slider("h" + i, i + 1 + " × f", 0, 100, v)).join("")}</div></section>
@@ -41,6 +42,9 @@ export function oscillators() {
     plot("fft", spectrum(x).subarray(0, 1024), true);
     audio.refresh();
   }
+  $("send-tone").onclick = () => handoff(
+    soundAsset("Oscillator tone", x, 48000, "synthesis"), "Factory",
+  );
   document.querySelector("main")!.oninput = draw;
   draw();
 }

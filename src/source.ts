@@ -1,3 +1,6 @@
+import { library, librarySound } from "./library.js";
+import { handoff, soundAsset, workspace, type SoundAsset } from "./workspace.js";
+import { routeSignal } from "./ui.js";
 import { $, value, slider, labels, chart, plot, plotColour, decodeAudio } from "./ui.js";
 export function fixture(sweep: boolean, rate = 48000) {
   return Float32Array.from({ length: rate * 3 }, (_, i) => {
@@ -28,7 +31,8 @@ export function audioFileInput(id: string) {
 }
 export const picker = `<div class="row"><button id="sweep">Rising chirp</button><button id="bells">Six plucks</button></div>
 ${audioFileInput("file")}
-<p role="status" id="message"></p>
+<label>Library <select id="source-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
+<div class="row"><button id="send-source">Make a kit with selection</button></div><p role="status" id="message"></p>
 ${chart("source", "SOURCE")}<div class="grid">${slider("from", "Start · ‰", 0, 999, 0)}${slider("to", "End · ‰", 1, 1000, 1000)}</div>`;
 export async function importAudio(file: File) {
   if (!file.size) throw Error("This file is empty. Export the recording from your recorder and try again.");
@@ -71,13 +75,15 @@ export async function importAudio(file: File) {
   };
 }
 export function source(
-  update: (selection: Float32Array, rate: number) => void,
+  update: (selection: Float32Array, rate: number, asset: SoundAsset) => void,
   plucks = false,
 ) {
   let data: Float32Array,
     rate: number,
     name: string,
     revision = 0;
+  let asset: SoundAsset;
+  const signal = routeSignal();
   const from = $<HTMLInputElement>("from"),
     to = $<HTMLInputElement>("to"),
     file = $<HTMLInputElement>("file");
@@ -92,7 +98,7 @@ export function source(
     c.globalAlpha = 0.24;
     c.fillRect((960 * a) / data.length, 0, (960 * (b - a)) / data.length, 350);
     c.globalAlpha = 1;
-    update(data.subarray(a, b), rate);
+    update(data.subarray(a, b), rate, asset);
   }
   from.oninput = () => {
     if (+from.value >= +to.value) to.value = String(+from.value + 1);
@@ -102,10 +108,11 @@ export function source(
     if (+to.value <= +from.value) from.value = String(+to.value - 1);
     draw();
   };
-  function load(x: Float32Array, hz: number, title: string) {
-    data = x;
-    rate = hz;
-    name = title;
+  function load(sound: SoundAsset) {
+    asset = sound;
+    data = sound.data;
+    rate = sound.rate;
+    name = sound.name;
     from.value = "0";
     to.value = "1000";
     $("message").textContent = "";
@@ -113,10 +120,24 @@ export function source(
   }
   function preset(sweep: boolean) {
     revision++;
-    load(fixture(sweep), 48000, sweep ? "Rising chirp" : "Six plucks");
+    load(soundAsset(sweep ? "Rising chirp" : "Six plucks", fixture(sweep), 48000, "synthesis"));
   }
   $("sweep").onclick = () => preset(true);
   $("bells").onclick = () => preset(false);
+  const librarySelect = $<HTMLSelectElement>("source-library");
+  librarySelect.onchange = () => {
+    if (!librarySelect.value) return;
+    revision++;
+    const sound = librarySound(Number(librarySelect.value));
+    load(soundAsset(sound.name, sound.data, sound.rate, "library"));
+    $("message").textContent = sound.description;
+  };
+  $("send-source").onclick = () => {
+    const [a, b] = bounds(data.length, value("from"), value("to"));
+    const sound = a === 0 && b === data.length ? asset
+      : soundAsset(asset.name + " selection", data.slice(a, b), rate, "experiment", asset, "Trim selection");
+    handoff(sound, "Factory", asset);
+  };
   file.onchange = async () => {
     const f = file.files?.[0];
     if (!f) return;
@@ -126,14 +147,16 @@ export function source(
     $("message").textContent = "Decoding locally…";
     try {
       const result = await importAudio(f);
-      if (id === revision) load(result.data, result.rate, f.name);
+      if (!signal.aborted && id === revision) load(soundAsset(f.name, result.data, result.rate, "file"));
     } catch (error) {
-      if (id === revision)
+      if (!signal.aborted && id === revision)
         $("message").textContent =
           `${error instanceof Error ? error.message : "Could not read this file."} Previous sound retained.`;
     } finally {
       file.disabled = false;
     }
   };
-  preset(!plucks);
+  const transfer = workspace();
+  if (transfer?.target === (plucks ? "Granular" : "Microscope")) load(transfer.sound);
+  else preset(!plucks);
 }
