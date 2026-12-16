@@ -1,3 +1,4 @@
+import { bindEnvelopeLesson, bindFilterLesson, envelopeLesson, filterLesson } from "./sound-lessons.js";
 import { defaultSampleShape, sampleFilters, sampleShapeControls } from "./sample-shape.js";
 import { openNative } from "./native-patch-ui.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
@@ -35,8 +36,8 @@ export function patchWorkbench() {
       <label>Saved patches <select id="patches"></select></label>
       <button id="recall-patch">Recall</button>
       <button id="rack-saved-patch">Add saved patch to Rack</button>
-      <label>Open patch JSON <input id="import-patch" type="file" accept=".json,application/json"></label>
     </div>
+    <details><summary>Import a patch</summary><label>Patch JSON <input id="import-patch" type="file" accept=".json,application/json"></label></details>
     <p id="patch-status" role="status"></p>
     <section id="patch-editor" hidden aria-label="Sample patch">
       <div class="row">
@@ -51,7 +52,7 @@ export function patchWorkbench() {
       <fieldset><legend>Shape</legend><div class="grid">
         ${sampleShapeControls.map(([key, label, min, max, step]) => slider("sample-" + key, label, min, max, defaultSampleShape[key], step)).join("")}
         <label>Filter <select id="sample-filter">${sampleFilters.map(mode => `<option>${mode}</option>`).join("")}</select></label>
-      </div></fieldset>
+      </div>${envelopeLesson}${filterLesson}</fieldset>
       <details><summary>Source and processing history</summary>
       <div class="row">
         <button id="play-original">Compare original</button>
@@ -92,6 +93,11 @@ export function patchWorkbench() {
   const preview = player(() => draft!.sound.data, () => draft!.sound.rate, false, { controls: false, shape: () => draft?.shape });
   const original = player(() => draft!.original.data, () => draft!.original.rate, false, { controls: false });
   function stop() { preview.stop(); original.stop(); }
+  const envelopeDemo = bindEnvelopeLesson(() => ({ ...defaultSampleShape, ...draft?.shape, bypass: !draft?.shape }), () => { stop(); filterDemo.stop(); });
+  const filterDemo = bindFilterLesson(() => {
+    const shape = draft?.shape ?? defaultSampleShape;
+    return { ...shape, mode: sampleFilters[shape.mode], bypass: !draft?.shape };
+  }, () => { stop(); envelopeDemo.stop(); });
   function show(patch?: SamplePatch) {
     stop();
     draft = patch;
@@ -105,6 +111,8 @@ export function patchWorkbench() {
     }
     $<HTMLSelectElement>("sample-filter").selectedIndex = shape.mode;
     plot("patch-wave", patch.sound.data);
+    envelopeDemo.draw();
+    filterDemo.draw();
     root.value = String(patch.root);
     const recipe = grainSettingsForSource(patch.sound, patch.original);
     const reopen = $("replay-grains");
@@ -189,6 +197,8 @@ export function patchWorkbench() {
   $("export-patch").onclick = () => downloadJSON(named().name, packPatch(named()));
   function play(note?: number) {
     stop();
+    envelopeDemo.stop();
+    filterDemo.stop();
     preview.play(undefined, 0, note === undefined ? 1 : sampleSpeed(note, draft!.root));
   }
   function shapeChange() {
@@ -199,12 +209,19 @@ export function patchWorkbench() {
       $("sample-" + key + "Out").textContent = String(shape[key]);
     }
     draft = { ...draft, shape };
+    envelopeDemo.draw();
+    filterDemo.draw();
   }
   for (const [key] of sampleShapeControls) $("sample-" + key).oninput = shapeChange;
   $("sample-filter").onchange = shapeChange;
   root.onchange = () => { draft = { ...draft!, root: Number(root.value) }; stop(); };
+  let activeKey = "";
   bindKeyboard($("sample-keys"), () => Number($<HTMLSelectElement>("sample-octave").value), signal,
-    (_, note) => { if (draft) play(note); }, stop, stop);
+    (token, note) => {
+      if (!draft) return;
+      activeKey = token;
+      play(note);
+    }, token => { if (activeKey === token) preview.release(); }, stop);
   $("preview-patch").onclick = () => play();
   $("stop-patch").onclick = stop;
   $("play-original").onclick = () => { stop(); original.play(); };

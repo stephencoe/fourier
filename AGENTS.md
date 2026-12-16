@@ -9,3 +9,19 @@ Keep the Anatomy score original and deterministic. Verify the break, finale and 
 Keep genre presets reproducible and listening challenges blind until reveal.
 
 Use [VISION.md](VISION.md) and the [experience design](docs/review/DESIGN.md) for the issue #23 review. Keep existing experiment entry points functional and offer an explicit, quiet first sound, reversible changes and optional explanation depth. Use the same underlying tools for different audiences. The review prototype lives at review.html. Human review precedes rollout, shared handoffs and work on Circuit Lab or Workshop.
+
+## Instrument interaction
+
+Put playing before configuration. Make the primary action obvious and
+explain what changes in the sound before naming its controls. Group
+available controls around Source, Shape, Modulate and Effects. Disclose
+precise controls, signal paths and management actions as needed. Reuse the
+sound selector, keyboard, waveform region and pattern editor across routes.
+Prefer graphical interaction with accessible keyboard or numeric alternatives.
+Test touch targets in portrait and landscape.
+
+Make Intuition, Science and Engineering independently explorable. Start
+with something audible, use real signal data and identify what a listening
+analogy approximates. Keep the same experience open to all ages. Keep
+recordings local and ephemeral until explicitly saved, preserve originals
+and keep patch settings separate from Rack instances and rendered audio.
