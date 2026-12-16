@@ -1,26 +1,28 @@
-# Compare the three Fourier instruments
+# Review the Fourier instrument system
 
-With Node 22+ and Python 3, run `npm ci` and `npm run dev`. Open `http://localhost:3000/review.html` and use the concept links to switch. Direct routes are `/review.html` for **Field Scope**, `/review.html?view=press` for **Wave Press**, and `/review.html?view=sheet` for **Wave Sheet**.
+Run `npm ci` and `npm run dev` with Node 22+ and Python 3. Open `http://localhost:3000/review.html`. Use **Oscillator** and **Drum machine** to switch instruments. Use **Theme** to compare Experimental and Analogue Studio. System follows your device setting, and a manual selection follows you between instruments and across reloads.
 
-On a phone connected to the same Wi-Fi network, open `http://<computer-ip>:3000/review.html` using your computer's LAN address. You can also serve `dist/` on a static HTTPS preview. The oscillator works without microphone access. If you follow the recording link under **More experiments**, use HTTPS on a phone.
+On a phone on the same Wi-Fi network, open `http://<computer-ip>:3000/review.html` with the computer’s LAN address. You can also serve `dist/` on a static HTTPS preview.
 
-## One experiment, three ways to play it
+## Try both finishes
 
-1. Start with your device volume low. Find **Play**. Leave pitch at 220 Hz and switch from Sine to Square. Use the printed waveform keys and listen for the buzz.
-2. Move pitch to about 440 Hz. Watch the waveform fit about twice as many cycles in the same 18 ms. On desktop drag Field Scope's dial up and down as well. In Wave Sheet, compare the dashed one-period guide and the period readout.
-3. Find **Stop**, then **Reset**. Use the keyboard to test visible focus, arrow keys on pitch and waveform selection. Expand **Why does a square wave buzz?** when you want more depth.
-4. Repeat on a phone. Look for the instrument you would reach for first and which one helps you explain what changed. Time the first audible action and first discovery if you're evaluating the learning goals.
-
-The review switch starts a fresh session for each concept. The starting settings, output path and signal generation are identical. [Art direction and trade-offs](DESIGN.md#instrument-studies)
+1. Start with device volume low. Play the oscillator and select Square. Double the pitch and compare the period and trace.
+2. Open Drum machine and play the demo. Select Snap and remove step 5, then compare the sound and bar waveform. Change tempo, Stop, then Reset. The kit, bar renderer and quiet player come from the existing experiments.
+3. Switch themes while playing and check that sound and settings continue. Reload, then navigate to the other instrument to verify that your choice follows you. Choose System to resume following your device setting.
+4. Open the listening notes, then Science, Maths or Engineering. Use Tab to reach controls, arrow keys for waveform, track and range, and Space for a sequencer step.
 
 ## Screenshots
 
-| Instrument | Phone · 390 × 844 | Desktop · 1440 × 1000 |
+| Instrument and finish | Phone · 390 × 844 viewport | Desktop · 1440 × 1100 |
 | --- | --- | --- |
-| Field Scope | [![Field Scope phone](field-scope-phone.png)](field-scope-phone.png) | [![Field Scope desktop](field-scope-desktop.png)](field-scope-desktop.png) |
-| Wave Press | [![Wave Press phone](wave-press-phone.png)](wave-press-phone.png) | [![Wave Press desktop](wave-press-desktop.png)](wave-press-desktop.png) |
-| Wave Sheet | [![Wave Sheet phone](wave-sheet-phone.png)](wave-sheet-phone.png) | [![Wave Sheet desktop](wave-sheet-desktop.png)](wave-sheet-desktop.png) |
+| Oscillator · Experimental | [Phone](oscillator-light-phone.png) | [Desktop](oscillator-light-desktop.png) |
+| Oscillator · Analogue Studio | [Phone](oscillator-dark-phone.png) | [Desktop](oscillator-dark-desktop.png) |
+| Drum machine · Experimental | [Phone](drums-light-phone.png) | [Desktop](drums-light-desktop.png) |
+| Drum machine · Analogue Studio | [Phone](drums-dark-phone.png) | [Desktop](drums-dark-desktop.png) |
+
+[Design tokens and component conventions](SYSTEM.md)
+
 
 ## Verification
 
-`npm test` covers the existing DSP, recording lifecycle and Pages build. Headless Chromium exercised all three concepts at 320 × 740, 390 × 844, 768 × 1024 and 1440 × 1000. The check covered explicit playback, shape changes, keyboard pitch adjustment, stop, reset, disclosure, overflow and desktop dial drag. It also opened all six existing experiment routes and exercised the Sound Factory beat and simulated microphone. Physical phone audio, Safari behaviour and the learning timing goals are for human review.
+`npm test` passed. Headless Chromium exercised both instruments and finishes at 320, 390, 768 and 1440 px. Checks covered horizontal overflow, named keyboard controls, contrast of the intended text pairs, playback, step editing, reset, disclosure, live OS preference and persisted manual selection. The screenshots cover the full page. Physical handset audio and assistive-technology testing remain review tasks.

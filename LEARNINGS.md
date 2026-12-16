@@ -55,3 +55,9 @@ Review decisions remain open. Can beginners find the voice and beat entrances on
 A layout can invite a different action before any text is read. Field Scope places measurement and adjustment on a single faceplate. Wave Press makes comparisons between waveform families the largest touch targets. Wave Sheet surfaces one-period measurement so pitch can be read in milliseconds as well as heard in hertz. They share the same oscillator and output settings. The sweep gives playback feedback and has no phase meaning.
 
 Open for review: whether Field Scope's equipment cues feel approachable, whether Press's four keys encourage meaningful comparisons, and whether Sheet's readouts make the pitch–period relationship clearer. The review route is the place to compare them. No shared application visual language has been selected.
+
+### Chosen finishes
+
+The visual comparison converged on Wave Press’s physical keys and Wave Sheet’s measured trace and editorial type. The two finishes assign colour by role. The light panel can carry bright coral because its labels use near-black. The dark scope can keep the signal legible in mint without glow. Repainting a canvas after a theme change should leave the audio clock and sample buffer alone.
+
+The drum machine preview uses Sound Factory’s kit and sixteen-step renderer. The review tests whether the single-track editor is clear enough on a phone and whether the full mixed trace helps people notice what one step changed.

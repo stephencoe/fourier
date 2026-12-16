@@ -3,41 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fourier · Oscillator studies</title>
+  <meta name="color-scheme" content="light dark">
+  <title>Fourier · Instrument design review</title>
   <link rel="stylesheet" href="./review.css">
 </head>
 <body>
-  <header class="review-bar">
-    <a class="home" href="./">Fourier</a>
-    <nav aria-label="Instrument concepts">
-      <a id="scope" href="./review.html">Field Scope</a>
-      <a id="press" href="./review.html?view=press">Wave Press</a>
-      <a id="sheet" href="./review.html?view=sheet">Wave Sheet</a>
+  <header class="top">
+    <a class="wordmark" href="./">Fourier<span aria-hidden="true">.</span></a>
+    <nav aria-label="Instruments">
+      <a id="oscillator-link" href="./review.html">Oscillator</a>
+      <a id="drums-link" href="./review.html?view=drums">Drum machine</a>
     </nav>
+    <label class="finish" for="theme">Theme
+      <select id="theme">
+        <option value="system">System</option>
+        <option value="light">Experimental</option>
+        <option value="dark">Analogue Studio</option>
+      </select>
+    </label>
   </header>
   <main id="study"></main>
-  <footer class="support">
-    <details>
-      <summary>Why does a square wave buzz?</summary>
-      <p>Set pitch to 220 Hz and switch between Sine and Square. Which sounds brighter? Then double the pitch and watch the cycles crowd together.</p>
-      <details><summary>Science</summary><p>A repeating tone has a fundamental frequency. A square also contains odd harmonics, which add brightness.</p></details>
-      <details><summary>Maths</summary><p>At frequency f, a sine is sin(2πft). At 220 Hz its period is about 4.55 ms. An ideal square’s odd harmonics fall in amplitude as 1/k.</p></details>
-      <details><summary>Engineering</summary><p>The oscillator is sampled at 48 kHz. Harmonics above 24 kHz can fold back into the audible band. Compare partials in <a href="./#Oscillators">Oscillators</a>.</p></details>
-    </details>
-    <nav aria-label="Explore Fourier">
-      <details>
-        <summary>More experiments</summary>
-        <ul>
-          <li><a href="./#Factory">Record, remix or build a beat</a></li>
-          <li><a href="./#Microscope">Inspect a sound</a></li>
-          <li><a href="./#Oscillators">Build with harmonics</a></li>
-          <li><a href="./#Anatomy">Take apart a song</a></li>
-          <li><a href="./#Genres">Compare grooves</a></li>
-          <li><a href="./#Granular">Stretch and scatter grains</a></li>
-        </ul>
-      </details>
-    </nav>
-  </footer>
+  <footer><a href="./">All Fourier experiments</a></footer>
   <script type="module" src="./review.js"></script>
 </body>
 </html>
