@@ -94,6 +94,9 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
     source.start();
     return { wave, source, blend };
   });
+  const automation: Record<"cutoff" | "resonance" | "depth", AudioParam[]> = {
+    cutoff: [], resonance: [], depth: [filterLfo.gain],
+  };
   const edits: ((previous: SynthPatch) => void)[] = [];
 
   function smooth(param: AudioParam, value: number) {
@@ -113,6 +116,8 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
       const filter = audio.createBiquadFilter();
       const branch = audio.createGain();
       filter.type = mode;
+      automation.cutoff.push(filter.frequency);
+      automation.resonance.push(filter.Q);
       branch.gain.value = 0;
       mix.connect(filter).connect(branch).connect(filterOutput);
       envDepth.connect(filter.detune);
@@ -215,7 +220,7 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
   tremolo.gain.value = 0;
   update(patch);
   return {
-    scheduleNote: voices.scheduleNote, noteOn: voices.noteOn, noteOff: voices.noteOff, panic: voices.panic, update, analyzers,
+    automation, scheduleNote: voices.scheduleNote, noteOn: voices.noteOn, noteOff: voices.noteOff, panic: voices.panic, update, analyzers,
     dispose() {
       voices.dispose();
       for (const { source, blend } of lfos) {

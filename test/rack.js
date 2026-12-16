@@ -55,3 +55,41 @@ test("one- and two-bar patterns repeat on the same four-bar arrangement grid", (
   assert.deepEqual(audibleTracks(tracks, 2), tracks.slice(1));
   assert.deepEqual(audibleTracks(tracks, 3), [tracks[0]]);
 });
+
+import { automationSegment, readLane } from "../dist/rack-automation.js";
+import { acidArrangement } from "../dist/rack-demo.js";
+
+test("automation interpolates on beats and holds the last point to loop end", () => {
+  const points = [{ beat: 1, value: 200 }, { beat: 5, value: 1000 }];
+  const linear = readLane("linear", points, 90, 5000);
+  const step = readLane("step", points, 90, 5000);
+  assert.deepEqual(automationSegment(linear, 8, 4, 300), [600, 650]);
+  assert.deepEqual(automationSegment(linear, 15, 4, 300), [950, 1000]);
+  assert.deepEqual(automationSegment(linear, 63, 4, 300), [1000, 1000]);
+  assert.deepEqual(automationSegment(linear, 8, 1, 300), [200, 200]);
+  assert.deepEqual(automationSegment(step, 15, 4, 300), [200, 200]);
+  assert.deepEqual(automationSegment(step, 16, 4, 300), [1000, 1000]);
+  assert.throws(() => readLane("step", points.toReversed(), 90, 5000));
+  assert.throws(() => readLane("step", [{ beat: 1, value: 5001 }], 90, 5000));
+});
+
+test("the original acid arrangement round trips with bounded routing and independent lanes", () => {
+  const config = acidArrangement();
+  assert.deepEqual(readRack(JSON.stringify(config)), config);
+  assert.deepEqual(audibleTracks(config.tracks, 1).map(track => track.type), ["kick"]);
+  assert.deepEqual(audibleTracks(config.tracks, 3).map(track => track.type), ["acid", "kick", "hat", "sample"]);
+  config.tracks[0].send = 1.01;
+  assert.throws(() => readRack(JSON.stringify(config)), /routing/);
+});
+
+import { acidBass } from "../dist/reconstruction.js";
+
+test("legacy Rack and Reconstruction settings retain patterns and patch values", () => {
+  const config = readRack(JSON.stringify(acidBass));
+  const [acid, kick, hat, clap] = config.tracks;
+  assert.equal(config.bpm, acidBass.bpm);
+  assert.equal(acid.pattern, acidBass.sequence);
+  assert.equal(acid.parameters.cutoff, acidBass.patch.cutoff);
+  assert.deepEqual([kick.pattern, clap.pattern, hat.pattern], acidBass.mixer.drums);
+  assert.ok([kick, hat, clap].every(track => track.mute));
+});

@@ -73,11 +73,11 @@ export function createVoices(
     };
   }
   const voices = Array.from({ length: voiceCount }, makeVoice);
-  function tune(voice: typeof voices[number], time: number, immediate: boolean) {
+  function tune(voice: typeof voices[number], time: number, immediate: boolean, cancelAt = audio.currentTime) {
     voice.banks.forEach(({ pitch, level, waves }, index) => {
       const osc = settings.oscillators[index];
       const hz = noteFrequency(voice.note + (tuning(osc) + index * settings.detune) / 100);
-      pitch.offset.cancelScheduledValues(audio.currentTime);
+      pitch.offset.cancelScheduledValues(cancelAt);
       if (immediate) pitch.offset.setValueAtTime(hz, time);
       else pitch.offset.setTargetAtTime(hz, time, fade);
       level.gain.setTargetAtTime(osc.level / 2, time, fade);
@@ -135,7 +135,7 @@ export function createVoices(
       if (!voice) return;
       voice.note = note;
       voice.starts = time;
-      tune(voice, time, true);
+      tune(voice, time, true, time);
       voice.gate.start(time);
       voice.until = voice.gate.release(time + duration);
     },

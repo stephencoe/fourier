@@ -110,7 +110,7 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
   update(initial, true);
   for (const source of [saw, square, envelope]) source.start(start);
   return {
-    analyser, update,
+    analyser, update, automation: { cutoff: [filter.frequency], resonance: [filter.Q], depth: [depth.gain] },
     schedule(steps: readonly AcidStep[], index: number, patch: AcidPatch, time: number, duration: number) {
       const step = steps[index];
       if (step.note === null) {
