@@ -19,6 +19,7 @@ export interface InstrumentState {
   gain: number;
   mute: boolean;
   solo: boolean;
+  layer: number;
 }
 
 export interface InstrumentInstance {
@@ -76,16 +77,20 @@ export const instruments: Record<InstrumentType, {
 export function instrumentState(type: InstrumentType, id: number): InstrumentState {
   const definition = instruments[type];
   return {
-    id, type, pattern: definition.pattern, gain: type === "synth" ? 0.6 : 0.45, mute: false, solo: false,
+    id, type, pattern: definition.pattern, gain: type === "synth" ? 0.6 : 0.45, mute: false, solo: false, layer: 1,
     parameters: Object.fromEntries(definition.parameters.map(parameter => [parameter.id, parameter.initial])),
   };
 }
 
 export function parseRackPattern(type: InstrumentType, text: string): AcidStep[] {
   if (text.length > 512) throw new Error("Pattern is too long.");
-  if (instruments[type].pitched) return parseAcidPattern(text);
-  if (!/^[01]{16}$/.test(text.trim())) throw new Error("Enter sixteen triggers using 0 and 1.");
-  return Array.from(text.trim(), hit => ({ note: hit === "1" ? 0 : null, accent: false, slide: false }));
+  const bars = text.trim().split(/\s*\|\s*/);
+  if (bars.length > 4) throw new Error("Use up to four bars separated by |.");
+  return bars.flatMap(bar => {
+    if (instruments[type].pitched) return parseAcidPattern(bar);
+    if (!/^[01]{16}$/.test(bar)) throw new Error("Enter sixteen triggers per bar using 0 and 1.");
+    return Array.from(bar, hit => ({ note: hit === "1" ? 0 : null, accent: false, slide: false }));
+  });
 }
 
 function acidParameters(p: InstrumentState["parameters"]) {

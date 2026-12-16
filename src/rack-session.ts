@@ -10,13 +10,19 @@ export function canAddInstrument(tracks: readonly InstrumentState[], type: Instr
     (type !== "synth" || tracks.filter(track => track.type === "synth").length < synthLimit);
 }
 
-export function audibleTracks(tracks: readonly InstrumentState[]) {
-  const solo = tracks.some(track => track.solo && !track.mute);
-  return tracks.filter(track => !track.mute && (!solo || track.solo));
+export function audibleTracks(tracks: readonly InstrumentState[], stage = 4) {
+  const available = tracks.filter(track => !track.mute && track.layer <= stage);
+  const solo = available.some(track => track.solo);
+  return available.filter(track => !solo || track.solo);
+}
+
+export function arrangementStep(step: number, patternLength: number) {
+  const barStart = Math.floor(step % patternLength / 16) * 16;
+  return { barStart, index: step % 16 };
 }
 
 export function newRack() {
-  return { version: 2, bpm: 138, tracks: (["acid", "kick", "hat", "sample"] as const)
+  return { version: 2, bpm: 138, bars: 4, stage: 4, buildUp: false, tracks: (["acid", "kick", "hat", "sample"] as const)
     .map((type, id) => instrumentState(type, id + 1)) };
 }
 export type RackConfig = ReturnType<typeof newRack>;
@@ -25,6 +31,10 @@ export function readRack(text: string): RackConfig {
   const value = JSON.parse(text);
   if (value?.version !== 2 || !Array.isArray(value.tracks) ||
       !Number.isFinite(value.bpm) || value.bpm < 60 || value.bpm > 180) throw new Error("Invalid Rack configuration.");
+  const { bars = 4, stage = 4, buildUp = false } = value;
+  if (!Number.isInteger(bars) || bars < 1 || bars > 4 ||
+      !Number.isInteger(stage) || stage < 1 || stage > 4 || typeof buildUp !== "boolean")
+    throw new Error("Invalid arrangement settings.");
   const tracks: InstrumentState[] = [];
   for (const track of value.tracks) {
     if (!track || !Object.hasOwn(instruments, track.type) || !canAddInstrument(tracks, track.type) ||
@@ -32,6 +42,8 @@ export function readRack(text: string): RackConfig {
         !Number.isFinite(track.gain) || track.gain < 0 || track.gain > 1 ||
         typeof track.pattern !== "string" || typeof track.mute !== "boolean" || typeof track.solo !== "boolean")
       throw new Error("Invalid Rack instrument.");
+    const layer = track.layer ?? 1;
+    if (!Number.isInteger(layer) || layer < 1 || layer > 4) throw new Error("Invalid layer stage.");
     parseRackPattern(track.type, track.pattern);
     const state = instrumentState(track.type, track.id);
     for (const parameter of instruments[state.type].parameters) {
@@ -42,9 +54,9 @@ export function readRack(text: string): RackConfig {
       if (!valid) throw new Error("Invalid Rack parameter.");
       state.parameters[parameter.id] = setting;
     }
-    tracks.push({ ...state, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo });
+    tracks.push({ ...state, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo, layer });
   }
-  return { version: 2, bpm: value.bpm, tracks };
+  return { version: 2, bpm: value.bpm, bars, stage, buildUp, tracks };
 }
 
 export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}) {
@@ -63,7 +75,7 @@ export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = 
     const gain = audio.createGain();
     gain.gain.value = 0;
     instrument.output.connect(gain).connect(bus);
-    return { instrument, gain, pattern: "", events: parseRackPattern(state.type, state.pattern) };
+    return { instrument, gain, pattern: "", bars: [] as ReturnType<typeof parseRackPattern>[] };
   }
   function remove(channel: ReturnType<typeof createChannel>) {
     const now = audio.currentTime;
@@ -81,24 +93,28 @@ export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = 
         remove(channel);
       }
     }
-    const audible = new Set(audibleTracks(config.tracks).map(track => track.id));
+    const audible = new Set(audibleTracks(config.tracks, config.stage).map(track => track.id));
     for (const track of config.tracks) {
       const channel = active.get(track.id) ?? createChannel(track);
       active.set(track.id, channel);
       channel.gain.gain.setTargetAtTime(audible.has(track.id) ? track.gain * 0.32 : 0, audio.currentTime, 0.01);
       if (channel.pattern !== track.pattern) {
-        channel.events = parseRackPattern(track.type, track.pattern);
+        const events = parseRackPattern(track.type, track.pattern);
+        channel.bars = Array.from({ length: events.length / 16 }, (_, bar) => events.slice(bar * 16, (bar + 1) * 16));
         channel.pattern = track.pattern;
       }
     }
   }
   sync();
-  const stop = stepClock(audio, start, 16, step => {
-    if (step === 0) duration = sixteenth(config.bpm);
+  const stop = stepClock(audio, start, 16 * config.bars, step => {
+    if (step % 16 === 0) duration = sixteenth(config.bpm);
     return duration;
   }, (step, time, length) => {
     onStep(step, time);
-    for (const { instrument, events } of active.values()) instrument.schedule(events, step, time, length);
+    for (const { instrument, bars } of active.values()) {
+      const { barStart, index } = arrangementStep(step, bars.length * 16);
+      instrument.schedule(bars[barStart / 16], index, time, length);
+    }
   });
   return {
     sync,

@@ -37,3 +37,21 @@ test("solo isolates instances and mute overrides solo", () => {
   tracks[0].mute = true;
   assert.deepEqual(audibleTracks(tracks), [tracks[1], tracks[3]]);
 });
+
+import { arrangementStep } from "../dist/rack-session.js";
+
+test("one- and two-bar patterns repeat on the same four-bar arrangement grid", () => {
+  const one = parseRackPattern("kick", "1000000000000000");
+  const two = parseRackPattern("sample", "1000000000000000 | 0100000000000000");
+  const onsets = events => Array.from({ length: 64 }, (_, step) => {
+    const { barStart, index } = arrangementStep(step, events.length);
+    return events[barStart + index].note === null ? -1 : step;
+  }).filter(step => step >= 0);
+  assert.deepEqual(onsets(one), [0, 16, 32, 48]);
+  assert.deepEqual(onsets(two), [0, 17, 32, 49]);
+  const { tracks } = newRack();
+  tracks[0].layer = 3;
+  tracks[0].solo = true;
+  assert.deepEqual(audibleTracks(tracks, 2), tracks.slice(1));
+  assert.deepEqual(audibleTracks(tracks, 3), [tracks[0]]);
+});

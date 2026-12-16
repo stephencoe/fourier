@@ -41,6 +41,7 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
       <button id="acid-share">Inspect render in Microscope</button>
       <button id="acid-open-lab">Open patch in Acid Laboratory</button>
       <button id="acid-open-rack">Open patch in Rack</button>
+      <button id="acid-build-up">Build up the arrangement in Rack</button>
     </div>` : ""}
     <div class="row">
       <label>Oscillator <select id="acid-wave"><option value="sawtooth" ${initialPatch.wave === "sawtooth" ? "selected" : ""}>Sawtooth</option><option value="square" ${initialPatch.wave === "square" ? "selected" : ""}>Square</option></select></label>
@@ -212,6 +213,9 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
         location.hash = target;
       };
     }
+    $("acid-build-up").onclick = () => {
+      if (input.reportValidity()) openInRack(settings(), true);
+    };
     async function render(share: boolean) {
       if (!input.reportValidity()) return;
       const signal = routeSignal();

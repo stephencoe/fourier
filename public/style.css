@@ -394,3 +394,59 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
 .rack-error {
   display: block;
 }
+
+#rack-arrangement {
+  display: grid;
+  gap: 0.3rem;
+  overflow-x: auto;
+  padding-block: 0.5rem;
+}
+.rack-lane {
+  display: grid;
+  grid-template-columns: 7rem minmax(calc(var(--rack-bars) * 11rem), 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+.rack-lane small {
+  display: block;
+  font-size: 0.72rem;
+}
+.rack-measures, .rack-events {
+  display: grid;
+  grid-template-columns: repeat(var(--rack-bars), minmax(0, 1fr));
+}
+.rack-events {
+  position: relative;
+  min-height: 1.55rem;
+  grid-template-columns: repeat(calc(var(--rack-bars) * 16), minmax(0, 1fr));
+  background:
+    repeating-linear-gradient(90deg, var(--trace-accent) 0 1px, transparent 1px calc(100% / var(--rack-bars))),
+    repeating-linear-gradient(90deg, #ffffff55 0 1px, transparent 1px calc(100% / (4 * var(--rack-bars)))),
+    var(--scope);
+  color: var(--trace);
+}
+.rack-events::after {
+  position: absolute;
+  content: "";
+  inset-block: 0;
+  left: calc(100% * var(--rack-playhead, -32) / (16 * var(--rack-bars)));
+  width: calc(100% / (16 * var(--rack-bars)));
+  background: #ffffff35;
+  pointer-events: none;
+}
+.rack-event {
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: bold;
+}
+.rack-silent .rack-event {
+  opacity: 0.45;
+}
+.rack-events {
+  overflow: hidden;
+}
+.rack-onset {
+  outline: 2px solid var(--trace-accent);
+  outline-offset: -2px;
+}

@@ -115,3 +115,5 @@ The same sequence exposes different parts of the sound when played as a dry osci
 ## Rack instances · #52
 
 Synth 01's voice pool belongs to its audio graph. A sequenced note schedules both gate edges against the shared audio clock, including a release that can fall beyond the lookahead window. Acid keeps its own pitch and filter envelope, while percussion reuses the existing kick and hat synthesis and the local sample library. Gain and solo act on the channel output so they also affect notes already in flight.
+
+An arrangement lane can repeat every bar even when a neighbouring lane uses a two-bar phrase. The shared transport counts arrangement steps and each lane maps them into its local pattern. At a loop boundary all lanes return to their first bar. The display advances when the Web Audio clock reaches the scheduled onset, within the browser's display refresh interval.

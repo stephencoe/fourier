@@ -13,3 +13,9 @@ This implements the percussion and delay needed by #46 using the Loop Machine gr
 The Rack route uses the version 2 session in `src/rack-session.ts`. The version 1 graph still drives the Reconstruction's timbre comparisons and finite WAV render. A version 2 Rack can save and load its complete patch, pattern and mixer settings as local JSON. Opening a Reconstruction patch seeds Rack's acid and percussion settings.
 
 Definitions describe parameter domains and the default pattern. Every track has a numeric identity, instrument type, its own parameter values, pattern and mixer state. The session owns the shared clock and channel graph. Each live instance owns a source graph with one audio output and receives timestamped note or trigger events. The current sources require no audio inputs. Track removal fades its channel before disposing sources and connections. Reset touches only the selected track. Rack supports eight tracks including at most three eight-voice Synth 01 instances. The sample instrument selects from the built-in, bounded library. Each sample channel limits overlapping sources to 32.
+
+## Arrangement and build-up
+
+The arrangement loops one to four bars. Pattern text uses sixteen events per bar and a vertical bar between pattern bars. Shorter patterns repeat from the arrangement's first step, and the loop boundary restarts every lane. The clock latches tempo at each bar. The view holds scheduled steps until their audio timestamp arrives, with display precision limited by the animation frame. The highlighted lane indicates a scheduled note or trigger onset. The enabled label follows stage, gain, mute and solo.
+
+Reconstruction 001 can open its edited acid patch in a staged arrangement. Start with kick, then bring in percussion, acid and a Synth 01 layer. The original Reconstruction comparison and WAV export use their own controls. Use the stage selector to revisit a layer, or solo a single enabled track.
