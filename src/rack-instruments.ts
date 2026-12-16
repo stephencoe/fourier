@@ -1,3 +1,4 @@
+import { sampleSpeed, type SamplePatch } from "./patch-library.js";
 import type { Automation, AutomationTarget } from "./rack-automation.js";
 import type { Insert } from "./rack-effects.js";
 import { acidPatch, acidPattern, createAcid, parseAcidPattern, type AcidStep } from "./acid.js";
@@ -6,7 +7,7 @@ import { synth } from "./score.js";
 import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 
-export type InstrumentType = "acid" | "synth" | "kick" | "hat" | "sample";
+export type InstrumentType = "acid" | "synth" | "kick" | "hat" | "sample" | "sample-patch";
 type Parameter = {
   id: string;
   label: string;
@@ -15,6 +16,7 @@ type Parameter = {
 
 export interface InstrumentState {
   id: number;
+  patch?: SamplePatch;
   type: InstrumentType;
   parameters: Record<string, number>;
   pattern: string;
@@ -31,7 +33,7 @@ export interface InstrumentState {
 export interface InstrumentInstance {
   readonly state: InstrumentState;
   readonly output: GainNode;
-  readonly automation?: Record<AutomationTarget, AudioParam[]>;
+  readonly automation?: Partial<Record<AutomationTarget, AudioParam[]>>;
   update(): void;
   schedule(events: readonly AcidStep[], step: number, time: number, duration: number): void;
   dispose(time: number): void;
@@ -75,6 +77,10 @@ export const instruments: Record<InstrumentType, {
   },
   kick: { name: "Kick", pitched: false, pattern: "1000100010001000", parameters: [] },
   hat: { name: "Hi-hat", pitched: false, pattern: "0010001000100010", parameters: [] },
+  "sample-patch": {
+    name: "User sample", pitched: true, pattern: "57 . . . 60 . . . 64 . . . 62 . . .",
+    parameters: [range("root", "Original MIDI note", 57, 36, 84), range("cutoff", "Cutoff (Hz)", 20000, 90, 20000)],
+  },
   sample: {
     name: "Sample player", pitched: false, pattern: "0000100000001000",
     parameters: [select("sample", "Sound", 1, library.map(sound => sound.name))],
@@ -149,8 +155,25 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
     default: {
       const sources = new Set<AudioBufferSourceNode>();
+      const patch = state.patch;
+      const filter = patch ? audio.createBiquadFilter() : undefined;
+      if (filter) {
+        filter.Q.value = 0;
+        filter.connect(output);
+        automation = { cutoff: [filter.frequency] };
+      }
       let buffer: AudioBuffer;
+      let selection = -1;
       update = () => {
+        if (filter && patch) {
+          filter.frequency.setTargetAtTime(state.parameters.cutoff, audio.currentTime, 0.01);
+          if (buffer) return;
+          buffer = audio.createBuffer(1, patch.sound.data.length, patch.sound.rate);
+          buffer.getChannelData(0).set(patch.sound.data);
+          return;
+        }
+        if (state.type === "sample" && state.parameters.sample === selection) return;
+        selection = state.parameters.sample;
         const data = state.type === "sample" ? librarySound(state.parameters.sample).data :
           synth(state.type === "kick" ? 0 : 2, 1, 65);
         buffer = audio.createBuffer(1, data.length, libraryRate);
@@ -158,15 +181,20 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
       };
       update();
       schedule = (events, step, time) => {
-        if (events[step].note === null || sources.size >= 32) return;
+        const note = events[step].note;
+        if (note === null || sources.size >= (patch ? 8 : 32)) return;
         const source = audio.createBufferSource();
         source.buffer = buffer;
-        source.connect(output);
+        if (patch) source.playbackRate.value = sampleSpeed(note, state.parameters.root);
+        source.connect(filter ?? output);
         sources.add(source);
         source.onended = () => { sources.delete(source); source.disconnect(); };
         source.start(time);
       };
-      dispose = time => { for (const source of sources) source.stop(time); };
+      dispose = time => {
+        for (const source of sources) source.stop(time);
+        filter?.disconnect();
+      };
     }
   }
   return {

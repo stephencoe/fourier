@@ -1,3 +1,4 @@
+import { makeInstrument } from "./patch-ui.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { presetPatch, presets } from "./synth-presets.js";
 import { createSynth, filterModes, renderSynthNote, stages, type Stage, type SynthPatch } from "./synth.js";
@@ -137,7 +138,7 @@ export function synthInstrument() {
     </div>
     <div class="row synth-capture">
       <label>Send a rendered note to <select id="synth-target"><option value="Microscope">Microscope</option><option value="Granular">Granular</option><option value="Factory">Sound Factory</option></select></label>
-      <button id="synth-send">Send note</button>
+      <button id="synth-patch-note">Play note as a sample patch</button><button id="synth-send">Send note</button>
     </div>
     ${synthGuide}`;
 
@@ -271,25 +272,32 @@ export function synthInstrument() {
   });
 
   const send = $<HTMLButtonElement>("synth-send");
-  send.onclick = async () => {
+  const patchNote = $<HTMLButtonElement>("synth-patch-note");
+  async function sendNote(asPatch: boolean) {
     if (rendering) return;
-    rendering = send.disabled = true;
+    rendering = send.disabled = patchNote.disabled = true;
     const target = $<HTMLSelectElement>("synth-target").value as "Microscope" | "Granular" | "Factory";
     const name = "Synth 01 · " + (preset.value === "custom" ? "Custom" : presets[lastPreset].name);
     status.textContent = "Rendering note…";
     try {
-      const { data, rate } = await renderSynthNote(patch, lastNote);
+      const note = lastNote;
+      const settings = JSON.stringify(patch);
+      const { data, rate } = await renderSynthNote(patch, note);
       if (!signal.aborted) {
         if (!data.some(sample => Math.abs(sample) > 0.00001))
           throw new Error("This patch is silent. Raise an oscillator and the master volume.");
-        handoff(soundAsset(name, data, rate, "synthesis", undefined, "Rendered Synth 01 note"), target);
+        const sound = soundAsset(name, data, rate, "synthesis", undefined, `Synth 01 note ${note}: ${settings}`);
+        if (asPatch) makeInstrument(sound, undefined, Math.max(36, Math.min(84, note)));
+        else handoff(sound, target);
       }
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "The note could not be rendered.";
     } finally {
-      rendering = send.disabled = false;
+      rendering = send.disabled = patchNote.disabled = false;
     }
-  };
+  }
+  send.onclick = () => void sendNote(false);
+  patchNote.onclick = () => void sendNote(true);
   onRouteExit(() => {
     saved = { patch, lastPreset, preset: preset.value, octave: octave.value };
     drawing = false;
