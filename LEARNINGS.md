@@ -73,3 +73,7 @@ The rollout preserves the separate rhythm, arrangement and source inspection lay
 Capture and playback have separate lifecycles. The recorder tries explicit Opus/WebM, Opus/Ogg and MP4 configurations before the browser default. It releases microphone tracks on Stop or Cancel and discards late permission grants. Empty captures, quiet input and codec decoding failures need different recovery messages. Recording is capped at six seconds and 4 MiB. WAV and MP3 imports are capped at 8 MiB and 30 seconds, with a metadata timeout and post-decode channel limit. Decode uses an offline 48 kHz context so it does not depend on activating an output device. Browser decoding can still allocate transient memory before the channel limit is checked.
 
 A source audit found that recorder startup used only the browser default and merged empty, silent and unsupported captures into one message. Neither finding establishes the cause of the reported physical Android or deployed Pages failures. Those environments still need a real microphone, permission checks, and the same six-second and manual-stop journeys.
+
+### Android Recorder imports
+
+A WAV/MP3-only file picker can hide Android recorder exports before decoding starts. The picker now lets the user browse locally without a MIME or filename filter. Chrome still determines whether the selected container and codec can be decoded. A recorder that keeps clips inside its own app may require Share or Export to Files first.
