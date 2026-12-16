@@ -30,3 +30,7 @@ Keep native patch readers additive when introducing a new instrument. Verify
 that the new type can be recalled in Instruments, copied into independent
 Rack lanes and reopened for editing. For modulation, compare zero depth
 and known sideband frequencies with a deterministic test signal.
+
+For percussion, keep pad noise and example grooves reproducible. Verify
+pattern timing against scheduled onsets and check that copying a kit or
+editing one Rack lane leaves other kit instances independent.

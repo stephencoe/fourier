@@ -1,3 +1,4 @@
+import { createDrums, defaultDrumKit, drumPatterns } from "./drum-kit.js";
 import { createFM, fmDefault } from "./fm.js";
 import { sampleEnvelope, sampleFilters } from "./sample-shape.js";
 import type { NativePatch } from "./native-patch.js";
@@ -10,7 +11,7 @@ import { synth } from "./score.js";
 import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 
-export type InstrumentType = "acid" | "synth" | "fm" | "kick" | "hat" | "sample" | "sample-patch";
+export type InstrumentType = "acid" | "synth" | "fm" | "drums" | "kick" | "hat" | "sample" | "sample-patch";
 type Parameter = {
   id: string;
   label: string;
@@ -79,6 +80,7 @@ export const instruments: Record<InstrumentType, {
       range("release", "Release (s)", 0.15, 0.008, 2, 0.001),
     ],
   },
+  drums: { name: "Drum kit", pitched: false, pattern: drumPatterns[0].text, parameters: [] },
   fm: { name: "Synth 02 · FM", pitched: true, pattern: "57 . . . 60 . . . 64 . . . 62 . . .", parameters: [] },
   kick: { name: "Kick", pitched: false, pattern: "1000100010001000", parameters: [] },
   hat: { name: "Hi-hat", pitched: false, pattern: "0010001000100010", parameters: [] },
@@ -106,6 +108,12 @@ export function parseRackPattern(type: InstrumentType, text: string): AcidStep[]
   const bars = text.trim().split(/\s*\|\s*/);
   if (bars.length > 4) throw new Error("Use up to four bars separated by |.");
   return bars.flatMap(bar => {
+    if (type === "drums") {
+      const steps = bar.split(/\s+/);
+      if (steps.length !== 16 || steps.some(step => !/^[0-9a-f]{2}!?$/i.test(step)))
+        throw Error("Enter sixteen two-digit hex drum masks, optionally followed by ! for Accent.");
+      return steps.map(step => ({ note: Number.parseInt(step, 16) || null, accent: step.endsWith("!"), slide: false }));
+    }
     if (instruments[type].pitched) return parseAcidPattern(bar);
     if (!/^[01]{16}$/.test(bar)) throw new Error("Enter sixteen triggers per bar using 0 and 1.");
     return Array.from(bar, hit => ({ note: hit === "1" ? 0 : null, accent: false, slide: false }));
@@ -138,6 +146,17 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
   let dispose = (_time: number) => {};
   let schedule: InstrumentInstance["schedule"];
   switch (state.type) {
+    case "drums": {
+      const engine = createDrums(audio, output);
+      schedule = (events, step, time, duration) => {
+        const { note, accent } = events[step];
+        if (note === null) return;
+        const kit = state.native?.instrument === "drums" ? state.native.settings : defaultDrumKit;
+        engine.trigger(kit, note, step, time, duration, accent);
+      };
+      dispose = engine.dispose;
+      break;
+    }
     case "fm": {
       const voice = createFM(audio, output);
       schedule = (events, step, time, duration) => {

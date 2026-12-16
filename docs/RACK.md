@@ -56,3 +56,15 @@ Open a patch in Instruments from its Rack inspector for the full playable
 surface. Apply returns the edited settings to the selected instance while
 preserving its pattern, automation and mixer settings. Add to Rack creates
 another instance.
+
+### Drum kits
+
+A native `drums` patch contains eight independent synthesis voices and
+a swing fraction. The arrangement owns the pattern and tempo. The
+pattern editor shares the Rack grid and supports simultaneous pad hits.
+Portable pattern text has sixteen two-digit hexadecimal masks per bar
+(`01` is kick, `02` is snare and `03` plays both). Append `!` to
+accent all hits on that step. An odd step is delayed by swing × step
+duration, leaving the bar length unchanged. Maximum per-hit buffer
+duration is one second. Each instance caps active sources and bounds
+the summed output with a soft ceiling.
