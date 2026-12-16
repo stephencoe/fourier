@@ -74,7 +74,7 @@ Capture and playback have separate lifecycles. The recorder tries explicit Opus/
 
 A source audit found that recorder startup used only the browser default and merged empty, silent and unsupported captures into one message. Neither finding establishes the cause of the reported physical Android or deployed Pages failures. Those environments still need a real microphone, permission checks, and the same six-second and manual-stop journeys.
 
-## One Sound, One Song · #25 and #26
+## Sound Factory · #25 and #26
 
 The workspace holds one explicit handoff and its original in memory. Hash navigation disposes outgoing audio playback, pending microphone capture and animation frames while keeping the workspace in the same document. A reload releases the workspace. Captured and imported sources use mono PCM internally. Six seconds of recorded 48 kHz audio uses about 1.1 MiB, while a 30-second source uses about 5.5 MiB. Derived assets carry an origin ID and up to sixteen processing steps. The source is preserved separately when a selection, granular render or loop is shared.
 
