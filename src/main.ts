@@ -1,4 +1,4 @@
-import { patchWorkbench } from "./patch-ui.js";
+import { makeInstrument, patchWorkbench } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
 import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
@@ -78,6 +78,8 @@ function render() {
         <p id="sound-description"></p>
         ${transport}
         <button id="library-handoff">Make a kit with this sound</button>
+        <button id="library-instrument">Make a playable patch</button>
+        <button id="library-inspect">Inspect this sound</button>
         <div class="invitations">
           <a class="primary" href="#Factory">Sound Factory</a>
           <a href="#Synth">Play Synth 01</a>
@@ -103,6 +105,9 @@ function render() {
     $("library-handoff").onclick = () => handoff(
       soundAsset(sound.name, sound.data, sound.rate, "library"), "Factory",
     );
+    function selectedSound() { return soundAsset(sound.name, sound.data, sound.rate, "library"); }
+    $("library-instrument").onclick = () => makeInstrument(selectedSound());
+    $("library-inspect").onclick = () => handoff(selectedSound(), "Microscope");
     select.onchange = selectSound;
     selectSound();
   } else {
@@ -149,6 +154,7 @@ function render() {
       button.onclick = click;
       actions.append(button);
     }
+    if (route !== "Instruments") action("Make a playable patch", () => makeInstrument(sound, original));
     action("Export shared WAV", () => exportSound(transfer.sound));
     if (transfer.original !== transfer.sound)
       action("Export original WAV", () => exportSound(transfer.original));

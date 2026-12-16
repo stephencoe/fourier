@@ -10,6 +10,8 @@ export interface SamplePatch {
   readonly original: SoundAsset;
 }
 
+export const sampleSpeed = (note: number, root: number) => 2 ** ((note - root) / 12);
+
 export const patchLimit = 24;
 export const libraryByteLimit = 32 * 1024 * 1024;
 export const assetBytes = (patch: SamplePatch) => patch.sound.data.byteLength +

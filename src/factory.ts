@@ -1,3 +1,4 @@
+import { makeInstrument } from "./patch-ui.js";
 import { grains, wav } from "./grains.js";
 import { library, librarySound } from "./library.js";
 import { forgetSound, handoff, soundAsset, workspace, type SoundAsset } from "./workspace.js";
@@ -61,13 +62,13 @@ export function factory() {
 <div id="pads">${names.map((name, i) => `<button data-drum="${i}">${name}<span></span></button>`).join("")}</div>
 </div>
 ${audioFileInput("factory-file")}
-<div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
+<div class="row"><button id="listen">Play original</button><button id="patch-raw">Play source as an instrument</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
 <h2>Loop Machine</h2><div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
 <div class="row"><button id="surprise">✦ Surprise me</button><button id="random">Shuffle beat</button><button id="reset-loop">Reset loop</button><button id="save">↓ Song WAV</button></div>
 
 <p>Tap a pad to hear it and select its rhythm. Tap squares to change the beat.</p>
 <div id="steps">${[0, 8].map((start) => `<section><small>STEPS ${start + 1} – ${start + 8}</small>${names.map((name, r) => `<div class="lane" data-drum="${r}"><span class="lane-name">${name}</span>${Array.from({ length: 8 }, (_, i) => `<button aria-label="${name} step ${i + start + 1}" data-step="${start + i}"></button>`).join("")}</div>`).join("")}</section>`).join("")}</div>
-<details id="learn"><summary>How the pads are made</summary><h2 id="target"></h2><p id="pad-explanation"></p><div id="effects">${effects.map((f) => `<button>${f}</button>`).join("")}</div>
+<details id="learn"><summary>How the pads are made</summary><h2 id="target"></h2><p id="pad-explanation"></p><button id="patch-pad">Play selected pad as an instrument</button><div id="effects">${effects.map((f) => `<button>${f}</button>`).join("")}</div>
 <p>Hear the whole sound with an effect. Its drum changes too.</p>
 
 <p>Each drum starts near a loud peak in a different quarter of the sound. Boom and Pop keep low frequencies. Snap and Tick subtract the lows. The envelope quickly turns each hit down.</p>
@@ -343,10 +344,14 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     load(soundAsset(sound.name, sound.data, sound.rate, "library"));
     $("notice").textContent = sound.description;
   };
+  $("patch-raw").onclick = () => makeInstrument(asset);
+  $("patch-pad").onclick = () => makeInstrument(soundAsset(names[selected], kit[selected], rate,
+    "experiment", asset, `Sample Pads: ${names[selected]}, ${voices[selected]}, pitch ${value("tune")} st, decay ${value("decay")}%, cutoff ${value("tone")}%, seed ${value("seed")}`), asset);
   $("inspect-source").onclick = () => handoff(asset, "Microscope");
   $("grain-source").onclick = () => handoff(asset, "Granular");
   $("send-loop").onclick = () => handoff(
-    soundAsset("Loop Machine render", bar, rate, "experiment", asset, `Eight-pad sequence at ${value("tempo")} BPM`),
+    soundAsset("Loop Machine render", bar, rate, "experiment", asset,
+      `Loop Machine: ${value("tempo")} BPM; rows ${rows.join("/")}; effects ${voices.join("/")}; pitch ${value("tune")} st, decay ${value("decay")}%, cutoff ${value("tone")}%, seed ${value("seed")}`),
     "Microscope", asset,
   );
   for (const id of ["delete", "bells", "chirp"])

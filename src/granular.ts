@@ -1,3 +1,4 @@
+import { makeInstrument } from "./patch-ui.js";
 import { handoff, soundAsset, type SoundAsset } from "./workspace.js";
 import { grains, wav } from "./grains.js";
 import { source, picker } from "./source.js";
@@ -16,7 +17,7 @@ export function granular() {
   document.querySelector("main")!.innerHTML =
     `<small>EXPERIMENT / 003</small><h1>Granular resampling</h1>${transport}${picker}
 <div class="grid">${chart("marks", "GRAINS · WITHIN SELECTION")}${chart("result", "OUTPUT · 3 s")}</div>
-<div id="controls"><div class="row"><button id="cloud">Pluck cloud</button><button id="ice">Frozen chirp</button><button id="send-grains">Make a kit with grain output</button><button id="download">↓ Save WAV</button></div>
+<div id="controls"><div class="row"><button id="cloud">Pluck cloud</button><button id="ice">Frozen chirp</button><button id="patch-grains">Play grain output as an instrument</button><button id="send-grains">Make a kit with grain output</button><button id="download">↓ Save WAV</button></div>
 <div class="grid">
 ${slider("duration", "Duration · ms", 10, 300, 100)}
 ${slider("density", "Grains / s", 1, 60, 20)}
@@ -34,9 +35,8 @@ ${slider("seed", "Seed", 1, 999, 42)}
     () => hz,
   );
   const active = (id: string) => $(id).getAttribute("aria-pressed") === "true";
-  function draw() {
-    labels();
-    const result = grains(x, hz, {
+  function settings() {
+    return {
       duration: value("duration"),
       density: value("density"),
       position: value("position"),
@@ -46,7 +46,11 @@ ${slider("seed", "Seed", 1, 999, 42)}
       reverse: active("reverse"),
       freeze: active("freeze"),
       triangle: $<HTMLSelectElement>("envelope").selectedIndex === 1,
-    });
+    };
+  }
+  function draw() {
+    labels();
+    const result = grains(x, hz, settings());
     y = result.output;
     plot("result", y);
     plot("marks", x);
@@ -92,10 +96,10 @@ ${slider("seed", "Seed", 1, 999, 42)}
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
-  $("send-grains").onclick = () => handoff(
-    soundAsset("Granular texture", y, hz, "experiment", origin, `Granular resampling, seed ${value("seed")}`),
-    "Factory", origin,
-  );
+  const output = () => soundAsset("Granular texture", y, hz, "experiment", origin,
+    `Grains: ${value("from")}–${value("to")}‰; ${JSON.stringify(settings())}`);
+  $("send-grains").onclick = () => handoff(output(), "Factory", origin);
+  $("patch-grains").onclick = () => makeInstrument(output(), origin);
   source((samples, rate, asset) => {
     origin = asset;
     x = samples;

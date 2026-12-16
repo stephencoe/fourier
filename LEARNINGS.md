@@ -139,3 +139,12 @@ Insert tails follow channel gain. A shared return mixes several sources, so a po
 ## Instrument library · #66
 
 A Float32 mono sample needs four bytes per frame. Structured cloning in IndexedDB gives local PCM storage without converting each frame to text. A portable JSON export is larger and contains the original audio, so sharing that file also shares the recording. Closing a draft releases its patch reference. Local library deletion leaves independently exported files available.
+
+## Sound to instrument · #67
+
+A sample played twelve semitones higher runs at twice the rate and lasts half
+as long. Compare the original with the sample at unity before auditioning a
+melody. Trim history gives time bounds and granular history keeps the selected
+range and renderer settings. The patch keeps the original and final PCM, with
+up to sixteen recent operations. Intermediate audio is reconstructed in the
+original tool when its settings and input are available.

@@ -1,3 +1,4 @@
+import { makeInstrument } from "./patch-ui.js";
 import { library, librarySound } from "./library.js";
 import { handoff, soundAsset, workspace, type SoundAsset } from "./workspace.js";
 import { routeSignal } from "./ui.js";
@@ -32,7 +33,7 @@ export function audioFileInput(id: string) {
 export const picker = `<div class="row"><button id="sweep">Rising chirp</button><button id="bells">Six plucks</button></div>
 ${audioFileInput("file")}
 <label>Library <select id="source-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
-<div class="row"><button id="send-source">Make a kit with selection</button></div><p role="status" id="message"></p>
+<div class="row"><button id="send-source">Make a kit with selection</button> <button id="patch-selection">Play selection as an instrument</button></div><p role="status" id="message"></p>
 ${chart("source", "SOURCE")}<div class="grid">${slider("from", "Start · ‰", 0, 999, 0)}${slider("to", "End · ‰", 1, 1000, 1000)}</div>`;
 export async function importAudio(file: File) {
   if (!file.size) throw Error("This file is empty. Export the recording from your recorder and try again.");
@@ -132,12 +133,13 @@ export function source(
     load(soundAsset(sound.name, sound.data, sound.rate, "library"));
     $("message").textContent = sound.description;
   };
-  $("send-source").onclick = () => {
+  function selectedSound() {
     const [a, b] = bounds(data.length, value("from"), value("to"));
-    const sound = a === 0 && b === data.length ? asset
-      : soundAsset(asset.name + " selection", data.slice(a, b), rate, "experiment", asset, "Trim selection");
-    handoff(sound, "Factory", asset);
-  };
+    return a === 0 && b === data.length ? asset
+      : soundAsset(asset.name + " selection", data.slice(a, b), rate, "experiment", asset, `Trim selection: ${(a / rate).toFixed(3)}–${(b / rate).toFixed(3)} s`);
+  }
+  $("send-source").onclick = () => handoff(selectedSound(), "Factory", asset);
+  $("patch-selection").onclick = () => makeInstrument(selectedSound(), asset);
   file.onchange = async () => {
     const f = file.files?.[0];
     if (!f) return;
