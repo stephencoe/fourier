@@ -86,6 +86,10 @@ The current workspace supports a single shared sound and original, with routing 
 
 A WAV/MP3-only file picker can hide Android recorder exports before decoding starts. The picker now lets the user browse locally without a MIME or filename filter. Chrome still determines whether the selected container and codec can be decoded. A recorder that keeps clips inside its own app may require Share or Export to Files first.
 
+## Hybrid instrument architecture · #54
+
+A passive RC low-pass provides a first comparison with known cutoff and phase. With 10 kΩ and 10 nF, the ideal cutoff is about 1.59 kHz. The one-pole DSP approximation depends on sample rate, while a physical measurement also reflects source and input impedances, component tolerance and the calibrated interface response. A reference loopback gives the measurement chain's contribution. The [hybrid instrument decision](docs/HYBRID-INSTRUMENTS.md) records the experiment and keeps Circuit Lab and Workshop deferred.
+
 ## Synth 01
 
 A few cents of difference between oscillators are audible as beating. With A4 at 440 Hz and oscillator B 12 cents sharp, the beat is approximately 3.06 Hz. Inspect the Mixer and Filter taps while sweeping cutoff to see which upper harmonics survive. The Amplifier and Output taps expose how the master level and ceiling affect the final signal.
