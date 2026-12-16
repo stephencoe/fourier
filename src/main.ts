@@ -1,0 +1,16 @@
+const labs: Record<string, () => void> = {};
+const main = document.querySelector("main")!;
+const nav = document.querySelector("nav")!;
+for (const name of Object.keys(labs)) {
+  const a = document.createElement("a");
+  a.href = "#" + name;
+  a.textContent = name;
+  if (location.hash.slice(1) === name) a.setAttribute("aria-current", "page");
+  nav.append(a);
+}
+window.onhashchange = () => location.reload();
+const selected = labs[location.hash.slice(1)];
+if (Object.hasOwn(labs, location.hash.slice(1))) selected();
+else
+  main.innerHTML =
+    "<small>FIELD NOTES / 00</small><h1>Sound laboratory</h1><p>Start with a quiet volume. Change one parameter and compare what you hear with what you see.</p><details open><summary>From time to samples</summary>At 48,000 samples per second, a 440 Hz tone repeats every 48,000 / 440 ≈ 109.09 samples. Where will the next peak land?</details>";
