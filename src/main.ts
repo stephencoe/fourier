@@ -59,7 +59,7 @@ function render() {
         ${transport}
         <button id="library-handoff">Make a kit with this sound</button>
         <div class="invitations">
-          <a class="primary" href="#Factory">One Sound, One Song</a>
+          <a class="primary" href="#Factory">Sound Factory</a>
           <a href="#Synth">Play Synth 01</a>
           <a href="#Genres">Play five grooves</a>
         </div>
