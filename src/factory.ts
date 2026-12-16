@@ -48,7 +48,7 @@ function banana() {
 export function factory() {
   const main = document.querySelector("main")!;
   main.className = "factory";
-  main.innerHTML = `<small>EXPERIMENT / 004</small><h1>One Sound, One Song</h1>
+  main.innerHTML = `<small>EXPERIMENT / 004</small><h1>Sound Factory</h1>
 <p>Tap a pad, then turn your favourite hits into a loop.</p>
 <div class="row"><button id="record">● Record</button><button id="cancel-recording" style="display:none">Cancel recording</button><button id="delete">Delete & reset</button></div>
 <p id="notice" role="status"></p>
