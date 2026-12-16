@@ -1,7 +1,7 @@
 import { grains, wav } from "./grains.js";
 import { library, librarySound } from "./library.js";
 import { forgetSound, handoff, soundAsset, workspace, type SoundAsset } from "./workspace.js";
-import { fixture, importAudio } from "./source.js";
+import { audioFileInput, fixture, importAudio } from "./source.js";
 import {
   $,
   value,
@@ -54,7 +54,7 @@ export function factory() {
 <p id="notice" role="status">Try the demo or record up to 6 seconds. Only on this device.</p>
 <fieldset id="desk">
 <label>Library <select id="factory-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
-<label>Import WAV or MP3 <input id="factory-file" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label>
+${audioFileInput("factory-file")}
 <p id="source-name"></p>
 <div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
 <h2>Banana Pads</h2>

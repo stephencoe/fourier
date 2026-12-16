@@ -81,3 +81,7 @@ The workspace holds one explicit handoff and its original in memory. Hash naviga
 Banana Pads uses Sound Factory’s transient slicing, one-pole filtering, envelopes and voice transforms, plus the existing granular renderer. Banana Loops uses the same sixteenth-note scheduler and mono WAV writer. Robot banana uses synthesized formants. Try comparing its vowel bands in the Microscope with a personal recording.
 
 The current workspace supports a single shared sound and original, with routing to the Sound Factory, Microscope and Granular experiments. A shared transfer can be deleted or exported from any route. Input decoding is browser-dependent and playback validation with a physical Android handset and iOS Safari is still needed. The built-in voice is synthetic, and time to first discovery has not been measured with children.
+
+### Android Recorder imports
+
+A WAV/MP3-only file picker can hide Android recorder exports before decoding starts. The picker now lets the user browse locally without a MIME or filename filter. Chrome still determines whether the selected container and codec can be decoded. A recorder that keeps clips inside its own app may require Share or Export to Files first.
