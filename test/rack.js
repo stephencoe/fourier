@@ -125,3 +125,22 @@ test("two sample tracks retain independent settings and share an embedded source
   assert.equal(restored.tracks[4].patch, restored.tracks[5].patch);
   assert.throws(() => readRack(JSON.stringify({ ...packed, patches: [] })), /missing/);
 });
+
+import { grains } from "../dist/grains.js";
+import { grainSettingsForSource } from "../dist/grain-provenance.js";
+import { journeyArrangement } from "../dist/journey-score.js";
+
+test("Firefly follows the same grain recipe in both directions", () => {
+  const arrangement = journeyArrangement();
+  assert.equal(arrangement.bars, 2);
+  assert.deepEqual(arrangement.tracks.map(track => track.type), ["sample-patch", "kick", "hat", "synth"]);
+  const restored = readRack(JSON.stringify(packRack(arrangement)));
+  const { sound, original } = restored.tracks[0].patch;
+  const { from, to, settings } = grainSettingsForSource(sound, original);
+  assert.deepEqual([from, to], [0, 1000]);
+  const audio = grains(original.data, original.rate, settings).output;
+  assert.deepEqual(audio, sound.data);
+  assert.ok(audio.some(sample => sample > 0.05));
+  restored.tracks[0].solo = true;
+  assert.deepEqual(audibleTracks(restored.tracks), [restored.tracks[0]]);
+});

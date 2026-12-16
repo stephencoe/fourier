@@ -17,3 +17,20 @@ Audio and recent operations remain available after changing routes. Creating
 another sample from a processing tool replaces the open draft. A rendered
 instrument note is an audio snapshot, and the history records source settings
 where available.
+
+## Firefly beat
+
+Open **Firefly beat** from Playground or Laboratory.
+The source is the library's 220 Hz held tone with its second and third
+harmonics. The Firefly tone preset uses the native granular renderer with
+90 ms Hann grains at 11 grains/s, a frozen scan and seeded scatter. It makes
+the same PCM as the sample used in the example arrangement. Play the grain
+output as an instrument, save it, then add it to a Rack. The prebuilt
+arrangement pairs a two-bar sample melody with kick, hi-hat and Synth 01 bass.
+
+Reverse from Rack by soloing Firefly tone and opening the Patch inspector.
+The sample and its original can be auditioned or inspected in the Microscope.
+For a grain render whose input is the saved original, Reopen grain settings
+restores the selection and renderer settings. A multi-stage chain preserves
+the recent operation descriptions and endpoint audio. It does not cache
+intermediate PCM.

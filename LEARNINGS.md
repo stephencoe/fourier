@@ -157,3 +157,14 @@ can play a different rhythm and sweep its filter without changing the first.
 An arrangement download bundles original audio for inspection and can be
 restored independently of browser storage. Large PCM exports take longer
 to generate because the portable format uses JSON.
+
+## Firefly beat · #69
+
+The finished Rack and the Firefly grains preset use the same renderer and
+settings. That makes a listening comparison reproducible even when the learner
+starts in Rack. Short grains expose the pulse created by the windows. Pitching
+the rendered sound up moves the internal pulse as well as the fundamental.
+Headless Chromium exercised the handoffs, local recall after reload, keyboard
+audition, independent Rack instances and arrangement restore. The journey,
+Grains, library and Rack had no document overflow at 320, 390 and 1440 px.
+A listening session with children, physical phones and Safari remains open.

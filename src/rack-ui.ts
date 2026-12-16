@@ -17,6 +17,15 @@ export function openInRack(source: Reconstruction, buildUp = false) {
 }
 
 let savedRack: ReturnType<typeof newRack> | undefined;
+
+export function openArrangement(config: ReturnType<typeof newRack>) {
+  if (savedRack && !confirm("Open this example and replace the current Rack arrangement?")) return;
+  savedRack = config;
+  resetRack = undefined;
+  view = undefined;
+  location.hash = "Rack";
+}
+
 let resetRack: ReturnType<typeof newRack> | undefined;
 let pendingPatch: SamplePatch | undefined;
 let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; scroll: number } | undefined;
@@ -24,8 +33,11 @@ let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; s
 export function addPatchToRack(patch: SamplePatch) {
   const tracks = savedRack?.tracks ?? newRack().tracks;
   if (!canAddInstrument(tracks, "sample-patch")) throw new Error("Rack is full. Remove a track to make room.");
-  if (!fitsRackAudio(tracks, patch)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
-  pendingPatch = patch;
+  const snapshot = tracks.map(track => track.patch).find(item => item && item.id === patch.id &&
+    item.name === patch.name && item.root === patch.root && item.sound.id === patch.sound.id &&
+    item.original.id === patch.original.id) ?? patch;
+  if (!fitsRackAudio(tracks, snapshot)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
+  pendingPatch = snapshot;
   location.hash = "Rack";
 }
 

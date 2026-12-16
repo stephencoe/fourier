@@ -1,3 +1,4 @@
+import { grainSettingsForSource } from "./grain-provenance.js";
 import { addPatchToRack } from "./rack-ui.js";
 import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, sampleSpeed, savePatch, type SamplePatch } from "./patch-library.js";
 import { $, player, routeSignal } from "./ui.js";
@@ -45,6 +46,7 @@ export function patchWorkbench() {
         <button id="inspect-original">Inspect original</button>
         <button id="inspect-patch">Inspect sample</button>
         <button id="modify-patch">Shape sample with grains</button>
+        <button id="replay-grains" hidden>Reopen grain settings</button>
       </div>
       <p id="patch-source"></p>
       <ol id="patch-history"></ol>
@@ -81,6 +83,10 @@ export function patchWorkbench() {
     if (!patch) return;
     name.value = patch.name;
     root.value = String(patch.root);
+    const recipe = grainSettingsForSource(patch.sound, patch.original);
+    const reopen = $("replay-grains");
+    reopen.hidden = !recipe;
+    reopen.onclick = recipe ? () => handoff(patch.original, "Granular", patch.original, recipe) : null;
     $("patch-source").textContent = `Source: ${patch.original.name} · ${patch.original.provenance} · ${patch.sound.duration.toFixed(2)} s`;
     $("patch-history").replaceChildren(...patch.sound.history.map(step => {
       const item = document.createElement("li");

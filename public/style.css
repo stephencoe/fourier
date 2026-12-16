@@ -464,7 +464,7 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   background: var(--panel);
 }
 .rack-lane { min-width: calc(7.5rem + var(--rack-bars) * var(--measure)); }
-.rack-lane button { display: block; padding: .2rem; line-height: 1.1; }
+.rack-lane button { display: block; padding: .2rem; line-height: 1.1; overflow-wrap: anywhere; }
 .rack-events svg { grid-column: 1/-1; }
 .rack-event {
   position: relative;
