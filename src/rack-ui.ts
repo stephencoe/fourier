@@ -14,8 +14,10 @@ export function openInRack(source: Reconstruction, buildUp = false) {
 }
 
 let savedRack: ReturnType<typeof newRack> | undefined;
+let resetRack: ReturnType<typeof newRack> | undefined;
 
 export function rackWorkbench() {
+  if (transfer) resetRack = undefined;
   const config = transfer ? rackFromReconstruction(transfer.source) : savedRack ?? newRack();
   if (transfer) {
     const [acid, kick, hat, clap] = config.tracks;
@@ -35,7 +37,7 @@ export function rackWorkbench() {
     }
     transfer = undefined;
   }
-  let initial = structuredClone(config);
+  let initial = resetRack ?? structuredClone(config);
   let importRequest = 0;
   let nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
   let frame = 0;
@@ -409,7 +411,7 @@ export function rackWorkbench() {
     }
   };
   onRouteExit(stop);
-  onRouteExit(() => { savedRack = structuredClone(config); });
+  onRouteExit(() => { savedRack = structuredClone(config); resetRack = initial; });
   window.addEventListener("pagehide", stop, { signal });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });
   render();

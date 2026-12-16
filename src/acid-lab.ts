@@ -18,11 +18,14 @@ const ranges = [
 
 let transfer: Reconstruction | undefined;
 let savedAcid: Reconstruction | undefined;
+let resetAcid: Reconstruction | undefined;
 
 export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   const reconstruction = mode === "reconstruction";
   const rackMode = mode !== "acid";
-  const preset = reconstruction ? acidBass : transfer ?? savedAcid;
+  if (transfer) resetAcid = transfer;
+  const preset = reconstruction ? acidBass : resetAcid;
+  const resume = !reconstruction && !transfer ? savedAcid : undefined;
   transfer = undefined;
   const initialPatch = preset?.patch ?? acidPatch;
   const initialPattern = preset?.sequence ?? acidPattern;
@@ -249,6 +252,13 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  if (resume) {
+    for (const [id] of ranges) $<HTMLInputElement>(id).value = String(resume.patch[id]);
+    for (const id of ["filter", "accents", "slides"] as const) $<HTMLInputElement>(id).checked = resume.patch[id];
+    $<HTMLSelectElement>("acid-wave").value = resume.patch.wave;
+    $<HTMLInputElement>("bpm").value = String(resume.bpm);
+    input.value = resume.sequence;
+  }
   $("content").oninput = update;
   onRouteExit(stop);
   onRouteExit(() => {
