@@ -114,6 +114,8 @@ An entire rendered Loop Machine bar can share an onset with the step-clock acid 
 
 ## Reconstruction 001 · #47
 
+Compare the stationary resonance with the same filter under envelope control. Stage changes retain tempo, cutoff and resonance. The live spectrum taps the acid voice before the mixer. Rack maps master saturation to an insert, so use the offline WAV for exact output comparisons.
+
 The same sequence exposes different parts of the sound when played as a dry oscillator, filtered voice, accented and sliding line, then through drive and master saturation. The preset keeps percussion and delay off for that comparison. The reference link identifies a specific mix. The exact production chain remains unverified. Offline renders support the listening checkpoint, which still requires a human reviewer.
 
 ## Rack instances · #52

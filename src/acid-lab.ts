@@ -31,18 +31,30 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   let mixer: RackSettings = { ...initialMixer };
   $("content").innerHTML = `
     <h1>${reconstruction ? acidBass.title : "Acid Laboratory"}</h1>
-    <p>Start the loop, then sweep cutoff and resonance.</p>
-    ${reconstruction ? `<p>Reference by ${acidBass.reference.artist}. <a href="${acidBass.reference.url}">${acidBass.reference.title} on Spotify</a></p>` : ""}
-    ${transport}<button id="acid-reset">Reset</button>
-    ${reconstruction ? `<div class="row">
-      <label>Compare stages <select id="comparison">${comparisons.map((stage, i) =>
-        `<option value="${i}" ${i === 3 ? "selected" : ""}>${stage}</option>`).join("")}</select></label>
-      <button id="acid-render">Download rendered WAV</button>
-      <button id="acid-share">Inspect render in Microscope</button>
-      <button id="acid-open-lab">Open patch in Acid Laboratory</button>
-      <button id="acid-open-rack">Open patch in Rack</button>
-      <button id="acid-build-up">Build up the arrangement in Rack</button>
-    </div>` : ""}
+    ${reconstruction ? `<p>${acidBass.reference.artist} · <a href="${acidBass.reference.url}" target="_blank" rel="noopener">${acidBass.reference.title} ↗</a></p>
+      <p>Hear how a bright saw becomes a sliding, squelching bass on an original phrase.</p>
+      ${transport}
+      <div class="listening">
+        ${chart("acid-spectrum", "Live acid spectrum · before mixer")}
+        <div>${slider("bpm", "Tempo (BPM)", 60, 180, initialTempo)}
+        ${ranges.slice(0,2).map(([id,label,min,max,step]) => slider(id,label,min,max,initialPatch[id],step)).join("")}</div>
+      </div>
+      <h2>Build the sound</h2>
+      <div class="row" id="stages">${comparisons.map((name,i) => `<button>${i+1} · ${name}</button>`).join("")}</div>
+      <p id="contribution" aria-live="polite"></p>
+      <h2>Explore further</h2>
+      <div class="row">
+        <button id="acid-open-lab">Edit in Acid Laboratory</button>
+        <button id="acid-open-rack">Explore in Rack</button>
+        <button id="acid-share">Inspect in Microscope</button>
+      </div>
+      <details><summary>Export, reset &amp; arrangement options</summary>
+        <button id="acid-render">Download WAV</button>
+        <button id="rack-settings">Download settings</button>
+        <button id="acid-build-up">Build up layers in Rack</button>
+        <button id="acid-reset">Reset</button>
+      </details>` : `<p>Start the loop, then sweep cutoff and resonance.</p>
+      ${transport}<button id="acid-reset">Reset</button>
     <div class="row">
       <label>Oscillator <select id="acid-wave"><option value="sawtooth" ${initialPatch.wave === "sawtooth" ? "selected" : ""}>Sawtooth</option><option value="square" ${initialPatch.wave === "square" ? "selected" : ""}>Square</option></select></label>
       ${slider("bpm", "Tempo (BPM)", 60, 180, initialTempo)}
@@ -51,35 +63,28 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
     <div class="row">
       ${(["filter", "accents", "slides"] as const).map(id => `<label><input id="${id}" type="checkbox" ${initialPatch[id] ? "checked" : ""}> ${id}</label>`).join("")}
     </div>
-    ${rackMode ? `<fieldset class="synth-section">
-      <legend>Mixer</legend>
-      ${slider("acidLevel", "Acid volume", 0, 1, mixer.acidLevel, 0.01)}
-      ${slider("drumsLevel", "Percussion volume", 0, 1, mixer.drumsLevel, 0.01)}
-      <div class="row"><label><input type="checkbox" id="acidMute" ${mixer.acidMute ? "checked" : ""}> Mute acid</label>
-      <label><input type="checkbox" id="drumsMute" ${mixer.drumsMute ? "checked" : ""}> Mute percussion</label>
-      <label><input type="checkbox" id="delay" ${mixer.delay ? "checked" : ""}> Dotted eighth delay</label>
-      <label><input type="checkbox" id="saturation" ${mixer.saturation ? "checked" : ""}> Master saturation</label></div>
-      <button id="rack-settings">Download Rack settings</button>
-      <p>Acid and Loop Machine percussion share the transport. Tempo changes at the next bar.</p>
-    </fieldset>` : ""}
     <label>16 steps (MIDI notes)<textarea id="acid-pattern" rows="2" aria-describedby="acid-help">${initialPattern}</textarea></label>
     <p id="acid-help">Use a dot for a rest, ! for an accent and ~ to slide into the next note. Valid edits apply to upcoming steps. Invalid edits keep the last playable pattern.</p>
     <div class="synth-controls">
       ${chart("acid-pitch", "Pitch · one bar, rests at bottom")}
       ${chart("acid-gate", "Gate · one bar")}
       ${chart("acid-cutoff", "Estimated cutoff · one bar")}
-      ${chart("acid-spectrum", rackMode ? "Acid spectrum before mixer · 0 to Nyquist" : "Output spectrum · 0 to Nyquist")}
-    </div>
-    ${reconstruction ? `<details open><summary>Rebuild the signal path</summary>
-      <ol>${acidBass.learning.map(note => `<li>${note}</li>`).join("")}</ol>
-      <p>Select Oscillator and work through the comparison stages. Then use the filter, accent, slide, drive and mixer controls to isolate individual changes. The sequence is an original pattern. The reference gives a listening target for the moving timbre.</p>
-      <p><a href="#Oscillators">Oscillators and harmonics</a> · <a href="#Synth">Synth 01 filter and envelope</a> · <a href="#Acid">Acid Laboratory</a> · <a href="#Rack">Rack</a></p>
-    </details>` : ""}
+      ${chart("acid-spectrum", "Output spectrum · 0 to Nyquist")}
+    </div>`}
     <details><summary>Why do slides and accents change the groove?</summary>
       <p>A fresh note opens the gate and kicks the cutoff envelope up. An accent increases gain and sends a stronger, faster pulse into the resonant filter. A slide holds the gate into the following step and changes pitch continuously, with no new filter pulse unless that step carries an accent. Rests close the gate and break ties. The bar boundary breaks ties too.</p>
       <p>The cutoff moves by 2 raised to envelope cents divided by 1200. This uses a digital biquad, independent gain and filter controls, and a static soft clipper. A TB-303’s analogue filter and accent circuit couple these behaviours and can accumulate accent charge across notes.</p>
     </details>`;
-  const input = $<HTMLTextAreaElement>("acid-pattern");
+  const input = reconstruction ? document.createElement("textarea") : $<HTMLTextAreaElement>("acid-pattern");
+  if (reconstruction) input.value = initialPattern;
+  let stage = 4;
+  const contributions = [
+    "A gated saw plays the phrase with a bright, buzzy edge.",
+    "A low-pass filter softens the buzz and emphasises a narrow band near cutoff.",
+    "Each fresh note pushes cutoff up, then lets it fall. Listen for the vowel sound.",
+    "Accents punch through. Slides connect pitches without reopening the gate.",
+    "Drive clips the peaks and adds harmonics. Master saturation rounds the mix.",
+  ];
   const status = $("status");
   let steps = parseAcidPattern(initialPattern);
   let patch: AcidPatch = { ...initialPatch };
@@ -89,22 +94,21 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   const bins = new Uint8Array(1024);
   function update() {
     labels();
-    patch = {
-      ...patch,
-      wave: $<HTMLSelectElement>("acid-wave").value as AcidPatch["wave"],
-      filter: $<HTMLInputElement>("filter").checked,
-      slides: $<HTMLInputElement>("slides").checked,
-      accents: $<HTMLInputElement>("accents").checked,
-    };
-    for (const [id] of ranges) patch[id] = value(id);
-    voice?.update(patch);
-    if (rackMode) {
-      for (const id of ["acidMute", "drumsMute", "delay", "saturation"] as const)
-        mixer[id] = $<HTMLInputElement>(id).checked;
-      mixer.acidLevel = value("acidLevel");
-      mixer.drumsLevel = value("drumsLevel");
+    if (reconstruction) {
+      const next = comparison(acidBass, stage);
+      patch = { ...next.patch, cutoff: value("cutoff"), resonance: value("resonance") };
+      mixer = next.mixer;
       rack?.update(mixer);
+      for (const id of ["cutoff", "resonance"]) $<HTMLInputElement>(id).disabled = !stage;
+      $("stages").querySelectorAll("button").forEach((button, i) => button.setAttribute("aria-pressed", String(i === stage)));
+      $("contribution").textContent = contributions[stage];
+    } else {
+      patch.wave = $<HTMLSelectElement>("acid-wave").value as AcidPatch["wave"];
+      for (const id of ["filter", "accents", "slides"] as const) patch[id] = $<HTMLInputElement>(id).checked;
+      for (const [id] of ranges) patch[id] = value(id);
     }
+    voice?.update(patch);
+    if (reconstruction) return;
     try {
       steps = parseAcidPattern(input.value);
       input.setCustomValidity("");
@@ -177,16 +181,13 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   $("stop").onclick = stop;
   $("acid-reset").onclick = () => {
     stop();
-    for (const [id] of ranges) $<HTMLInputElement>(id).value = String(initialPatch[id]);
+    for (const [id] of reconstruction ? ranges.slice(0,2) : ranges) $<HTMLInputElement>(id).value = String(initialPatch[id]);
     $<HTMLInputElement>("bpm").value = String(initialTempo);
-    $<HTMLSelectElement>("acid-wave").value = initialPatch.wave;
-    for (const id of ["filter", "accents", "slides"]) $<HTMLInputElement>(id).checked = initialPatch[id as "filter" | "accents" | "slides"];
-    input.value = initialPattern;
-    if (reconstruction) $<HTMLSelectElement>("comparison").value = "3";
-    if (rackMode) {
-      for (const id of ["acidLevel", "drumsLevel"] as const) $<HTMLInputElement>(id).value = String(initialMixer[id]);
-      for (const id of ["acidMute", "drumsMute", "delay", "saturation"] as const)
-        $<HTMLInputElement>(id).checked = initialMixer[id];
+    if (reconstruction) stage = 4;
+    else {
+      $<HTMLSelectElement>("acid-wave").value = initialPatch.wave;
+      for (const id of ["filter", "accents", "slides"] as const) $<HTMLInputElement>(id).checked = initialPatch[id];
+      input.value = initialPattern;
     }
     update();
   };
@@ -195,24 +196,17 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
     sequence: input.value.trim(), mixer: { ...mixer },
   });
   if (reconstruction) {
-    $<HTMLSelectElement>("comparison").onchange = event => {
-      const stage = Number((event.target as HTMLSelectElement).value);
-      const next = comparison(acidBass, stage);
-      for (const id of ["filter", "accents", "slides"] as const)
-        $<HTMLInputElement>(id).checked = next.patch[id];
-      for (const id of ["depth", "drive"] as const)
-        $<HTMLInputElement>(id).value = String(next.patch[id]);
-      for (const id of ["saturation", "delay", "drumsMute"] as const)
-        $<HTMLInputElement>(id).checked = next.mixer[id];
-      update();
-    };
-    for (const [id, target] of [["acid-open-lab", "Acid"], ["acid-open-rack", "Rack"]]) {
-      $(id).onclick = () => {
-        if (!input.reportValidity()) return;
-        transfer = settings();
-        location.hash = target;
+    $("stages").querySelectorAll("button").forEach((button, i) => {
+      button.onclick = () => {
+        stage = i;
+        update();
       };
-    }
+    });
+    $("acid-open-lab").onclick = () => {
+      transfer = settings();
+      location.hash = "Acid";
+    };
+    $("acid-open-rack").onclick = () => openInRack(settings());
     $("acid-build-up").onclick = () => {
       if (input.reportValidity()) openInRack(settings(), true);
     };

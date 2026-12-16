@@ -1,0 +1,1 @@
+Compare the stationary resonance with the same filter under envelope control. Stage changes retain tempo, cutoff and resonance. The live spectrum taps the acid voice before the mixer. Rack maps master saturation to an insert, so use the offline WAV for exact output comparisons.
