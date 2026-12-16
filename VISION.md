@@ -26,3 +26,9 @@ Keep native Web Audio, TypeScript, local processing and static hosting. The desi
 - [Experience audit, design framework and journeys](docs/review/DESIGN.md)
 - [Backlog map and sequencing](docs/review/BACKLOG.md)
 - [Screenshots and evaluation steps](docs/review/README.md)
+
+## Layered learning
+
+Components → Sound → Processing → Instrument → Rack → Track are levels of abstraction, not difficulty levels or mandatory lessons. Enter at any layer and move in either direction. Construction takes a raw sound through processing into a playable instrument and a musical arrangement; deconstruction isolates a layer of a finished track and traces it back to its source and processing. Every layer should be independently explorable, with meaningful Inspect, Modify, Save, Combine and Compare actions where applicable.
+
+Distinguish instrument definitions (sound generation and controls), reusable patches (configuration and source assets), and rack instances (independent patch state, sequence, routing and lifecycle). A local user instrument library should make creations reusable and editable, with explicit saving, provenance and export. Preserve source assets and processing history where practical. Recordings remain ephemeral unless explicitly saved. Reconstructions are editable examples of the same model, not a separate engine. Future circuit and hardware modules extend this learning flow rather than introducing isolated applications.
