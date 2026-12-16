@@ -21,3 +21,5 @@ The shell uses square-edged tactile controls, a recessed plot, and a reading are
 4. Return to System and change the OS preference. Check focus visibility and narrow-screen layout on a physical device.
 
 The repository tests cover existing DSP, recording lifecycle and relative Pages assets. Browser checks cover both finishes at 320, 390, 768 and 1440 px. The browser uses a simulated microphone. A physical handset and assistive technology are still useful for reviewing the interactions.
+
+The pad grid uses two columns on narrow phones for wider targets. In the step editor, a thicker edge starts each beat, active steps have both a filled marker and an active surface, and the playhead uses an inset line so keyboard focus has its own outer outline. The controls keep the approved semantic colours in both finishes.
