@@ -5,3 +5,5 @@ A personal sound laboratory. Start with a preset, predict what one control will 
 Use Node 22+ and Python 3. Run `npm ci`, then `npm test` to compile and test or `npm run dev` to build and serve on port 3000. Restart after edits. Serve dist over HTTP. Relative URLs support the /fourier/ project path.
 
 Choose GitHub Actions under Settings → Pages. Pull requests run tests. Pushes to main deploy dist. No backend or API keys.
+### 001 · Oscillators
+Choose Additive at 220 Hz and raise the even harmonics.
