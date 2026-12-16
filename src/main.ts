@@ -14,7 +14,8 @@ import { exportSound, forgetSound, handoff, soundAsset, workspace } from "./work
 const labs = {
   Synth: synthInstrument,
   Acid: () => acidLab(),
-  Rack: () => acidLab(true),
+  Rack: () => acidLab("rack"),
+  Reconstructions: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
@@ -33,7 +34,10 @@ function render() {
   const playground = !lab && route !== "Laboratory";
   $("playground-link").removeAttribute("aria-current");
   $("laboratory-link").removeAttribute("aria-current");
-  $(playground ? "playground-link" : "laboratory-link").setAttribute("aria-current", "page");
+  $("reconstructions-link").removeAttribute("aria-current");
+  const current = route === "Reconstructions" ? "reconstructions-link" :
+    playground ? "playground-link" : "laboratory-link";
+  $(current).setAttribute("aria-current", "page");
 
   document.querySelector<HTMLAnchorElement>(".skip")!.onclick = event => {
     event.preventDefault();
