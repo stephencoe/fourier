@@ -1,3 +1,6 @@
+import { openNative } from "./native-patch-ui.js";
+import type { NativePatch } from "./native-patch.js";
+import { patternEditor } from "./pattern-editor.js";
 import { downloadJSON, type EditablePatch } from "./patch-library.js";
 import { openPatch } from "./patch-ui.js";
 import { articulation } from "./acid.js";
@@ -5,7 +8,7 @@ import { automationSegment, automationTargets, readLane } from "./rack-automatio
 import { acidArrangement } from "./rack-demo.js";
 import { inserts } from "./rack-effects.js";
 import { arrangementStep, audibleTracks, canAddInstrument, copyRack, fitsRackAudio, newRack, packRack, rackFileLimit, rackFromReconstruction, readRack, startRack, trackFromPatch } from "./rack-session.js";
-import { acidParameters, instrumentState, instruments, parseRackPattern, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
+import { acidParameters, instrumentState, instruments, parseRackPattern, synthParameters, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import type { Reconstruction } from "./reconstruction.js";
 import { $, context, labels, onRouteExit, routeSignal, slider, transport } from "./ui.js";
 
@@ -323,7 +326,8 @@ export function rackWorkbench() {
       <div class="inspector">
       <details>
         <summary>Patch</summary>
-        ${track.patch ? '<button name="source">Inspect sample and original</button>' : ""}
+        ${track.patch ? '<button name="source">Open sample in Instruments</button>' : ""}
+        ${track.type === "synth" || track.type === "acid" ? '<button name="workbench">Open in Instruments</button>' : ""}
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
           const current = track.parameters[parameter.id];
           if ("choices" in parameter) return `<label>${parameter.label}<select data-param="${parameter.id}">
@@ -334,12 +338,13 @@ export function rackWorkbench() {
             .replace("<input ", `<input data-param="${parameter.id}" `);
         }).join("")}</div>
       </details><details><summary>Pattern</summary>
+        <div data-pattern-editor></div><details><summary>Precise pattern text</summary>
         <label>${definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
           <textarea name="pattern" rows="2" maxlength="512"></textarea></label>
         ${track.type === "acid" ? "<small>Append ! for accent or ~ for slide.</small>" : ""}
         <small>16 steps per bar. Separate bars with |.</small>
         <small class="rack-error" aria-live="polite"></small>
-      </details>
+      </details></details>
       <details>
         <summary>Effects</summary>
         <div class="row rack-tools">
@@ -369,10 +374,36 @@ export function rackWorkbench() {
     selectButton.textContent = trackName(track);
     selectButton.onclick = () => select(track.id);
     const source = card.querySelector<HTMLButtonElement>("[name=source]");
-    if (source) source.onclick = () => openPatch({ ...track.patch!, root: track.parameters.root }, true);
+    if (source) source.onclick = () => {
+      const patch = track.patch!;
+      openPatch({ ...patch, root: track.parameters.root,
+        ...(patch.shape && { shape: { ...patch.shape, cutoff: track.parameters.cutoff } }) }, true, updated => {
+        if (!fitsRackAudio(config.tracks.filter(item => item !== track), updated)) throw Error("Rack audio exceeds 12 MiB.");
+        const replacement = trackFromPatch(updated, track.id);
+        track.patch = replacement.patch;
+        track.parameters = replacement.parameters;
+      });
+    };
+    const workbench = card.querySelector<HTMLButtonElement>("[name=workbench]");
+    if (workbench) workbench.onclick = () => {
+      const metadata = { version: 2 as const, id: crypto.randomUUID(), name: track.native?.name ?? definition.name };
+      const patch: NativePatch = track.type === "acid"
+        ? { ...metadata, instrument: "acid", settings: acidParameters(track.parameters) }
+        : { ...metadata, instrument: "synth", settings: synthParameters(track.parameters,
+            track.native?.instrument === "synth" ? track.native.settings : undefined) };
+      openNative(patch, updated => {
+        const replacement = trackFromPatch(updated, track.id);
+        track.native = replacement.native;
+        track.parameters = replacement.parameters;
+      });
+    };
     const pattern = card.querySelector("textarea")!;
     const error = card.querySelector(".rack-error")!;
     pattern.value = track.pattern;
+    const refreshPattern = patternEditor(card.querySelector("[data-pattern-editor]")!, track.type, track.pattern, text => {
+      pattern.value = text;
+      pattern.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     for (const editor of card.querySelectorAll<HTMLElement>("[data-automation]")) {
       const id = editor.dataset.automation as keyof typeof track.automation;
       const parameter = automation.find(item => item.id === id)!;
@@ -407,6 +438,7 @@ export function rackWorkbench() {
         try {
           parseRackPattern(track.type, pattern.value);
           track.pattern = pattern.value.trim();
+          refreshPattern(track.pattern);
           pattern.removeAttribute("aria-invalid");
           error.textContent = "";
         } catch (problem) {

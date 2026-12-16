@@ -41,10 +41,11 @@ function render() {
   const playground = !lab && route !== "Laboratory";
   $("playground-link").removeAttribute("aria-current");
   $("laboratory-link").removeAttribute("aria-current");
+  $("instruments-link").removeAttribute("aria-current");
   $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
   const current = route === "Rack" ? "rack-link" : route === "Reconstructions" ? "reconstructions-link" :
-    playground ? "playground-link" : "laboratory-link";
+    route.startsWith("Instrument") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 
   document.querySelector<HTMLAnchorElement>(".skip")!.onclick = event => {

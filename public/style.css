@@ -581,3 +581,23 @@ html { scroll-padding-top: 5rem; }
 }
 #region-end { top: 62%; }
 .sound-picker select, .sound-picker input { max-width: 100%; }
+
+.pattern-scroll { max-width: 100%; overflow: auto; }
+.pattern-grid {
+  display: grid;
+  grid-template-columns: 3rem repeat(16, minmax(44px, 1fr));
+  gap: 2px;
+  min-width: max-content;
+  align-items: center;
+}
+.pattern-grid button {
+  padding: 0;
+  min-height: 44px;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+.pattern-grid button:nth-child(17n + 2),
+.pattern-grid button:nth-child(17n + 6),
+.pattern-grid button:nth-child(17n + 10),
+.pattern-grid button:nth-child(17n + 14) { border-left-width: 3px; }
+.pattern-grid button[aria-pressed="true"] { background: #3a2520; color: #fff2df; }

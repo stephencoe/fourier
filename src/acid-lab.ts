@@ -1,3 +1,4 @@
+import { patternEditor } from "./pattern-editor.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
 import { acidPatch, acidPattern, articulation, createAcid, parseAcidPattern, sixteenth, type AcidPatch } from "./acid.js";
@@ -74,9 +75,10 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
     <div class="row">
       ${(["filter", "accents", "slides"] as const).map(id => `<label><input id="${id}" type="checkbox" ${initialPatch[id] ? "checked" : ""}> ${id}</label>`).join("")}
     </div>
+    <details><summary>Pattern</summary><div id="acid-pattern-editor"></div><details><summary>Precise pattern text</summary>
     <label>16 steps (MIDI notes)<textarea id="acid-pattern" rows="2" aria-describedby="acid-help">${initialPattern}</textarea></label>
     <p id="acid-help">Use a dot for a rest, ! for an accent and ~ to slide into the next note. Valid edits apply to upcoming steps. Invalid edits keep the last playable pattern.</p>
-    <div class="synth-controls">
+    </details></details><div class="synth-controls">
       ${chart("acid-pitch", "Pitch · one bar, rests at bottom")}
       ${chart("acid-gate", "Gate · one bar")}
       ${chart("acid-cutoff", "Estimated cutoff · one bar")}
@@ -295,6 +297,16 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
     $<HTMLSelectElement>("acid-wave").value = resume.patch.wave;
     $<HTMLInputElement>("bpm").value = String(resume.bpm);
     input.value = resume.sequence;
+  }
+  if (!reconstruction) {
+    const refreshPattern = patternEditor($("acid-pattern-editor"), "acid", input.value, text => {
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, true);
+    input.addEventListener("input", () => {
+      try { refreshPattern(input.value); } catch { /* The text field reports incomplete edits. */ }
+    });
+    $("acid-reset").addEventListener("click", () => refreshPattern(input.value));
   }
   $("content").oninput = update;
   onRouteExit(stop);
