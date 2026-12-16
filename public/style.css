@@ -114,3 +114,10 @@ summary {
   color: white;
   font-weight: bold;
 }
+button[aria-pressed="true"] {
+  background: #65e4bf;
+  color: #101718;
+}
+figcaption {
+  overflow-wrap: anywhere;
+}
