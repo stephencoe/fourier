@@ -21,3 +21,7 @@ Use HTTPS or localhost for recording. A browser with MediaRecorder and a compati
 ### 005 · [Anatomy of a song](https://stephencoe.github.io/fourier/#Anatomy)
 
 Choose **Build the song** to hear *After Hours*, an original 16-second funk-pop study. Each column is one bar. Pick Bass in the third column, play from that bar and toggle S to hear how the bass fits the drums. Pick a step, change its pitch, then compare Humanise at 0% and 100%. Reset restores the original score.
+
+### 006 · [The Genre Machine](https://stephencoe.github.io/fourier/#Genres)
+
+Play **Tour all five** for a four-bar theme arranged as disco, UK garage, liquid drum and bass, jazz and Detroit techno. Select a style while playing to explore its controls. Mix drum, bass and harmony sources with Crossbreed. Try Guess the groove, then compare A and B in What changed? All sounds are synthesized locally.

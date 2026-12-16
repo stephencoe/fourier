@@ -284,3 +284,46 @@ figcaption {
     min-height: 36px;
   }
 }
+.genres #groove {
+  display: grid;
+  grid-template-columns: 48px repeat(16, 1fr);
+  gap: clamp(2px, 0.5vw, 6px);
+  align-items: center;
+  font: 13px monospace;
+}
+.genres #groove i {
+  background: #243536;
+  height: clamp(20px, 4vw, 36px);
+  border-radius: 4px;
+}
+.genres #groove i.hit {
+  background: #63dfbe;
+}
+.genres #groove i.hit:nth-child(-n + 51) {
+  background: #fcb568;
+}
+.genres #groove i.ghost {
+  background: radial-gradient(circle, #ffbb78 25%, #243536 28%);
+}
+.genres #groove i.cursor {
+  outline: 2px solid white;
+}
+.genres #readout {
+  font: bold 14px monospace;
+  color: #fcb568;
+  margin: 20px 0;
+}
+.genres #styles button {
+  background: #263333;
+  color: white;
+  flex: auto;
+}
+.genres #styles button[aria-pressed="true"] {
+  background: #65e4bf;
+  color: #101718;
+}
+.genres select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}

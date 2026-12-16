@@ -6,3 +6,4 @@ Keep file handling local and guard size and duration before decoding.
 Preserve seeded grain reproducibility and test exported PCM levels.
 Target main directly for each PR. Check microphone denial, cancellation and track release for recording changes.
 Keep the Anatomy score original and deterministic. Verify the break, finale and loop boundary after arrangement edits.
+Keep genre presets reproducible and listening challenges blind until reveal.
