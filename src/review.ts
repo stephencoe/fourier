@@ -1,6 +1,6 @@
 import { oscillator } from "./dsp.js";
 import { drums, hit, initial, sequence, slices } from "./kit.js";
-import { setupTheme } from "./theme.js";
+import "./retired-preferences.js";
 import { fixture } from "./source.js";
 import { $, player } from "./ui.js";
 
@@ -243,8 +243,5 @@ $("reset").addEventListener("click", () => {
 });
 
 update();
-setupTheme($<HTMLSelectElement>("theme"), () => {
-  draw();
-  drawGlyphs();
-});
+drawGlyphs();
 new ResizeObserver(draw).observe(wave);

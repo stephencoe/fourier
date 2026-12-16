@@ -5,7 +5,7 @@ import { factory } from "./factory.js";
 import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
-import { setupTheme } from "./theme.js";
+import "./retired-preferences.js";
 import { library, librarySound } from "./library.js";
 import { $, player, releaseRoute, transport } from "./ui.js";
 import { exportSound, forgetSound, handoff, soundAsset, workspace } from "./workspace.js";
@@ -137,7 +137,6 @@ function render() {
   }
 }
 
-setupTheme($<HTMLSelectElement>("theme"));
 window.onhashchange = () => {
   render();
   main.focus();

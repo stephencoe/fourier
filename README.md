@@ -2,7 +2,7 @@
 
 Play with sound, discover how it works. Start with a preset, predict what one control will do, listen at low volume and compare the plots. Everything runs locally.
 
-Start in **Playground** to hear a preset, record a sound, build a beat or shape a tone. Open **Laboratory** to find the six experiments by learning area. The **Theme** control follows your device by default and remembers a manual choice on this browser.
+Start in **Playground** to hear a preset, record a sound, build a beat or shape a tone. Open **Laboratory** to find the six experiments by learning area. Fourier uses coral instrument panels, ivory reading surfaces and recessed dark displays.
 
 See the [product vision](VISION.md), [design system](docs/review/SYSTEM.md) and [rollout checks](docs/review/ROLLOUT.md).
 

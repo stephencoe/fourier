@@ -1,36 +1,32 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --coral: #ff8067;
   --ivory: #fff0d5;
   --ink: #202329;
   --sage: #83a69e;
-  --petrol: #263632;
   --mint: #98edc5;
-  --chassis: #172521;
 
-  --page: light-dark(var(--ivory), var(--petrol));
-  --text: light-dark(var(--ink), var(--ivory));
-  --panel: light-dark(var(--coral), var(--chassis));
+  --page: var(--ivory);
+  --text: var(--ink);
+  --panel: var(--coral);
   --panel-text: var(--text);
-  --edge: light-dark(var(--ink), var(--sage));
-  --key: light-dark(var(--ivory), var(--petrol));
-  --key-active: light-dark(var(--sage), var(--mint));
+  --edge: var(--ink);
+  --key: var(--ivory);
+  --key-active: var(--sage);
   --key-active-text: var(--ink);
-  --primary: light-dark(var(--ink), var(--mint));
-  --primary-text: light-dark(var(--ivory), var(--chassis));
-  --scope: light-dark(var(--ink), #101c19);
+  --primary: var(--ink);
+  --primary-text: var(--ivory);
+  --scope: var(--ink);
   --trace: var(--mint);
   --trace-accent: var(--coral);
-  --signal: light-dark(var(--ivory), var(--mint));
-  --accent: light-dark(#8a3326, var(--coral));
-  --focus: light-dark(#153e36, var(--coral));
+  --signal: var(--ivory);
+  --accent: #8a3326;
+  --focus: #153e36;
   --space: .25rem;
   --mono: "Courier New", monospace;
   --editorial: Georgia, serif;
   font: 100%/1.45 system-ui, sans-serif;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--text); background: var(--page); }
 :where(h1, h2, p, figure, fieldset) { margin: 0; }
@@ -64,27 +60,10 @@ a { color: inherit; text-underline-offset: .25em; }
   line-height: 1;
 }
 .wordmark span { color: var(--accent); }
-.finish {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .4rem;
-  font: 700 .75rem/1 var(--mono);
-}
-.finish select {
-  min-height: 44px;
-  max-width: 100%;
-  border: 1px solid var(--edge);
-  border-radius: 0;
-  padding: .25rem .4rem;
-  color: var(--text);
-  background: var(--page);
-}
 
 @media (max-width: 29rem) {
   .top { display: grid; grid-template-columns: auto 1fr; }
   .top nav { justify-content: end; gap: 0 .6rem; }
-  .finish { grid-column: 1 / -1; justify-self: end; }
 }
 
 /* Synth 01 uses the shared chassis, key and scope colours. */
@@ -121,7 +100,7 @@ a { color: inherit; text-underline-offset: .25em; }
   grid-row: 1;
   z-index: 1;
   color: var(--ivory);
-  background: var(--chassis);
+  background: var(--scope);
   border-color: var(--sage);
 }
 .synth-keys button.pressed { background: var(--key-active); color: var(--key-active-text); transform: translateY(2px); }

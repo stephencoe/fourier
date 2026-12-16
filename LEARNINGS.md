@@ -95,3 +95,7 @@ The same ADSR can open a filter and fade amplitude, but the destinations use dif
 The fixed voice graph bounds allocations and avoids note-on node churn. The short steal fade trades eight milliseconds for a quieter transition. Offline handoff renders the current patch at the last played pitch using the live graph. It captures the patch’s shape and decay with a repeatable gate and LFO phase. See [Synth 01 architecture](docs/SYNTH.md).
 
 A next listening study could compare the same low-pass sweep through Synth 01 and a simple digital RC approximation. Match cutoff and playback level, then use the scope to compare their response around cutoff before introducing physical electronics. Physical Android microphone and recorder import validation remain open.
+
+## Coral identity · #45
+
+The Experimental palette now applies on both entry points regardless of system appearance. Coral panels and ivory reading surfaces keep near-black ink, with mint and coral traces on the recessed display. The legacy preference is removed when storage is available.
