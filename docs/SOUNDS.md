@@ -51,3 +51,14 @@ Microscope and Granular use the same waveform region controls. Pointer
 handles and seconds fields update sample-frame bounds. Arrow keys move a
 field by 10 ms, or 100 ms with Shift. Older grain histories still replay
 their normalized bounds.
+
+## Native instrument patches
+
+The Instruments destination opens the same Synth 01 and Acid surfaces as the
+Laboratory. Version 2 native patches contain the complete engine settings
+and no rendered audio. Version 1 sample patches remain readable and can
+include an optional filter and amplitude shape. Native Rack tracks keep a
+snapshot of the patch, with independently editable track parameters,
+patterns and routing. Synth 01's Rack inspector overlays its available
+track parameters on the full native settings. Rack arrangement exports
+retain both the snapshot and the current track parameter values.

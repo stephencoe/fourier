@@ -1,3 +1,5 @@
+import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
+import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
 import { acidPatch, acidPattern, articulation, createAcid, parseAcidPattern, sixteenth, type AcidPatch } from "./acid.js";
 import { createRack, rackSettings, type RackSettings } from "./rack.js";
 import { acidBass, comparison, comparisons, renderReconstruction, type Reconstruction } from "./reconstruction.js";
@@ -22,21 +24,22 @@ let transfer: Reconstruction | undefined;
 let savedAcid: Reconstruction | undefined;
 let resetAcid: Reconstruction | undefined;
 
-export function acidLab(mode: "acid" | "reconstruction" = "acid") {
+export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") {
   const reconstruction = mode === "reconstruction";
-  const rackMode = mode !== "acid";
+  const rackMode = reconstruction;
+  const recalled = mode === "workbench" ? takeNative("acid") : undefined;
   if (transfer) resetAcid = transfer;
   const preset = reconstruction ? acidBass : resetAcid;
-  const resume = !reconstruction && !transfer ? savedAcid : undefined;
+  const resume = !reconstruction && !transfer && !recalled ? savedAcid : undefined;
   transfer = undefined;
-  const initialPatch = preset?.patch ?? acidPatch;
+  const initialPatch = recalled?.instrument === "acid" ? recalled.settings : preset?.patch ?? acidPatch;
   const initialPattern = preset?.sequence ?? acidPattern;
   const initialTempo = preset?.bpm ?? 138;
   const initialMixer = preset?.mixer ?? rackSettings;
   let rack: ReturnType<typeof createRack> | undefined;
   let mixer: RackSettings = { ...initialMixer };
   $("content").innerHTML = `
-    <h1>${reconstruction ? acidBass.title : "Acid Laboratory"}</h1>
+    <h1>${reconstruction ? acidBass.title : mode === "workbench" ? "Acid instrument" : "Acid Laboratory"}</h1>
     ${reconstruction ? `<p>${acidBass.reference.artist} · <a href="${acidBass.reference.url}" target="_blank" rel="noopener">${acidBass.reference.title} ↗</a></p>
       <p>Hear how a bright saw becomes a sliding, squelching bass on an original phrase.</p>
       ${transport}
@@ -61,6 +64,8 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
         <button id="acid-reset">Reset</button>
       </details>` : `<p>Start the loop, then sweep cutoff and resonance.</p>
       ${transport}<button id="acid-reset">Reset</button>
+    ${mode === "workbench" ? `<label>Keyboard octave <select id="acid-octave">${[2, 3, 4, 5].map(n => `<option ${n === 3 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <div class="synth-keys" id="acid-keys" role="group" aria-label="Acid keyboard">${keyboardMarkup()}</div>` : ""}
     <div class="row">
       <label>Oscillator <select id="acid-wave"><option value="sawtooth" ${initialPatch.wave === "sawtooth" ? "selected" : ""}>Sawtooth</option><option value="square" ${initialPatch.wave === "square" ? "selected" : ""}>Square</option></select></label>
       ${slider("bpm", "Tempo (BPM)", 60, 180, initialTempo)}
@@ -77,6 +82,7 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
       ${chart("acid-cutoff", "Estimated cutoff · one bar")}
       ${chart("acid-spectrum", "Output spectrum · 0 to Nyquist")}
     </div>`}
+    ${mode === "workbench" ? nativeActions : reconstruction ? "" : '<a href="#InstrumentAcid">Open in Instruments</a>'}
     <details><summary>Why do slides and accents change the groove?</summary>
       <p>A fresh note opens the gate and kicks the cutoff envelope up. An accent increases gain and sends a stronger, faster pulse into the resonant filter. A slide holds the gate into the following step and changes pitch continuously, with no new filter pulse unless that step carries an accent. Rests close the gate and break ties. The bar boundary breaks ties too.</p>
       <p>The cutoff moves by 2 raised to envelope cents divided by 1200. This uses a digital biquad, independent gain and filter controls, and a static soft clipper. A TB-303’s analogue filter and accent circuit couple these behaviours and can accumulate accent charge across notes.</p>
@@ -94,6 +100,34 @@ export function acidLab(mode: "acid" | "reconstruction" = "acid") {
   const status = $("status");
   let steps = parseAcidPattern(initialPattern);
   let patch: AcidPatch = { ...initialPatch };
+  if (mode === "workbench") {
+    bindNativeActions(recalled?.name ?? "Acid", (id, name) =>
+      ({ id, name, version: 2, instrument: "acid", settings: patch }), recalled?.id);
+    let keyVoice: ReturnType<typeof createAcid> | undefined;
+    let output: GainNode | undefined;
+    let active = "";
+    function silence() {
+      if (!keyVoice || !output) return;
+      const audio = context();
+      keyVoice.dispose(audio.currentTime);
+      output.disconnect();
+      keyVoice = undefined;
+    }
+    bindKeyboard($("acid-keys"), () => Number($<HTMLSelectElement>("acid-octave").value), routeSignal(),
+      (token, note) => {
+        stop();
+        silence();
+        const audio = context();
+        void audio.resume().catch(silence);
+        output = audio.createGain();
+        output.gain.value = .28;
+        output.connect(audio.destination);
+        keyVoice = createAcid(audio, output, patch, audio.currentTime);
+        keyVoice.schedule([{ note, accent: false, slide: false }], 0, patch, audio.currentTime, 1.5);
+        active = token;
+      }, token => { if (token === active) silence(); }, silence);
+    onRouteExit(silence);
+  }
   let voice: ReturnType<typeof createAcid> | undefined;
   let stopClock: (() => void) | undefined;
   let frame = 0;

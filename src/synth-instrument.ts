@@ -1,3 +1,4 @@
+import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
 import { makeInstrument } from "./patch-ui.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { presetPatch, presets } from "./synth-presets.js";
@@ -9,8 +10,9 @@ import { handoff, soundAsset } from "./workspace.js";
 
 let saved: { patch: SynthPatch; lastPreset: number; preset: string; octave: string } | undefined;
 
-export function synthInstrument() {
-  let patch = saved?.patch ?? presetPatch(0);
+export function synthInstrument(workbench = false) {
+  const recalled = workbench ? takeNative("synth") : undefined;
+  let patch = recalled?.instrument === "synth" ? recalled.settings : saved?.patch ?? presetPatch(0);
   let engine: ReturnType<typeof createSynth> | undefined;
   let ac: AudioContext | undefined;
   let scope: Stage = "Output";
@@ -90,7 +92,7 @@ export function synthInstrument() {
     <div class="synth-keys" id="synth-keys" role="group" aria-label="Synth keyboard">${keyboardMarkup()}</div>
     <p id="synth-listen">${presets[0].listen}</p>
     <p id="synth-status" role="status"></p>
-    <fieldset class="synth-path">
+    <details><summary>Inspect signal path</summary><fieldset class="synth-path">
       <legend>Signal path</legend>
       <div class="row" id="synth-path">
         <span>Oscillators →</span>
@@ -100,7 +102,7 @@ export function synthInstrument() {
       <div class="row" aria-label="Bypass stages">
         ${(["filter", "envelope", "lfo"] as const).map(key => `<button id="synth-bypass-${key}" aria-pressed="false">${key === "lfo" ? "LFO" : key[0].toUpperCase() + key.slice(1)} bypass</button>`).join("")}
       </div>
-    </fieldset>
+    </fieldset></details>
     <div class="synth-deck">
       <section class="synth-monitor" aria-label="Output">
         ${chart("synth-wave", "Output waveform")}
@@ -110,24 +112,24 @@ export function synthInstrument() {
       </section>
       <div class="synth-controls">
         ${oscillator(0)}${oscillator(1)}
-        <fieldset class="synth-section"><legend>Mixer</legend>
+        <fieldset class="synth-section"><legend>Source mix</legend>
           ${([0, 1] as const).map(i => range("synth-mix-" + i, "Oscillator " + (i + 1), 0, 1, 0.01, "",
             p => p.oscillators[i].level, (p, v) => p.oscillators[i].level = v)).join("")}
           ${range("synth-detune", "Oscillator 2 detune", -80, 80, 1, " ¢", p => p.detune, (p, v) => p.detune = v)}
         </fieldset>
-        <fieldset class="synth-section"><legend>Filter</legend>
+        <fieldset class="synth-section"><legend>Shape · Filter</legend>
           ${choice("synth-filter", "Mode", filterModes, p => p.filter.mode, (p, v) => p.filter.mode = v)}
           ${range("synth-cutoff", "Cutoff", 80, 12000, 1, " Hz", p => p.filter.cutoff, (p, v) => p.filter.cutoff = v)}
           ${range("synth-resonance", "Resonance", 0.3, 14, 0.1, "", p => p.filter.resonance, (p, v) => p.filter.resonance = v)}
           ${range("synth-filter-env", "Envelope depth", -3600, 3600, 10, " ¢", p => p.filter.envelope, (p, v) => p.filter.envelope = v)}
         </fieldset>
-        <fieldset class="synth-section"><legend>Envelope</legend>
+        <fieldset class="synth-section"><legend>Shape · Envelope</legend>
           ${(["attack", "decay", "sustain", "release"] as const).map(key => range("synth-" + key,
             key[0].toUpperCase() + key.slice(1), key === "sustain" ? 0 : 0.008,
             key === "sustain" ? 1 : 2, key === "sustain" ? 0.01 : 0.001, key === "sustain" ? "" : " s",
             p => p.envelope[key], (p, v) => p.envelope[key] = v)).join("")}
         </fieldset>
-        <fieldset class="synth-section"><legend>Modulation</legend>
+        <fieldset class="synth-section"><legend>Modulate</legend>
           ${choice("synth-lfo", "LFO waveform", waveforms, p => p.lfo.wave, (p, v) => p.lfo.wave = v)}
           ${range("synth-rate", "Rate", 0.1, 24, 0.01, " Hz", p => p.lfo.rate, (p, v) => p.lfo.rate = v)}
           ${range("synth-vibrato", "Pitch depth", 0, 600, 1, " ¢", p => p.lfo.pitch, (p, v) => p.lfo.pitch = v)}
@@ -136,11 +138,15 @@ export function synthInstrument() {
         </fieldset>
       </div>
     </div>
-    <div class="row synth-capture">
+    <details><summary>Render a note</summary><div class="row synth-capture">
       <label>Send a rendered note to <select id="synth-target"><option value="Microscope">Microscope</option><option value="Granular">Granular</option><option value="Factory">Sound Factory</option></select></label>
       <button id="synth-patch-note">Play note as a sample patch</button><button id="synth-send">Send note</button>
     </div>
+    </details>
+    ${workbench ? nativeActions : '<a href="#InstrumentSynth">Open in Instruments</a>'}
     ${synthGuide}`;
+  if (workbench) bindNativeActions(recalled?.name ?? "Synth 01", (id, name) =>
+    ({ id, name, version: 2, instrument: "synth", settings: patch }), recalled?.id);
 
   const preset = $<HTMLSelectElement>("synth-preset");
   const octave = $<HTMLSelectElement>("synth-octave");
@@ -149,6 +155,7 @@ export function synthInstrument() {
     preset.value = saved.preset;
     $("synth-listen").textContent = saved.preset === "custom" ? "Play a note to hear your patch." : presets[lastPreset].listen;
   }
+  if (recalled) preset.value = "custom";
   const status = $("synth-status");
   const wave = new Float32Array(2048);
   const display = new Float32Array(2048);

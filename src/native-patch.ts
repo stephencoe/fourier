@@ -1,0 +1,60 @@
+import { acidPatch, type AcidPatch } from "./acid.js";
+import { filterModes, type SynthPatch } from "./synth.js";
+import { waveforms } from "./synth-voice.js";
+
+export type NativePatch = {
+  version: 2; id: string; name: string;
+} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch });
+
+export function readNativePatch(input: Record<string, unknown>, id: string, name: string): NativePatch {
+  function object(value: unknown) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid synthesis settings.");
+    return value as Record<string, unknown>;
+  }
+  function number(value: unknown, min: number, max: number) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)
+      throw Error("Synthesis setting out of range.");
+    return value;
+  }
+  function flag(value: unknown) {
+    if (typeof value !== "boolean") throw Error("Invalid synthesis switch.");
+    return value;
+  }
+  function choice<T extends string>(value: unknown, choices: readonly T[]): T {
+    const match = choices.find(item => item === value);
+    if (match === undefined) throw Error("Invalid synthesis mode.");
+    return match;
+  }
+  const p = object(input.settings);
+  if (input.instrument === "acid") {
+    const settings = {
+      ...acidPatch, wave: choice(p.wave, ["sawtooth", "square"] as const),
+      cutoff: number(p.cutoff, 90, 5000), resonance: number(p.resonance, 0, 18),
+      depth: number(p.depth, 0, 3600), decay: number(p.decay, .025, .6),
+      gate: number(p.gate, .15, .95), glide: number(p.glide, .015, .11),
+      drive: number(p.drive, 1, 6), filter: flag(p.filter), accents: flag(p.accents), slides: flag(p.slides),
+    };
+    return { version: 2, id, name, instrument: "acid", settings };
+  }
+  if (input.instrument !== "synth") throw Error("Unsupported native patch.");
+  function oscillator(value: unknown) {
+    const o = object(value);
+    return {
+      wave: choice(o.wave, waveforms), level: number(o.level, 0, 1),
+      octave: number(o.octave, -2, 2), semitone: number(o.semitone, -12, 12), fine: number(o.fine, -50, 50),
+    };
+  }
+  if (!Array.isArray(p.oscillators) || p.oscillators.length !== 2) throw Error("Invalid oscillator pair.");
+  const f = object(p.filter), e = object(p.envelope), l = object(p.lfo);
+  const settings: SynthPatch = {
+    oscillators: [oscillator(p.oscillators[0]), oscillator(p.oscillators[1])],
+    detune: number(p.detune, -80, 80), mono: flag(p.mono), volume: number(p.volume, 0, 1),
+    filter: { mode: choice(f.mode, filterModes), cutoff: number(f.cutoff, 80, 12000),
+      resonance: number(f.resonance, .3, 14), envelope: number(f.envelope, -3600, 3600), bypass: flag(f.bypass) },
+    envelope: { attack: number(e.attack, .008, 2), decay: number(e.decay, .008, 2),
+      sustain: number(e.sustain, 0, 1), release: number(e.release, .008, 2), bypass: flag(e.bypass) },
+    lfo: { wave: choice(l.wave, waveforms), rate: number(l.rate, .1, 24), pitch: number(l.pitch, 0, 600),
+      filter: number(l.filter, 0, 2400), amplitude: number(l.amplitude, 0, 1), bypass: flag(l.bypass) },
+  };
+  return { version: 2, id, name, instrument: "synth", settings };
+}

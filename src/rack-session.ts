@@ -1,4 +1,5 @@
-import { assetBytes, packPatch, readPatch, type SamplePatch } from "./patch-library.js";
+import { waveforms } from "./synth-voice.js";
+import { assetBytes, packPatch, readPatch, type SamplePatch, type EditablePatch } from "./patch-library.js";
 import { automationSegment, automationTargets, readLane, type AutomationTarget } from "./rack-automation.js";
 import { inserts, rackEcho, rackInsert } from "./rack-effects.js";
 import type { Reconstruction } from "./reconstruction.js";
@@ -17,10 +18,31 @@ export function fitsRackAudio(tracks: readonly InstrumentState[], patch: SampleP
   return [...patches].reduce((bytes, item) => bytes + assetBytes(item), 0) <= rackAudioLimit;
 }
 
-export function trackFromPatch(patch: SamplePatch, id: number) {
+export function trackFromPatch(patch: EditablePatch, id: number) {
+  if (patch.instrument === "acid") {
+    const track = instrumentState("acid", id);
+    track.native = structuredClone(patch);
+    for (const { id: key } of instruments.acid.parameters) {
+      const value = patch.settings[key as keyof typeof patch.settings];
+      track.parameters[key] = typeof value === "string" ? Number(value === "square") : Number(value);
+    }
+    return track;
+  }
+  if (patch.instrument === "synth") {
+    const track = instrumentState("synth", id);
+    track.native = structuredClone(patch);
+    const p = patch.settings;
+    Object.assign(track.parameters, {
+      wave: waveforms.indexOf(p.oscillators[0].wave), waveB: waveforms.indexOf(p.oscillators[1].wave),
+      levelB: p.oscillators[1].level, detune: p.detune, cutoff: p.filter.cutoff, resonance: p.filter.resonance,
+      depth: p.lfo.filter, release: p.envelope.release,
+    });
+    return track;
+  }
   const track = instrumentState("sample-patch", id);
   track.patch = patch;
   track.parameters.root = patch.root;
+  if (patch.shape) track.parameters.cutoff = patch.shape.cutoff;
   track.pattern = `${patch.root} . . . . . . . ${patch.root} . . . . . . .`;
   return track;
 }
@@ -105,6 +127,7 @@ export function readRack(text: string): RackConfig {
     const patch = readPatch(packed);
     bytes += assetBytes(patch);
     if (bytes > rackAudioLimit) throw new Error("Rack audio exceeds 12 MiB.");
+    if (patch.instrument !== "sample") throw Error("Invalid Rack sample asset.");
     patches.push(patch);
   }
   const tracks: InstrumentState[] = [];
@@ -122,6 +145,11 @@ export function readRack(text: string): RackConfig {
       if (!portable || !Number.isInteger(track.patch) || !patches[track.patch])
         throw new Error("A Rack track is missing its sample patch.");
       state.patch = patches[track.patch];
+    }
+    if (track.native !== undefined) {
+      const patch = readPatch(track.native);
+      if (patch.instrument === "sample" || patch.instrument !== state.type) throw Error("Invalid Rack native patch.");
+      state.native = patch;
     }
     for (const parameter of instruments[state.type].parameters) {
       const setting = track.parameters?.[parameter.id];

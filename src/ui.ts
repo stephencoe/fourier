@@ -1,3 +1,4 @@
+import { sampleEnvelope, sampleFilters, type SampleShape } from "./sample-shape.js";
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 export const value = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
@@ -77,7 +78,7 @@ export function player(
   data: () => Float32Array,
   rate: () => number,
   loop = false,
-  { controls = true, level = 0.12, statusElement }: { controls?: boolean; level?: number; statusElement?: HTMLElement } = {},
+  { controls = true, level = 0.12, statusElement, shape }: { shape?: () => SampleShape | undefined; controls?: boolean; level?: number; statusElement?: HTMLElement } = {},
 ) {
   const status = statusElement ?? (controls ? $("status") : document.createElement("span"));
   let current: AudioBufferSourceNode | undefined, volume: GainNode;
@@ -108,16 +109,28 @@ export function player(
       const t = ac.currentTime,
         duration = (buf.duration - offset) / speed,
         fade = Math.min(0.02, duration / 3);
+      const articulation = shape?.();
       volume.gain.linearRampToValueAtTime(level, t + fade);
       if (!source.loop) {
         volume.gain.setValueAtTime(level, t + duration - fade);
         volume.gain.linearRampToValueAtTime(0, t + duration);
       }
       const gain = volume;
-      source.connect(gain).connect(ac.destination);
+      const filter = articulation && ac.createBiquadFilter();
+      if (filter && articulation) {
+        filter.type = sampleFilters[articulation.mode];
+        filter.frequency.value = articulation.cutoff;
+        filter.Q.value = articulation.resonance;
+        const release = Math.min(articulation.release, duration / 3);
+        gain.gain.cancelScheduledValues(t);
+        sampleEnvelope(gain.gain, { ...articulation, release }, t, duration - release, level * .65);
+        source.connect(filter).connect(gain);
+      } else source.connect(gain);
+      gain.connect(ac.destination);
       source.onended = () => {
         source.disconnect();
         gain.disconnect();
+        filter?.disconnect();
         if (current === source) {
           current = undefined;
           status.textContent = "Finished";
