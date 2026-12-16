@@ -93,3 +93,35 @@ test("legacy Rack and Reconstruction settings retain patterns and patch values",
   assert.deepEqual([kick.pattern, clap.pattern, hat.pattern], acidBass.mixer.drums);
   assert.ok([kick, hat, clap].every(track => track.mute));
 });
+
+import { copyRack, packRack, trackFromPatch } from "../dist/rack-session.js";
+import { samplePatch } from "../dist/patch-library.js";
+import { soundAsset } from "../dist/workspace.js";
+
+test("two sample tracks retain independent settings and share an embedded source on restore", () => {
+  const sound = soundAsset("Recording", Float32Array.of(0, 0.5, 0), 24000, "microphone");
+  const clip = soundAsset("Clip", Float32Array.of(0.5, 0), 24000, "experiment", sound, "Trim");
+  const patch = samplePatch("Chime", clip, sound);
+  const config = newRack();
+  const first = trackFromPatch(patch, 5);
+  const second = trackFromPatch(patch, 6);
+  config.tracks.push(first, second);
+  first.parameters.root = 60;
+  first.pattern = ". . . . 60 . . . . . . . . . . .";
+  first.gain = 0.17;
+  first.insert = "Delay";
+  first.automation.cutoff = { mode: "linear", points: [{ beat: 3, value: 2500 }] };
+  assert.equal(second.parameters.root, 57);
+  assert.equal(second.insert, "Off");
+  assert.deepEqual(second.automation, {});
+  const snapshot = copyRack(config);
+  assert.notEqual(snapshot.tracks[4].parameters, first.parameters);
+  assert.equal(snapshot.tracks[4].patch, patch);
+  const packed = packRack(config);
+  assert.equal(packed.version, 3);
+  assert.equal(packed.patches.length, 1);
+  const restored = readRack(JSON.stringify(packed));
+  assert.deepEqual(restored, config);
+  assert.equal(restored.tracks[4].patch, restored.tracks[5].patch);
+  assert.throws(() => readRack(JSON.stringify({ ...packed, patches: [] })), /missing/);
+});

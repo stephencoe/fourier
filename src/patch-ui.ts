@@ -1,13 +1,20 @@
+import { addPatchToRack } from "./rack-ui.js";
 import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, sampleSpeed, savePatch, type SamplePatch } from "./patch-library.js";
 import { $, player, routeSignal } from "./ui.js";
 import { handoff, workspace, type SoundAsset } from "./workspace.js";
 
 let draft: SamplePatch | undefined;
+let fromRack = false;
+
+export function openPatch(patch: SamplePatch, rack = false) {
+  draft = rack ? { ...patch, id: crypto.randomUUID() } : patch;
+  fromRack = rack;
+  location.hash = "Instruments";
+}
 
 export function makeInstrument(sound: SoundAsset, original = sound, root = 57) {
   const source = workspace()?.original;
-  draft = samplePatch(sound.name, sound, source?.id === sound.originId ? source : original, root);
-  location.hash = "Instruments";
+  openPatch(samplePatch(sound.name, sound, source?.id === sound.originId ? source : original, root));
 }
 
 
@@ -19,6 +26,7 @@ export function patchWorkbench() {
     <div class="row">
       <label>Saved patches <select id="patches"></select></label>
       <button id="recall-patch">Recall</button>
+      <button id="rack-saved-patch">Add saved patch to Rack</button>
       <label>Open patch JSON <input id="import-patch" type="file" accept=".json,application/json"></label>
     </div>
     <p id="patch-status" role="status"></p>
@@ -42,6 +50,7 @@ export function patchWorkbench() {
       <ol id="patch-history"></ol>
       <div class="row">
         <button id="save-patch">Save locally</button>
+        <button id="rack-draft-patch">Add to Rack</button>
         <button id="copy-patch">Duplicate and save</button>
         <button id="export-patch">Export patch with audio</button>
         <button id="delete-patch">Delete saved patch</button>
@@ -50,12 +59,13 @@ export function patchWorkbench() {
       <p>Saving or exporting includes the sample and its original audio.</p>
     </section>
     <button id="shared-patch" ${transfer ? "" : "hidden"}>Make a patch from shared sound</button>
+    <a href="#Rack">${fromRack ? "Return to Rack arrangement" : "Open Rack"}</a>
     <a href="#Playground">Find a sound in Playground</a>`;
   const editor = $("patch-editor");
   const select = $<HTMLSelectElement>("patches");
   const name = $<HTMLInputElement>("patch-name");
   const status = $("patch-status");
-  const controls = [...editor.querySelectorAll("button"), $("recall-patch"), $("shared-patch")] as HTMLButtonElement[];
+  const controls = [...editor.querySelectorAll("button"), $("recall-patch"), $("rack-saved-patch"), $("shared-patch")] as HTMLButtonElement[];
   const root = $<HTMLSelectElement>("patch-root");
   const pitchNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   for (let note = 36; note <= 84; note++)
@@ -81,6 +91,7 @@ export function patchWorkbench() {
   function updateControls(busy: boolean) {
     for (const button of controls) button.disabled = busy;
     $<HTMLButtonElement>("recall-patch").disabled = busy || !select.value;
+    $<HTMLButtonElement>("rack-saved-patch").disabled = busy || !select.value;
     $<HTMLButtonElement>("delete-patch").disabled = busy || !saved.some(item => item.id === draft?.id);
     $<HTMLInputElement>("import-patch").disabled = busy;
   }
@@ -99,6 +110,13 @@ export function patchWorkbench() {
   }
   const named = () => ({ ...draft!, name: name.value.trim() || draft!.name });
   name.oninput = () => { draft = named(); };
+  function add(patch?: SamplePatch) {
+    if (!patch) return;
+    try { addPatchToRack(patch); }
+    catch (error) { status.textContent = (error as Error).message; }
+  }
+  $("rack-saved-patch").onclick = () => add(saved.find(item => item.id === select.value));
+  $("rack-draft-patch").onclick = () => add(named());
   $("recall-patch").onclick = () => {
     show(saved.find(item => item.id === select.value));
     updateControls(false);
