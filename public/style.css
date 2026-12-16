@@ -357,3 +357,17 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
 @media (max-width: 440px) {
   .factory .lane:not(.selected) { display: none; }
 }
+
+.factory-pads {
+  margin-block: .9rem;
+  padding: clamp(.65rem, 2vw, 1rem);
+  background: var(--panel);
+  color: var(--panel-text);
+  border: 1px solid var(--edge);
+  border-block-end-width: 4px;
+}
+.factory-pads h2,
+.factory-pads p {
+  margin-block: 0 .5rem;
+}
+.factory #notice:empty { display: none; }

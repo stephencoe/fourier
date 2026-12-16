@@ -49,16 +49,17 @@ export function factory() {
   const main = document.querySelector("main")!;
   main.className = "factory";
   main.innerHTML = `<small>EXPERIMENT / 004</small><h1>One Sound, One Song</h1>
-<p>Start with Robot banana or record a silly sound. Play eight pads and turn your favourite hits into a loop.</p>
+<p>Tap a pad, then turn your favourite hits into a loop.</p>
 <div class="row"><button id="record">● Record</button><button id="cancel-recording" style="display:none">Cancel recording</button><button id="delete">Delete & reset</button></div>
-<p id="notice" role="status">Try the demo or record up to 6 seconds. Only on this device.</p>
-<fieldset id="desk">
+<p id="notice" role="status"></p>
 <label>Library <select id="factory-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
-${audioFileInput("factory-file")}
-<p id="source-name"></p>
-<div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
-<h2>Banana Pads</h2>
+<fieldset id="desk">
+<div class="factory-pads"><h2>Banana Pads</h2>
+<p>Playing from <strong id="source-name"></strong></p>
 <div id="pads">${names.map((name, i) => `<button data-drum="${i}">${name}<span></span></button>`).join("")}</div>
+</div>
+${audioFileInput("factory-file")}
+<div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
 <h2>Banana Loops</h2><div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
 <div class="row"><button id="surprise">✦ Surprise me</button><button id="random">Shuffle beat</button><button id="reset-loop">Reset loop</button><button id="save">↓ Song WAV</button></div>
 
