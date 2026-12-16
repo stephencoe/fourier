@@ -1,3 +1,4 @@
+import { patchWorkbench } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
 import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
@@ -16,6 +17,7 @@ const labs = {
   Synth: synthInstrument,
   Acid: () => acidLab(),
   Rack: rackWorkbench,
+  Instruments: patchWorkbench,
   Reconstructions: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
@@ -79,6 +81,7 @@ function render() {
         <div class="invitations">
           <a class="primary" href="#Factory">Sound Factory</a>
           <a href="#Synth">Play Synth 01</a>
+          <a href="#Instruments">Instrument library</a>
           <a href="#Genres">Play five grooves</a>
           <a href="#Rack">Combine instruments in Rack</a>
           <a href="#Reconstructions">Rebuild an acid bass</a>
@@ -108,6 +111,7 @@ function render() {
       <dl class="catalogue">
         <div><dt>Science of sound</dt><dd><a href="#Microscope">Audio microscope</a></dd></div>
         <div><dt>Sound Factory</dt><dd><a href="#Factory">Record, remix and sequence</a></dd></div>
+        <div><dt>Saved creations</dt><dd><a href="#Instruments">Instrument library</a></dd></div>
         <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
         <div><dt>Effects</dt><dd><a href="#Granular">Granular resampling</a></dd></div>
