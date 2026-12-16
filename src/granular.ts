@@ -1,3 +1,4 @@
+import { handoff, soundAsset, type SoundAsset } from "./workspace.js";
 import { grains, wav } from "./grains.js";
 import { source, picker } from "./source.js";
 import {
@@ -15,7 +16,7 @@ export function granular() {
   document.querySelector("main")!.innerHTML =
     `<small>EXPERIMENT / 003</small><h1>Granular resampling</h1>${transport}${picker}
 <div class="grid">${chart("marks", "GRAINS · WITHIN SELECTION")}${chart("result", "OUTPUT · 3 s")}</div>
-<div id="controls"><div class="row"><button id="cloud">Pluck cloud</button><button id="ice">Frozen chirp</button><button id="download">↓ Save WAV</button></div>
+<div id="controls"><div class="row"><button id="cloud">Pluck cloud</button><button id="ice">Frozen chirp</button><button id="send-grains">Make a kit with grain output</button><button id="download">↓ Save WAV</button></div>
 <div class="grid">
 ${slider("duration", "Duration · ms", 10, 300, 100)}
 ${slider("density", "Grains / s", 1, 60, 20)}
@@ -27,7 +28,7 @@ ${slider("seed", "Seed", 1, 999, 42)}
 <select id="envelope" aria-label="Grain envelope"><option>Hann</option><option>Triangle</option></select>
 <button id="freeze" aria-pressed="false">Freeze</button><button id="reverse" aria-pressed="false">Reverse</button></div></div>
 <details open><summary>Follow a grain</summary>Coral lines show source spans, earliest at the top. Each grain reads 2^(semitones / 12) samples per output sample. +12 doubles pitch and source distance while the output stays three seconds. Reverse reads each grain backwards. Scrub moves the scan origin. Freeze holds it while seeded scatter still moves individual starts. Reads wrap within the selection.<p>Density × duration in seconds estimates overlap. Hann and triangle windows soften edges. Try 100 ms at 20 grains/s for half-window spacing, then reduce density until you hear gaps. Peaks above unity are scaled down before quiet playback and export.</p></details>`;
-  let x: Float32Array, hz: number, y: Float32Array;
+  let x: Float32Array, hz: number, y: Float32Array, origin: SoundAsset;
   const audio = player(
     () => y,
     () => hz,
@@ -91,7 +92,12 @@ ${slider("seed", "Seed", 1, 999, 42)}
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
-  source((samples, rate) => {
+  $("send-grains").onclick = () => handoff(
+    soundAsset("Granular texture", y, hz, "experiment", origin, `Granular resampling, seed ${value("seed")}`),
+    "Factory", origin,
+  );
+  source((samples, rate, asset) => {
+    origin = asset;
     x = samples;
     hz = rate;
     draw();

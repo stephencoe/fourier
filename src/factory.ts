@@ -1,3 +1,7 @@
+import { grains, wav } from "./grains.js";
+import { library, librarySound } from "./library.js";
+import { forgetSound, handoff, soundAsset, workspace, type SoundAsset } from "./workspace.js";
+import { fixture, importAudio } from "./source.js";
 import {
   $,
   value,
@@ -6,11 +10,11 @@ import {
   player,
   transport,
   decodeAudio,
+  onRouteExit,
+  routeSignal,
   chart,
   plot,
 } from "./ui.js";
-import { fixture } from "./source.js";
-import { wav } from "./grains.js";
 import { recorder } from "./record.js";
 import {
   initial,
@@ -23,34 +27,58 @@ import {
   transform,
 } from "./kit.js";
 
+const names = [...drums, "Bass", "Chipmunk", "Robot", "Grains"];
+const pattern = [...initial, "1000000010000000", "0000000000100000", "0001000000010000", "0000000000000001"];
+const descriptions = [
+  "Slow the slice and keep low frequencies.",
+  "Remove lows and shorten the burst.",
+  "Read very fast and keep only the highs.",
+  "Shape the slice with a short falling envelope.",
+  "Pitch a slice down and soften the highs.",
+  "Read the clip faster for a higher voice.",
+  "Flip the sign at 55 Hz to add sidebands.",
+  "Overlap short Hann-windowed grains.",
+];
+const defaults = () => [...drums.map(() => effects[0]), "Monster", "Chipmunk", "Robot", "Clean"];
+function banana() {
+  const sound = librarySound(0);
+  return soundAsset(sound.name, sound.data, sound.rate, "library");
+}
+
 export function factory() {
   const main = document.querySelector("main")!;
   main.className = "factory";
-  main.innerHTML = `<small>EXPERIMENT / 004</small><h1>The Sound Factory</h1>
-<p>Clap, squeak or say something silly. One sound makes four drums!</p>
+  main.innerHTML = `<small>EXPERIMENT / 004</small><h1>One Sound, One Song</h1>
+<p>Start with Robot banana or record a silly sound. Play eight pads and turn your favourite hits into a loop.</p>
 <div class="row"><button id="record">● Record</button><button id="cancel-recording" style="display:none">Cancel recording</button><button id="delete">Delete & reset</button></div>
 <p id="notice" role="status">Try the demo or record up to 6 seconds. Only on this device.</p>
 <fieldset id="desk">
+<label>Library <select id="factory-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
+<label>Import WAV or MP3 <input id="factory-file" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg"></label>
+<p id="source-name"></p>
 <div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
-<div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
-<div class="row"><button id="surprise">✦ Surprise me</button><button id="random">Shuffle beat</button><button id="save">↓ Song WAV</button></div>
-<div id="pads">${drums.map((name, i) => `<button data-drum="${i}">${name}<span></span></button>`).join("")}</div>
-<p>Tap a drum to hear it. Tap squares to change its beat.</p>
-<div id="steps">${[0, 8].map((start) => `<section><small>STEPS ${start + 1} – ${start + 8}</small>${drums.map((name, r) => `<div class="lane" data-drum="${r}">${Array.from({ length: 8 }, (_, i) => `<button aria-label="${name} step ${i + start + 1}" data-step="${start + i}"></button>`).join("")}</div>`).join("")}</section>`).join("")}</div>
-<h2 id="target"></h2><div id="effects">${effects.map((f) => `<button>${f}</button>`).join("")}</div>
+<h2>Banana Pads</h2>
+<div id="pads">${names.map((name, i) => `<button data-drum="${i}">${name}<span></span></button>`).join("")}</div>
+<h2>Banana Loops</h2><div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
+<div class="row"><button id="surprise">✦ Surprise me</button><button id="random">Shuffle beat</button><button id="reset-loop">Reset loop</button><button id="save">↓ Song WAV</button></div>
+
+<p>Tap a pad to hear it and select its rhythm. Tap squares to change the beat.</p>
+<div id="steps">${[0, 8].map((start) => `<section><small>STEPS ${start + 1} – ${start + 8}</small>${names.map((name, r) => `<div class="lane" data-drum="${r}"><span class="lane-name">${name}</span>${Array.from({ length: 8 }, (_, i) => `<button aria-label="${name} step ${i + start + 1}" data-step="${start + i}"></button>`).join("")}</div>`).join("")}</section>`).join("")}</div>
+<details id="learn"><summary>How the pads are made</summary><h2 id="target"></h2><p id="pad-explanation"></p><div id="effects">${effects.map((f) => `<button>${f}</button>`).join("")}</div>
 <p>Hear the whole sound with an effect. Its drum changes too.</p>
-<button id="original">↓ Original WAV</button>
-<details id="learn"><summary>How does it work?</summary>
+
 <p>Each drum starts near a loud peak in a different quarter of the sound. Boom and Pop keep low frequencies. Snap and Tick subtract the lows. The envelope quickly turns each hit down.</p>
 ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
 <div class="grid">${slider("tune", "Kit pitch · semitones", -12, 12, 0)}${slider("decay", "Decay · %", 30, 175, 100)}${slider("tone", "Filter cutoff · %", 20, 200, 100)}${slider("seed", "Remix seed", 1, 9999, 42)}</div>
 <button id="repeat">Apply seed</button>
 <p>At +12 semitones we read twice as fast, doubling pitch and halving duration. Robot flips the sign 110 times a second. Alien multiplies by a 171 Hz cosine. Echo adds one copy 160 ms later. Reverse reads samples backwards.</p>
-<p>Four steps per beat means 15 / BPM seconds per step. The four rows add together. We scale peaks down before playing or saving at 12% gain. Song WAV contains four repeats.</p></details></fieldset>`;
-  let rate = 48000,
-    x: Float32Array = fixture(false),
-    rows = initial.slice(),
-    voices = drums.map(() => effects[0]),
+<p>Four steps per beat means 15 / BPM seconds per step. All eight rows add together. We scale peaks down before playing or saving at 12% gain. Song WAV contains four repeats.</p></details>
+<div class="row"><button id="original">Original WAV</button><button id="inspect-source">Inspect source</button><button id="grain-source">Granular source</button><button id="send-loop">Inspect loop</button></div></fieldset>`;
+  let asset = banana();
+  let rate = asset.rate,
+    x = asset.data,
+    rows = pattern.slice(),
+    voices = defaults(),
     selected = 0;
   let kit: Float32Array[] = [],
     bar: Float32Array;
@@ -58,10 +86,18 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     () => bar,
     () => rate,
     true,
+    { level: 0.075 },
   );
+  const audition = player(() => x, () => rate, false, { controls: false, level: 0.045 });
+  function stopAll() {
+    audio.stop();
+    audition.stop();
+  }
+  $("stop").onclick = stopAll;
   const pads = Array.from(
     document.querySelectorAll<HTMLButtonElement>("#pads button"),
   );
+  const lanes = document.querySelectorAll<HTMLElement>(".lane");
   const cells = Array.from(
     document.querySelectorAll<HTMLButtonElement>(".lane button"),
   );
@@ -76,11 +112,13 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
   }
   learn.ontoggle = inspect;
   function mark() {
+    lanes.forEach(lane => lane.classList.toggle("selected", Number(lane.dataset.drum) === selected));
     pads.forEach((pad, r) => {
       pad.setAttribute("aria-pressed", String(selected === r));
       pad.querySelector("span")!.textContent = voices[r];
     });
-    $("target").textContent = "Change " + drums[selected];
+    $("target").textContent = names[selected];
+    $("pad-explanation").textContent = descriptions[selected];
     fx.forEach((btn) =>
       btn.setAttribute(
         "aria-pressed",
@@ -118,6 +156,16 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
         value("tone"),
       ),
     );
+    const clip = x.subarray(0, Math.round(rate * 1.2));
+    kit.push(
+      hit(x, rate, starts[0], 0, voices[4], value("tune"), 150, 90),
+      transform(clip, rate, voices[5]),
+      transform(clip, rate, voices[6]),
+      grains(transform(clip, rate, voices[7]), rate, {
+        duration: 95, density: 17, position: 0, scatter: 8, pitch: -7,
+        seed: value("seed"), reverse: false, freeze: false, triangle: false,
+      }).output.slice(0, rate),
+    );
     mark();
     mix();
   }
@@ -133,6 +181,7 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     }
     if (now >= 0) frame = requestAnimationFrame(tick);
   }
+  onRouteExit(() => cancelAnimationFrame(frame));
   function play() {
     cancelAnimationFrame(frame);
     audio.play();
@@ -155,7 +204,7 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
       (btn.onclick = () => {
         selected = r;
         mark();
-        audio.play(kit[r]);
+        audition.play(kit[r]);
       }),
   );
   fx.forEach(
@@ -164,10 +213,13 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
         audio.stop();
         voices[selected] = effects[i];
         rebuild();
-        audio.play(transform(x, rate, effects[i]));
+        audition.play(transform(x, rate, effects[i]));
       }),
   );
-  $("listen").onclick = () => audio.play(x);
+  $("listen").onclick = () => {
+    audition.stop();
+    audio.play(x);
+  };
   $("tempo").oninput = () => {
     labels();
     mix();
@@ -181,8 +233,8 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
   function surprise() {
     audio.stop();
     const result = remix(value("seed"));
-    rows = result.rows;
-    voices = result.voices;
+    rows = [...result.rows, ...remix(value("seed") + 113).rows];
+    voices = [...result.voices, ...remix(value("seed") + 113).voices];
     set("tempo", result.tempo);
     rebuild();
     play();
@@ -193,7 +245,15 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     surprise();
   };
   $("random").onclick = () => {
-    rows = remix(Math.floor(Math.random() * 2 ** 32)).rows;
+    const seed = Math.floor(Math.random() * 2 ** 32);
+    rows = [...remix(seed).rows, ...remix(seed + 113).rows];
+    mix();
+  };
+  $("reset-loop").onclick = () => {
+    stopAll();
+    rows = pattern.slice();
+    set("tempo", 112);
+    labels();
     mix();
   };
   function save(data: Float32Array, name: string) {
@@ -211,12 +271,14 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     save(song, "sound-factory");
   };
   $("original").onclick = () => save(x, "original");
-  function load(data: Float32Array, hz: number) {
-    audio.stop();
-    x = data;
-    rate = hz;
-    rows = initial.slice();
-    voices = drums.map(() => effects[0]);
+  function load(sound: SoundAsset) {
+    stopAll();
+    asset = sound;
+    x = sound.data;
+    rate = sound.rate;
+    $("source-name").textContent = sound.name;
+    rows = pattern.slice();
+    voices = defaults();
     selected = 0;
     set("tempo", 112);
     set("tune", 0);
@@ -226,9 +288,10 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     rebuild();
   }
   let phase = "idle";
+  let importRevision = 0;
   const mic = recorder(
     decodeAudio,
-    load,
+    (data, rate) => load(soundAsset("Microphone recording", data, rate, "microphone")),
     (next, message) => {
       phase = next;
       $("cancel-recording").style.display = next === "recording" ? "" : "none";
@@ -244,22 +307,69 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
   );
   $("cancel-recording").onclick = () => mic.cancel();
   $("record").onclick = () => {
-    audio.stop();
+    stopAll();
+    importRevision++;
     if (phase === "recording") mic.finish();
     else if (phase === "idle") void mic.start();
     else mic.cancel();
   };
+  const file = $<HTMLInputElement>("factory-file");
+  const signal = routeSignal();
+  file.onchange = async () => {
+    const input = file.files?.[0];
+    file.value = "";
+    if (!input) return;
+    const id = ++importRevision;
+    $("notice").textContent = "Decoding locally…";
+    try {
+      const { data, rate } = await importAudio(input);
+      if (!signal.aborted && id === importRevision && phase === "idle") {
+        load(soundAsset(input.name, data, rate, "file"));
+        $("notice").textContent = "File ready. Try Original or tap a pad.";
+      }
+    } catch (error) {
+      if (!signal.aborted && id === importRevision && phase === "idle")
+        $("notice").textContent = error instanceof Error ? error.message : "Could not open this file.";
+    }
+  };
+  const librarySelect = $<HTMLSelectElement>("factory-library");
+  librarySelect.onchange = () => {
+    if (!librarySelect.value) return;
+    importRevision++;
+    const sound = librarySound(Number(librarySelect.value));
+    load(soundAsset(sound.name, sound.data, sound.rate, "library"));
+    $("notice").textContent = sound.description;
+  };
+  $("inspect-source").onclick = () => handoff(asset, "Microscope");
+  $("grain-source").onclick = () => handoff(asset, "Granular");
+  $("send-loop").onclick = () => handoff(
+    soundAsset("Banana loop", bar, rate, "experiment", asset, `Eight-pad sequence at ${value("tempo")} BPM`),
+    "Microscope", asset,
+  );
   for (const id of ["delete", "bells", "chirp"])
     $(id).onclick = () => {
+      importRevision++;
       mic.cancel("Demo ready. Tap Play!");
-      load(fixture(id === "chirp"), 48000);
+      if (id === "delete") {
+        if (workspace()?.sound.originId === asset.originId) {
+          forgetSound();
+          $("shared-actions")?.remove();
+        }
+        librarySelect.value = "";
+        load(banana());
+      } else {
+        const chirp = id === "chirp";
+        load(soundAsset(chirp ? "Rising chirp" : "Six plucks", fixture(chirp), 48000, "synthesis"));
+      }
     };
   function interrupt() {
     if (phase !== "idle") mic.cancel();
   }
-  window.addEventListener("pagehide", interrupt);
+  onRouteExit(interrupt);
+  window.addEventListener("pagehide", interrupt, { signal });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) interrupt();
-  });
-  rebuild();
+  }, { signal });
+  const transfer = workspace();
+  load(transfer?.target === "Factory" ? transfer.sound : asset);
 }

@@ -52,6 +52,15 @@ export function plot(id: string, x: Float32Array, bars = false) {
   }
   c.stroke();
 }
+let route = new AbortController();
+export function releaseRoute() {
+  route.abort();
+  route = new AbortController();
+}
+export function routeSignal() { return route.signal; }
+export function onRouteExit(dispose: () => void) {
+  route.signal.addEventListener("abort", dispose, { once: true });
+}
 let ctx: AudioContext;
 export function context() {
   if (!ctx || ctx.state === "closed") ctx = new AudioContext();
@@ -68,7 +77,9 @@ export function player(
   data: () => Float32Array,
   rate: () => number,
   loop = false,
+  { controls = true, level = 0.12 } = {},
 ) {
+  const status = controls ? $("status") : document.createElement("span");
   let current: AudioBufferSourceNode | undefined, volume: GainNode;
   function stop() {
     if (!current) return;
@@ -77,17 +88,14 @@ export function player(
     volume.gain.setTargetAtTime(0, t, 0.005);
     current.stop(t + 0.03);
     current = undefined;
-    $("status").textContent = "Stopped";
+    status.textContent = "Stopped";
   }
   let started = 0;
   function play(preview?: Float32Array, offset = 0) {
     stop();
     try {
       const ac = context();
-      void ac.resume().catch(() => {
-        stop();
-        $("status").textContent = "Audio unavailable";
-      });
+      const resumed = ac.resume();
       const samples = preview ?? data(),
         buf = ac.createBuffer(1, samples.length, rate());
       buf.getChannelData(0).set(samples);
@@ -98,9 +106,9 @@ export function player(
       volume.gain.value = 0;
       const t = ac.currentTime,
         fade = Math.min(0.02, buf.duration / 3);
-      volume.gain.linearRampToValueAtTime(0.12, t + fade);
+      volume.gain.linearRampToValueAtTime(level, t + fade);
       if (!source.loop) {
-        volume.gain.setValueAtTime(0.12, t + buf.duration - fade);
+        volume.gain.setValueAtTime(level, t + buf.duration - fade);
         volume.gain.linearRampToValueAtTime(0, t + buf.duration);
       }
       const gain = volume;
@@ -110,23 +118,29 @@ export function player(
         gain.disconnect();
         if (current === source) {
           current = undefined;
-          $("status").textContent = "Finished";
+          status.textContent = "Finished";
         }
       };
       started = ac.currentTime - offset;
       source.start(0, offset);
       current = source;
-      $("status").textContent = "Playing";
+      void resumed.catch(() => {
+        if (current !== source) return;
+        stop();
+        status.textContent = "Audio unavailable";
+      });
+      status.textContent = "Playing";
     } catch {
-      $("status").textContent = "Unable to play this sound";
+      status.textContent = "Unable to play this sound";
     }
   }
-  $("play").onclick = () => play();
-  window.addEventListener("pagehide", stop);
-  $("stop").onclick = stop;
+  if (controls) $("play").onclick = () => play();
+  onRouteExit(stop);
+  window.addEventListener("pagehide", stop, { signal: routeSignal() });
+  if (controls) $("stop").onclick = stop;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
-  });
+  }, { signal: routeSignal() });
   return {
     stop,
     play,

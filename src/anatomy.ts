@@ -1,3 +1,4 @@
+import { onRouteExit } from "./ui.js";
 import {
   $,
   labels,
@@ -160,6 +161,7 @@ ${slider("tail", "Sustain for this part · %", 0, 100, 100)}
   }
   let frame = 0,
     last = -1;
+  onRouteExit(() => cancelAnimationFrame(frame));
   function tick() {
     const phase = audio.phase();
     if (phase < 0) {

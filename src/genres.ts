@@ -1,3 +1,4 @@
+import { onRouteExit } from "./ui.js";
 import { rate, scale } from "./score.js";
 import {
   names,
@@ -95,6 +96,7 @@ Humanise adds up to 9 ms of timing variation and 15% of velocity variation. Dens
       `Each beat lasts ${(60000 / p.bpm).toFixed(1)} ms. At ${p.swing}% swing, the second ${unit === 2 ? "eighth" : "sixteenth"} in each pair arrives ${((timing(unit, p) - (unit * 15) / p.bpm) * 1000).toFixed(1)} ms late. Compare 50% (straight) with 67% (roughly 2:1).`;
     last = -1;
   }
+  onRouteExit(() => cancelAnimationFrame(frame));
   function tick() {
     const phase = audio.phase();
     if (phase < 0) {
