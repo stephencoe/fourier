@@ -117,7 +117,7 @@ export function acidParameters(p: InstrumentState["parameters"]) {
   };
 }
 
-function synthParameters(p: InstrumentState["parameters"], source?: SynthPatch): SynthPatch {
+export function synthParameters(p: InstrumentState["parameters"], source?: SynthPatch): SynthPatch {
   const patch = source ? structuredClone(source) : startingPatch();
   patch.oscillators[0].wave = waveforms[p.wave];
   patch.oscillators[1].wave = waveforms[p.waveB];

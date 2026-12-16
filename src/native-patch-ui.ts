@@ -4,7 +4,10 @@ import type { NativePatch } from "./native-patch.js";
 import { $, routeSignal } from "./ui.js";
 
 let pending: NativePatch | undefined;
-export function openNative(patch: NativePatch) {
+let pendingApply: ((patch: NativePatch) => void) | undefined;
+
+export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => void) {
+  pendingApply = apply;
   pending = structuredClone(patch);
   location.hash = patch.instrument === "synth" ? "InstrumentSynth" : "InstrumentAcid";
 }
@@ -16,6 +19,7 @@ export function takeNative(type: NativePatch["instrument"]) {
 export const nativeActions = `<div class="row">
   <label>Patch name <input id="native-name" maxlength="80"></label>
   <button id="native-save">Save patch</button><button id="native-rack">Add to Rack</button>
+  <button id="native-apply" hidden>Apply to Rack instance</button>
   <a href="#Instruments">Saved patches</a></div>
   <p id="native-status" role="status"></p>
   <details><summary>Manage patch</summary><button id="native-export">Export settings</button></details>`;
@@ -25,6 +29,12 @@ export function bindNativeActions(name: string, make: (id: string, name: string)
   field.value = name;
   const current = () => make(id, field.value.trim() || name);
   const message = $("native-status");
+  const apply = pendingApply;
+  pendingApply = undefined;
+  if (apply) {
+    $("native-apply").hidden = false;
+    $("native-apply").onclick = () => { apply(current()); location.hash = "Rack"; };
+  }
   const signal = routeSignal();
   const save = $<HTMLButtonElement>("native-save");
   save.onclick = async () => {

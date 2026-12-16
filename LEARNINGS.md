@@ -184,3 +184,10 @@ Saving synthesis parameters keeps a patch playable at new pitches without
 resampling a rendered note. Native patches have no PCM charge against the
 sample storage budget. Rack takes an independent snapshot, so changes in
 the library or in another channel can leave the arrangement intact.
+
+## Rack interaction · #77
+
+The 16-step grid can keep touch targets large by scrolling the bar within
+its own container. A pitch selector alongside the piano roll reaches notes
+outside the visible octave and exposes exact pitch and articulation. Both
+the grid and the existing text editor update the same validated pattern.

@@ -42,3 +42,17 @@ has no effect on an open arrangement or a downloaded file. The download
 includes original audio. Loading validates all references before replacing
 the arrangement. Legacy versions 1 and 2 still load. Rack permits up to
 12 MiB of embedded PCM and eight concurrent one-shots per user sample track.
+
+### Editing a pattern and its instrument
+
+Open a lane's Pattern inspector and choose the bar to edit. Percussion uses
+trigger steps, while pitched instruments use a piano roll with an octave
+selector. The Note selector addresses the full pitch range and includes a
+rest. Acid steps also expose accent and slide. Arrow keys move between grid
+cells, and Enter or Space toggles a cell. The precise text disclosure
+continues to accept the portable sequence representation.
+
+Open a patch in Instruments from its Rack inspector for the full playable
+surface. Apply returns the edited settings to the selected instance while
+preserving its pattern, automation and mixer settings. Add to Rack creates
+another instance.

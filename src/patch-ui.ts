@@ -10,8 +10,10 @@ import { findSound, handoff, workspace, type SoundAsset } from "./workspace.js";
 
 let draft: SamplePatch | undefined;
 let fromRack = false;
+let rackApply: ((patch: SamplePatch) => void) | undefined;
 
-export function openPatch(patch: SamplePatch, rack = false) {
+export function openPatch(patch: SamplePatch, rack = false, apply?: (patch: SamplePatch) => void) {
+  rackApply = apply;
   draft = rack ? { ...patch, id: crypto.randomUUID() } : patch;
   fromRack = rack;
   location.hash = "Instruments";
@@ -65,6 +67,7 @@ export function patchWorkbench() {
       <div class="row">
         <button id="save-patch">Save locally</button>
         <button id="rack-draft-patch">Add to Rack</button>
+        <button id="rack-apply-patch" ${rackApply ? "" : "hidden"}>Apply to Rack instance</button>
       </div><details><summary>Manage patch</summary><div class="row">
         <button id="copy-patch">Duplicate and save</button>
         <button id="export-patch">Export patch with audio</button>
@@ -143,6 +146,12 @@ export function patchWorkbench() {
   }
   $("rack-saved-patch").onclick = () => add(saved.find(item => item.id === select.value));
   $("rack-draft-patch").onclick = () => add(named());
+  const apply = rackApply;
+  rackApply = undefined;
+  $("rack-apply-patch").onclick = () => {
+    try { apply?.(named()); location.hash = "Rack"; }
+    catch (error) { status.textContent = (error as Error).message; }
+  };
   $("recall-patch").onclick = () => {
     const patch = saved.find(item => item.id === select.value);
     if (patch && patch.instrument !== "sample") { openNative(patch); return; }
