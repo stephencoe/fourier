@@ -28,7 +28,7 @@ export function factory() {
   main.className = "factory";
   main.innerHTML = `<small>EXPERIMENT / 004</small><h1>The Sound Factory</h1>
 <p>Clap, squeak or say something silly. One sound makes four drums!</p>
-<div class="row"><button id="record">● Record</button><button id="cancel-recording" hidden>Cancel recording</button><button id="delete">Delete & reset</button></div>
+<div class="row"><button id="record">● Record</button><button id="cancel-recording" style="display:none">Cancel recording</button><button id="delete">Delete & reset</button></div>
 <p id="notice" role="status">Try the demo or record up to 6 seconds. Only on this device.</p>
 <fieldset id="desk">
 <div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
@@ -231,7 +231,7 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     load,
     (next, message) => {
       phase = next;
-      $("cancel-recording").hidden = next !== "recording";
+      $("cancel-recording").style.display = next === "recording" ? "" : "none";
       $("notice").textContent = message;
       $<HTMLFieldSetElement>("desk").disabled = next !== "idle";
       $("record").textContent =

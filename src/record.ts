@@ -45,6 +45,8 @@ export function recorder(
       active.ondataavailable = active.onerror = active.onstop = null;
       try {
         if (active.state !== "inactive") active.stop();
+      } catch {
+        // Track release still ends capture if the encoder has already failed.
       } finally {
         releaseTracks();
         update("idle", message);
