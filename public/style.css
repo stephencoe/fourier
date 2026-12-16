@@ -121,3 +121,111 @@ button[aria-pressed="true"] {
 figcaption {
   overflow-wrap: anywhere;
 }
+.factory fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.factory .row {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.factory button {
+  padding: 10px;
+  font-size: 14px;
+  touch-action: manipulation;
+}
+.factory button:disabled {
+  opacity: 0.5;
+}
+.factory #record {
+  background: #ff998d;
+}
+.factory .deck,
+#pads,
+#effects,
+#steps,
+.lane {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.factory .deck {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: center;
+}
+#pads,
+#effects {
+  grid-template-columns: repeat(4, 1fr);
+}
+#pads span {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+}
+#pads button,
+#effects button {
+  padding: 6px 1px;
+  min-height: 56px;
+}
+[data-drum="0"] {
+  --ink: #fcb568;
+}
+[data-drum="1"] {
+  --ink: #6ce7bf;
+}
+[data-drum="2"] {
+  --ink: #bbacff;
+}
+[data-drum="3"] {
+  --ink: #ff9999;
+}
+#pads button {
+  color: var(--ink);
+  background: #1c2728;
+  border-bottom: 4px solid var(--ink);
+}
+#pads button[aria-pressed="true"],
+.lane button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #101718;
+}
+.lane {
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+.lane button {
+  background: #253133;
+  border-color: #3e4949;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--ink);
+}
+.lane button:before {
+  content: "·";
+  font-size: 20px;
+}
+.lane button[aria-pressed="true"]:before {
+  content: "●";
+  font-size: 12px;
+}
+.lane button.now {
+  outline: 2px solid white;
+}
+@media (min-width: 820px) {
+  #steps {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 440px) {
+  body {
+    padding: 12px;
+  }
+  .factory button {
+    font-size: 13px;
+  }
+  #effects {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
