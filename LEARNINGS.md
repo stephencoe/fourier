@@ -40,3 +40,11 @@ Keep the D Dorian roots D, G, C, A and the hook’s interval contour fixed. Movi
 The bass in the liquid example pairs f with 1.014f. At 100 Hz the beating is 1.4 Hz. The techno filter moves between 90 and 710 Hz with a coefficient of 1 − exp(−2π cutoff / sample rate). Saturation uses tanh with gain compensation, so increasing drive also changes loudness.
 
 These five arrangements illustrate selected traits of broad traditions. The jazz ride and bass are synthesized approximations. Crossbreed swaps rhythms and timbres while global controls still shape the mix. The tour joins rendered loops with short edge fades and discrete tempo changes. It does not time-stretch a recording. Future experiment: compare these transitions against a gradual tempo ramp with loudness matching.
+
+## Design review · #23
+
+A fixed 18 ms oscillator window makes the 220-to-440 Hz change visible: about four cycles become eight. The earlier oscillator view shows three cycles at both frequencies, which is better for comparing shape. Match the plot window to the question under investigation.
+
+The instrument and exhibit prototypes share the oscillator and transport. Instrument puts Play before the trace on phones, while Exhibit asks viewers to inspect the trace first. The comparison changes both hierarchy and styling, so a preference alone cannot isolate which matters. Observe time to first sound and ask people what they predicted.
+
+Review decisions remain open. Can beginners find the voice and beat entrances on a phone? Should reset preserve a source clip across every experiment? Is one explicit source-to-Microscope handoff enough for #26? What device and browser limits should guide supported recording and playback? The prototype routes voice and beat into the same existing Sound Factory screen and provides no shared sound state.

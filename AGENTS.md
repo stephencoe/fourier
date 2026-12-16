@@ -7,3 +7,5 @@ Preserve seeded grain reproducibility and test exported PCM levels.
 Target main directly for each PR. Check microphone denial, cancellation and track release for recording changes.
 Keep the Anatomy score original and deterministic. Verify the break, finale and loop boundary after arrangement edits.
 Keep genre presets reproducible and listening challenges blind until reveal.
+
+Use [VISION.md](VISION.md) and the [experience design](docs/review/DESIGN.md) for the issue #23 review. Keep existing experiment entry points functional and offer an explicit, quiet first sound, reversible changes and optional explanation depth. Use the same underlying tools for different audiences. The review prototype lives at review.html. Human review precedes rollout, shared handoffs and work on Circuit Lab or Workshop.
