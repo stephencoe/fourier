@@ -494,13 +494,14 @@ html { scroll-padding-top: 5rem; }
 .workbench input[type=checkbox] { width: 20px; height: 20px; min-height: 0; flex: none; }
 .workbench label:has(> input[type=range]) {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0,1fr) auto;
   align-items: baseline;
   column-gap: .6rem;
+  overflow-wrap: anywhere;
 }
 .workbench input[type=range] { grid-column: 1 / -1; min-width: 0; }
 .workbench output { float: none; justify-self: end; }
-.row > label:has(> input[type=range]) { flex: 1 1 11rem; }
+.row > label:has(> input[type=range]) { flex: 1 1 9.5rem; }
 .workbench .grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
 .workbench :is(.grid,.synth-controls,.synth-deck) { gap: .35rem .85rem; }
 .workbench .row { margin-block: .35rem; gap: .3rem .6rem; }
