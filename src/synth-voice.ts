@@ -130,6 +130,15 @@ export function createVoices(
   }
   return {
     noteOn, noteOff, panic,
+    scheduleNote(note: number, time: number, duration: number) {
+      const voice = voices.find(candidate => !candidate.token && candidate.until <= time);
+      if (!voice) return;
+      voice.note = note;
+      voice.starts = time;
+      tune(voice, time, true);
+      voice.gate.start(time);
+      voice.until = voice.gate.release(time + duration);
+    },
     update(next: VoiceSettings) {
       const changedMode = next.mono !== settings.mono;
       settings = next;

@@ -1,3 +1,4 @@
+import { rackWorkbench } from "./rack-ui.js";
 import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";
@@ -14,7 +15,7 @@ import { exportSound, forgetSound, handoff, soundAsset, workspace } from "./work
 const labs = {
   Synth: synthInstrument,
   Acid: () => acidLab(),
-  Rack: () => acidLab("rack"),
+  Rack: rackWorkbench,
   Reconstructions: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
