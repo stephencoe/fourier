@@ -91,7 +91,7 @@ export function player(
     status.textContent = "Stopped";
   }
   let started = 0;
-  function play(preview?: Float32Array, offset = 0) {
+  function play(preview?: Float32Array, offset = 0, speed = 1) {
     stop();
     try {
       const ac = context();
@@ -101,15 +101,17 @@ export function player(
       buf.getChannelData(0).set(samples);
       const source = ac.createBufferSource();
       source.buffer = buf;
+      source.playbackRate.value = speed;
       source.loop = loop && !preview;
       volume = ac.createGain();
       volume.gain.value = 0;
       const t = ac.currentTime,
-        fade = Math.min(0.02, buf.duration / 3);
+        duration = (buf.duration - offset) / speed,
+        fade = Math.min(0.02, duration / 3);
       volume.gain.linearRampToValueAtTime(level, t + fade);
       if (!source.loop) {
-        volume.gain.setValueAtTime(level, t + buf.duration - fade);
-        volume.gain.linearRampToValueAtTime(0, t + buf.duration);
+        volume.gain.setValueAtTime(level, t + duration - fade);
+        volume.gain.linearRampToValueAtTime(0, t + duration);
       }
       const gain = volume;
       source.connect(gain).connect(ac.destination);

@@ -12,16 +12,15 @@ export interface SoundAsset {
   readonly data: Float32Array;
 }
 
-let id = 0;
 export function soundAsset(
   name: string, data: Float32Array, rate: number, provenance: SoundAsset["provenance"],
   parent?: SoundAsset, operation?: string,
 ): SoundAsset {
   if (!Number.isFinite(rate) || rate < 8000 || rate > 48000 ||
       !data.length || data.length > rate * 30) throw new RangeError("Sound exceeds workspace limits.");
-  const identity = "sound-" + ++id;
+  const identity = crypto.randomUUID();
   return {
-    id: identity, name, rate, channels: 1, duration: data.length / rate,
+    id: identity, name: name.slice(0, 512) || "Sound", rate, channels: 1, duration: data.length / rate,
     provenance, originId: parent?.originId ?? identity,
     history: operation ? [...(parent?.history ?? []).slice(-15), operation] : [],
     data,

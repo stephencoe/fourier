@@ -1,8 +1,15 @@
-import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, savePatch, type SamplePatch } from "./patch-library.js";
+import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, sampleSpeed, savePatch, type SamplePatch } from "./patch-library.js";
 import { $, player, routeSignal } from "./ui.js";
-import { workspace } from "./workspace.js";
+import { handoff, workspace, type SoundAsset } from "./workspace.js";
 
 let draft: SamplePatch | undefined;
+
+export function makeInstrument(sound: SoundAsset, original = sound, root = 57) {
+  const source = workspace()?.original;
+  draft = samplePatch(sound.name, sound, source?.id === sound.originId ? source : original, root);
+  location.hash = "Instruments";
+}
+
 
 export function patchWorkbench() {
   const signal = routeSignal();
@@ -19,6 +26,17 @@ export function patchWorkbench() {
       <div class="row">
         <label>Patch name <input id="patch-name" maxlength="80"></label>
         <button id="preview-patch">Play sample</button><button id="stop-patch">Stop</button>
+      </div>
+      <div class="row" aria-label="Play notes">
+        <label>Original pitch <select id="patch-root"></select></label>
+        ${[57, 60, 62, 64, 67, 69].map((note, i) =>
+          `<button data-pitch="${note}">${["A", "C", "D", "E", "G", "High A"][i]}</button>`).join("")}
+      </div>
+      <div class="row">
+        <button id="play-original">Compare original</button>
+        <button id="inspect-original">Inspect original</button>
+        <button id="inspect-patch">Inspect sample</button>
+        <button id="modify-patch">Shape sample with grains</button>
       </div>
       <p id="patch-source"></p>
       <ol id="patch-history"></ol>
@@ -38,14 +56,21 @@ export function patchWorkbench() {
   const name = $<HTMLInputElement>("patch-name");
   const status = $("patch-status");
   const controls = [...editor.querySelectorAll("button"), $("recall-patch"), $("shared-patch")] as HTMLButtonElement[];
+  const root = $<HTMLSelectElement>("patch-root");
+  const pitchNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  for (let note = 36; note <= 84; note++)
+    root.add(new Option(pitchNames[note % 12] + (Math.floor(note / 12) - 1), String(note)));
   let saved: SamplePatch[] = [];
   const preview = player(() => draft!.sound.data, () => draft!.sound.rate, false, { controls: false });
+  const original = player(() => draft!.original.data, () => draft!.original.rate, false, { controls: false });
+  function stop() { preview.stop(); original.stop(); }
   function show(patch?: SamplePatch) {
-    preview.stop();
+    stop();
     draft = patch;
     editor.hidden = !patch;
     if (!patch) return;
     name.value = patch.name;
+    root.value = String(patch.root);
     $("patch-source").textContent = `Source: ${patch.original.name} · ${patch.original.provenance} · ${patch.sound.duration.toFixed(2)} s`;
     $("patch-history").replaceChildren(...patch.sound.history.map(step => {
       const item = document.createElement("li");
@@ -112,8 +137,19 @@ export function patchWorkbench() {
   };
   $("discard-patch").onclick = () => { show(undefined); updateControls(false); };
   $("export-patch").onclick = () => downloadJSON(named().name, packPatch(named()));
-  $("preview-patch").onclick = () => preview.play();
-  $("stop-patch").onclick = preview.stop;
+  function play(note?: number) {
+    stop();
+    preview.play(undefined, 0, note === undefined ? 1 : sampleSpeed(note, draft!.root));
+  }
+  root.onchange = () => { draft = { ...draft!, root: Number(root.value) }; stop(); };
+  for (const button of editor.querySelectorAll<HTMLButtonElement>("[data-pitch]"))
+    button.onclick = () => play(Number(button.dataset.pitch));
+  $("preview-patch").onclick = () => play();
+  $("stop-patch").onclick = stop;
+  $("play-original").onclick = () => { stop(); original.play(); };
+  $("inspect-original").onclick = () => handoff(draft!.original, "Microscope");
+  $("inspect-patch").onclick = () => handoff(draft!.sound, "Microscope", draft!.original);
+  $("modify-patch").onclick = () => handoff(draft!.sound, "Granular", draft!.original);
   $<HTMLInputElement>("import-patch").onchange = event => {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
