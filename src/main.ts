@@ -10,9 +10,9 @@ import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
 import "./retired-preferences.js";
-import { library, librarySound } from "./library.js";
-import { $, player, releaseRoute, transport } from "./ui.js";
-import { exportSound, forgetSound, handoff, soundAsset, workspace } from "./workspace.js";
+import { builtinSound, soundPicker, soundSelector } from "./sound-selector.js";
+import { $, releaseRoute } from "./ui.js";
+import { exportSound, forgetSound, handoff, workspace } from "./workspace.js";
 
 const labs = {
   Synth: synthInstrument,
@@ -76,12 +76,11 @@ function render() {
       <section class="workbench landing">
         <h1>Play with sound.</h1>
         <p>Pick a sound and press Play.</p>
-        <label>Sound library <select id="library">${library.map(({ name }, index) => `<option value="${index}">${name}</option>`).join("")}</select></label>
-        <p id="sound-description"></p>
-        ${transport}
-        <button id="library-handoff">Make a kit with this sound</button>
+        ${soundPicker}
+        <details><summary>Use this sound</summary><div class="row">
+        <button id="library-handoff">Make a kit</button>
         <button id="library-instrument">Make a playable patch</button>
-        <button id="library-inspect">Inspect this sound</button>
+        <button id="library-inspect">Inspect sound</button></div></details>
         <div class="invitations">
           <a class="primary" href="#Factory">Sound Factory</a>
           <a href="#Firefly">Make a Firefly beat</a>
@@ -97,22 +96,11 @@ function render() {
         <p>See the frequencies in a recording, build a tone from harmonics, or take apart a song.</p>
         <a href="#Laboratory">Explore the Laboratory</a>
       </section>`;
-    let sound = librarySound(0);
-    const preview = player(() => sound.data, () => sound.rate);
-    const select = $<HTMLSelectElement>("library");
-    function selectSound() {
-      preview.stop();
-      sound = librarySound(select.selectedIndex);
-      $("sound-description").textContent = sound.description;
-    }
-    $("library-handoff").onclick = () => handoff(
-      soundAsset(sound.name, sound.data, sound.rate, "library"), "Factory",
-    );
-    function selectedSound() { return soundAsset(sound.name, sound.data, sound.rate, "library"); }
-    $("library-instrument").onclick = () => makeInstrument(selectedSound());
-    $("library-inspect").onclick = () => handoff(selectedSound(), "Microscope");
-    select.onchange = selectSound;
-    selectSound();
+    let sound = workspace()?.sound ?? builtinSound(0);
+    soundSelector(sound, selected => { sound = selected; });
+    $("library-handoff").onclick = () => handoff(sound, "Factory");
+    $("library-instrument").onclick = () => makeInstrument(sound);
+    $("library-inspect").onclick = () => handoff(sound, "Microscope");
   } else {
     main.innerHTML = `
       <h1>Laboratory</h1><p>Experiment with one sound technique at a time.</p>

@@ -131,7 +131,7 @@ export function recorder(
             return;
           }
           ready(x, audio.sampleRate);
-          update("idle", "Recording ready. Try Original to preview it or tap a pad.");
+          update("idle", "Recording ready. Audition it or save it locally.");
         };
         candidate.start(250);
       } catch {

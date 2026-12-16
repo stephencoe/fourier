@@ -103,6 +103,7 @@ export function readPatch(value: unknown): SamplePatch {
       throw new Error("Invalid patch audio.");
     }
     return { id: string(item.id, 128), originId: string(item.originId, 128), name: string(item.name, 512),
+      ...(item.parentId !== undefined && { parentId: string(item.parentId, 128) }),
       rate, channels: 1, duration: data.length / rate, provenance: provenance as SoundAsset["provenance"],
       history: history.map(step => string(step, 2048)), data: Float32Array.from(data) };
   };

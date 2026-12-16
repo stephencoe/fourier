@@ -1,8 +1,7 @@
 import { makeInstrument } from "./patch-ui.js";
 import { grains, wav } from "./grains.js";
-import { library, librarySound } from "./library.js";
-import { forgetSound, handoff, soundAsset, workspace, type SoundAsset } from "./workspace.js";
-import { audioFileInput, fixture, importAudio } from "./source.js";
+import { builtinSound, soundPicker, soundSelector } from "./sound-selector.js";
+import { findSound, handoff, soundAsset, workspace, type SoundAsset } from "./workspace.js";
 import {
   $,
   value,
@@ -10,13 +9,10 @@ import {
   slider,
   player,
   transport,
-  decodeAudio,
   onRouteExit,
-  routeSignal,
   chart,
   plot,
 } from "./ui.js";
-import { recorder } from "./record.js";
 import {
   initial,
   drums,
@@ -41,11 +37,6 @@ const descriptions = [
   "Overlap short Hann-windowed grains.",
 ];
 const defaults = () => [...drums.map(() => effects[0]), "Monster", "Chipmunk", "Robot", "Clean"];
-function banana() {
-  const sound = librarySound(0);
-  return soundAsset(sound.name, sound.data, sound.rate, "library");
-}
-
 let loop: { sourceId: string; rows: string[]; voices: string[]; selected: number; controls: [string, number][] } | undefined;
 
 export function factory() {
@@ -53,16 +44,13 @@ export function factory() {
   main.className = "factory";
   main.innerHTML = `<small>EXPERIMENT / 004</small><h1>Sound Factory</h1>
 <p>Tap a pad, then turn your favourite hits into a loop.</p>
-<div class="row"><button id="record">● Record</button><button id="cancel-recording" style="display:none">Cancel recording</button><button id="delete">Delete & reset</button></div>
-<p id="notice" role="status"></p>
-<label>Library <select id="factory-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
+${soundPicker}
 <fieldset id="desk">
 <div class="factory-pads"><h2>Sample Pads</h2>
 <p>Playing from <strong id="source-name"></strong></p>
 <div id="pads">${names.map((name, i) => `<button data-drum="${i}">${name}<span></span></button>`).join("")}</div>
 </div>
-${audioFileInput("factory-file")}
-<div class="row"><button id="listen">Play original</button><button id="patch-raw">Play source as an instrument</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
+<button id="patch-raw">Play source as an instrument</button>
 <h2>Loop Machine</h2><div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
 <div class="row"><button id="surprise">✦ Surprise me</button><button id="random">Shuffle beat</button><button id="reset-loop">Reset loop</button><button id="save">↓ Song WAV</button></div>
 
@@ -78,7 +66,7 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
 <p>At +12 semitones we read twice as fast, doubling pitch and halving duration. Robot flips the sign 110 times a second. Alien multiplies by a 171 Hz cosine. Echo adds one copy 160 ms later. Reverse reads samples backwards.</p>
 <p>Four steps per beat means 15 / BPM seconds per step. All eight rows add together. We scale peaks down before playing or saving at 12% gain. Song WAV contains four repeats.</p></details>
 <div class="row"><button id="original">Original WAV</button><button id="inspect-source">Inspect source</button><button id="grain-source">Granular source</button><button id="send-loop">Inspect loop</button></div></fieldset>`;
-  let asset = banana();
+  let asset = builtinSound(0);
   let rate = asset.rate,
     x = asset.data,
     rows = pattern.slice(),
@@ -220,10 +208,6 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
         audition.play(transform(x, rate, effects[i]));
       }),
   );
-  $("listen").onclick = () => {
-    audition.stop();
-    audio.play(x);
-  };
   $("tempo").oninput = () => {
     labels();
     mix();
@@ -291,59 +275,6 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
     set("seed", 42);
     rebuild();
   }
-  let phase = "idle";
-  let importRevision = 0;
-  const mic = recorder(
-    decodeAudio,
-    (data, rate) => load(soundAsset("Microphone recording", data, rate, "microphone")),
-    (next, message) => {
-      phase = next;
-      $("cancel-recording").style.display = next === "recording" ? "" : "none";
-      $("notice").textContent = message;
-      $<HTMLFieldSetElement>("desk").disabled = next !== "idle";
-      $("record").textContent =
-        next === "idle"
-          ? "● Record"
-          : next === "recording"
-            ? "■ Finish recording"
-            : "Cancel";
-    },
-  );
-  $("cancel-recording").onclick = () => mic.cancel();
-  $("record").onclick = () => {
-    stopAll();
-    importRevision++;
-    if (phase === "recording") mic.finish();
-    else if (phase === "idle") void mic.start();
-    else mic.cancel();
-  };
-  const file = $<HTMLInputElement>("factory-file");
-  const signal = routeSignal();
-  file.onchange = async () => {
-    const input = file.files?.[0];
-    file.value = "";
-    if (!input) return;
-    const id = ++importRevision;
-    $("notice").textContent = "Decoding locally…";
-    try {
-      const { data, rate } = await importAudio(input);
-      if (!signal.aborted && id === importRevision && phase === "idle") {
-        load(soundAsset(input.name, data, rate, "file"));
-        $("notice").textContent = "File ready. Try Original or tap a pad.";
-      }
-    } catch (error) {
-      if (!signal.aborted && id === importRevision && phase === "idle")
-        $("notice").textContent = error instanceof Error ? error.message : "Could not open this file.";
-    }
-  };
-  const librarySelect = $<HTMLSelectElement>("factory-library");
-  librarySelect.onchange = () => {
-    if (!librarySelect.value) return;
-    importRevision++;
-    const sound = librarySound(Number(librarySelect.value));
-    load(soundAsset(sound.name, sound.data, sound.rate, "library"));
-    $("notice").textContent = sound.description;
-  };
   $("patch-raw").onclick = () => makeInstrument(asset);
   $("patch-pad").onclick = () => makeInstrument(soundAsset(names[selected], kit[selected], rate,
     "experiment", asset, `Sample Pads: ${names[selected]}, ${voices[selected]}, pitch ${value("tune")} st, decay ${value("decay")}%, cutoff ${value("tone")}%, seed ${value("seed")}`), asset);
@@ -354,34 +285,11 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
       `Loop Machine: ${value("tempo")} BPM; rows ${rows.join("/")}; effects ${voices.join("/")}; pitch ${value("tune")} st, decay ${value("decay")}%, cutoff ${value("tone")}%, seed ${value("seed")}`),
     "Microscope", asset,
   );
-  for (const id of ["delete", "bells", "chirp"])
-    $(id).onclick = () => {
-      importRevision++;
-      mic.cancel("Demo ready. Tap Play!");
-      if (id === "delete") {
-        if (workspace()?.sound.originId === asset.originId) {
-          forgetSound();
-          $("shared-actions")?.remove();
-        }
-        librarySelect.value = "";
-        load(banana());
-      } else {
-        const chirp = id === "chirp";
-        load(soundAsset(chirp ? "Rising chirp" : "Six plucks", fixture(chirp), 48000, "synthesis"));
-      }
-    };
-  function interrupt() {
-    if (phase !== "idle") mic.cancel();
-  }
-  onRouteExit(interrupt);
-  window.addEventListener("pagehide", interrupt, { signal });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) interrupt();
-  }, { signal });
   const transfer = workspace();
-  const previous = transfer && [transfer.sound, transfer.original].find(sound => sound.id === loop?.sourceId);
-  load(transfer?.target === "Factory" ? transfer.sound : previous ?? asset);
-  if (loop) {
+  const previous = loop ? findSound(loop.sourceId) : undefined;
+  const initialSound = transfer?.target === "Factory" ? transfer.sound : previous ?? asset;
+  soundSelector(initialSound, load, stopAll);
+  if (loop && (!previous || loop.sourceId === initialSound.id)) {
     ({ rows, voices, selected } = loop);
     for (const [id, setting] of loop.controls) set(id, setting);
     rebuild();

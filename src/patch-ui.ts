@@ -1,8 +1,9 @@
+import { builtinSound, soundPicker, soundSelector } from "./sound-selector.js";
 import { grainSettingsForSource } from "./grain-provenance.js";
 import { addPatchToRack } from "./rack-ui.js";
 import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, sampleSpeed, savePatch, type SamplePatch } from "./patch-library.js";
 import { $, player, routeSignal } from "./ui.js";
-import { handoff, workspace, type SoundAsset } from "./workspace.js";
+import { findSound, handoff, workspace, type SoundAsset } from "./workspace.js";
 
 let draft: SamplePatch | undefined;
 let fromRack = false;
@@ -14,7 +15,7 @@ export function openPatch(patch: SamplePatch, rack = false) {
 }
 
 export function makeInstrument(sound: SoundAsset, original = sound, root = 57) {
-  const source = workspace()?.original;
+  const source = findSound(sound.originId) ?? workspace()?.original;
   openPatch(samplePatch(sound.name, sound, source?.id === sound.originId ? source : original, root));
 }
 
@@ -60,6 +61,7 @@ export function patchWorkbench() {
       </div>
       <p>Saving or exporting includes the sample and its original audio.</p>
     </section>
+    ${soundPicker}
     <button id="shared-patch" ${transfer ? "" : "hidden"}>Make a patch from shared sound</button>
     <a href="#Rack">${fromRack ? "Return to Rack arrangement" : "Open Rack"}</a>
     <a href="#Playground">Find a sound in Playground</a>`;
@@ -185,6 +187,11 @@ export function patchWorkbench() {
       if (!signal.aborted) show({ ...patch, id: crypto.randomUUID() });
     });
   };
-  show(draft);
+  const previous = draft;
+  soundSelector(draft?.sound ?? transfer?.sound ?? builtinSound(0), sound => {
+    show(samplePatch(sound.name, sound, findSound(sound.originId) ?? sound));
+    updateControls(false);
+  }, stop);
+  show(previous);
   void act(refresh);
 }
