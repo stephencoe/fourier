@@ -54,7 +54,7 @@ export function factory() {
 <p id="notice" role="status"></p>
 <label>Library <select id="factory-library"><option value="">Choose a sound</option>${library.map((item, i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
 <fieldset id="desk">
-<div class="factory-pads"><h2>Banana Pads</h2>
+<div class="factory-pads"><h2>Sample Pads</h2>
 <p>Playing from <strong id="source-name"></strong></p>
 <div id="pads">${names.map((name, i) => `<button data-drum="${i}">${name}<span></span></button>`).join("")}</div>
 </div>
