@@ -7,3 +7,5 @@ Use Node 22+ and Python 3. Run `npm ci`, then `npm test` to compile and test or 
 Choose GitHub Actions under Settings → Pages. Pull requests run tests. Pushes to main deploy dist. No backend or API keys.
 ### 001 · Oscillators
 Choose Additive at 220 Hz and raise the even harmonics.
+### 002 · Microscope
+Move Start through Rising chirp to watch the FFT peak climb.
