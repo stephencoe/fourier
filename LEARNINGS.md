@@ -102,6 +102,8 @@ A next listening study could compare the same low-pass sweep through Synth 01 an
 
 ## Coral identity · #45
 
+Keep transport at the instrument edge and place tabular values in their own column. A compact checkbox retains a full 44 px label target. Check sticky controls with long status text and landscape keyboards.
+
 The Experimental palette now applies on both entry points regardless of system appearance. Coral panels and ivory reading surfaces keep near-black ink, with mint and coral traces on the recessed display. The legacy preference is removed when storage is available.
 
 ## Acid Laboratory · #17

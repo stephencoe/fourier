@@ -467,3 +467,55 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+
+/* Common instrument surface */
+html { scroll-padding-top: 5rem; }
+.workbench { box-shadow: none; padding: clamp(.6rem, 2vw, 1.25rem); }
+.workbench h1:not(.landing h1), .landing h1 {
+  font-size: clamp(1.65rem, 4vw, 2.65rem);
+  letter-spacing: -.055em;
+  border: 0;
+}
+.workbench h2 { font-size: 1.17rem; margin: .65rem 0 .25rem; }
+.workbench p { margin-block: .4rem; }
+.workbench :is(button:not(.synth-keys button), select), .invitations a {
+  padding: .28rem .55rem;
+  font-size: .9rem;
+  border-bottom-width: 2px;
+}
+.workbench label { border: none; font-size: .875rem; padding: 0; max-width: 100%; }
+.workbench label:has(> input[type=checkbox]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.workbench input[type=checkbox] { width: 20px; height: 20px; min-height: 0; flex: none; }
+.workbench label:has(> input[type=range]) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: baseline;
+  column-gap: .6rem;
+  overflow-wrap: anywhere;
+}
+.workbench input[type=range] { grid-column: 1 / -1; min-width: 0; }
+.workbench output { float: none; justify-self: end; }
+.row > label:has(> input[type=range]) { flex: 1 1 9.5rem; }
+.workbench .grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+.workbench :is(.grid,.synth-controls,.synth-deck) { gap: .35rem .85rem; }
+.workbench .row { margin-block: .35rem; gap: .3rem .6rem; }
+.workbench .transport {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--panel);
+  padding-block: .25rem;
+  border-bottom: 1px solid var(--edge);
+}
+.workbench [hidden] { display: none !important; }
+.workbench summary { min-height: 44px; padding-block: .65rem; }
+.workbench :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (pointer:fine) {
+  .workbench :is(button:not(.synth-keys button),select,input[type=range]) { min-height: 36px; }
+}
