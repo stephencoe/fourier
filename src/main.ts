@@ -26,4 +26,4 @@ const selected = labs[location.hash.slice(1)];
 if (Object.hasOwn(labs, location.hash.slice(1))) selected();
 else
   main.innerHTML =
-    "<small>FIELD NOTES / 00</small><h1>Sound laboratory</h1><p><a href='#Genres'>▶ Genre Machine · Experiment 006</a></p><p><a href='#Anatomy'>▶ Build a song · Experiment 005</a></p><p>Start with a quiet volume. Change one parameter and compare what you hear with what you see.</p><details open><summary>From time to samples</summary>At 48,000 samples per second, a 440 Hz tone repeats every 48,000 / 440 ≈ 109.09 samples. Where will the next peak land?</details>";
+    "<small>FIELD NOTES / 00</small><h1>Sound laboratory</h1><p><a href='./review.html'>Try the Fourier design prototype</a></p><p><a href='#Genres'>▶ Genre Machine · Experiment 006</a></p><p><a href='#Anatomy'>▶ Build a song · Experiment 005</a></p><p>Start with a quiet volume. Change one parameter and compare what you hear with what you see.</p><details open><summary>From time to samples</summary>At 48,000 samples per second, a 440 Hz tone repeats every 48,000 / 440 ≈ 109.09 samples. Where will the next peak land?</details>";

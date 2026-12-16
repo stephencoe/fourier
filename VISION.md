@@ -1,0 +1,20 @@
+# Fourier — play with sound, discover how it works
+
+Fourier is a musical instrument you can immediately play, an interactive science exhibit that shows you what changed, and eventually an electronics workbench that connects the sound to a real component. A child making a silly voice track and an adult investigating spectra use the same tools and sounds. A plain-language action opens the door. Optional depth lets either person keep going.
+
+| Destination | Purpose | Examples |
+| --- | --- | --- |
+| Playground | Make a sound, change it, make something with it | Remix a voice, build a beat, shape a tone |
+| Laboratory | Explore a question with repeatable comparisons and visible signals | Science of sound, Sound Factory, Synthesiser, Rhythm, Effects |
+| Circuit Lab | Connect audible changes to component behaviour | Future virtual RC response and audible comparison |
+| Workshop | Reproduce a virtual experiment on a physical instrument | Future low-voltage builds and measured comparisons |
+
+**Play → Predict → Change → Observe → Understand → Apply.** Entry is anywhere. A preset starts quietly after an explicit action. A question offers one variable to change. A plot shows what the ear just heard. The explanation can go from everyday language to physical mechanism, equation and implementation. A new use gives the learner a reason to try again.
+
+Aim for ten seconds to an intentional sound and one minute to an interesting discovery. Observe those moments in a review session with newcomers. Keep recording local and in memory by default. Provide quiet gain, a visible stop and reversible changes. Reward curiosity through audible results and creative prompts, with no mandatory lessons, points, streaks or progress gates.
+
+Keep native Web Audio, TypeScript, local processing and static hosting. The design review covers proposals and a small browser prototype. Incremental rollout and shared state depend on human review. Circuit Lab and Workshop are future destinations.
+
+- [Experience audit, design framework and journeys](docs/review/DESIGN.md)
+- [Backlog map and sequencing](docs/review/BACKLOG.md)
+- [Screenshots and evaluation steps](docs/review/README.md)

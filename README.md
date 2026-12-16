@@ -1,6 +1,8 @@
 # Fourier
 
-A personal sound laboratory. Start with a preset, predict what one control will do, listen at low volume and compare the plots. Everything runs locally.
+Play with sound, discover how it works. Start with a preset, predict what one control will do, listen at low volume and compare the plots. Everything runs locally.
+
+See the [product vision](VISION.md) and [design review prototype](docs/review/README.md) for the proposed Playground and Laboratory experience.
 
 Use Node 22+ and Python 3. Run `npm ci`, then `npm test` to compile and test or `npm run dev` to build and serve on port 3000. Restart after edits. Serve dist over HTTP. Relative URLs support the /fourier/ project path.
 
