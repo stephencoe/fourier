@@ -1,6 +1,6 @@
 const preferenceKey = "fourier.review.theme";
 
-export function setupTheme(select: HTMLSelectElement, redraw: () => void) {
+export function setupTheme(select: HTMLSelectElement, redraw?: () => void) {
   const system = matchMedia("(prefers-color-scheme: dark)");
   try {
     const stored = localStorage.getItem(preferenceKey);
@@ -13,7 +13,7 @@ export function setupTheme(select: HTMLSelectElement, redraw: () => void) {
     const choice = select.value;
     document.documentElement.dataset.theme =
       choice === "system" ? (system.matches ? "dark" : "light") : choice;
-    redraw();
+    redraw?.();
   }
 
   select.addEventListener("change", () => {

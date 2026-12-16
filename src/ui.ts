@@ -19,13 +19,18 @@ export function labels() {
 export function chart(id: string, title: string) {
   return `<figure><figcaption id="${id}Title">${title}</figcaption><canvas id="${id}" aria-labelledby="${id}Title" width="960" height="350"></canvas></figure>`;
 }
+export function plotColour(role: "trace" | "trace-accent") {
+  return getComputedStyle(document.documentElement).getPropertyValue(`--${role}`).trim();
+}
 export function plot(id: string, x: Float32Array, bars = false) {
   const c = $<HTMLCanvasElement>(id).getContext("2d")!;
   c.clearRect(0, 0, 960, 350);
-  c.fillStyle = "#213738";
+  c.fillStyle = plotColour("trace");
+  c.globalAlpha = 0.22;
   for (let i = 0; i < 960; i += 60) c.fillRect(i, 0, 1, 350);
   for (let i = 25; i < 350; i += 50) c.fillRect(0, i, 960, 1);
-  c.strokeStyle = bars ? "#ffb768" : "#65e4bf";
+  c.globalAlpha = 1;
+  c.strokeStyle = plotColour(bars ? "trace-accent" : "trace");
   c.lineWidth = 3;
   c.beginPath();
   for (let i = 0; i < 960; i++) {
@@ -52,7 +57,7 @@ export function context() {
   return (ctx ??= new AudioContext());
 }
 export const transport =
-  '<div class="row"><button id="play">▶ Play</button><button id="stop">■ Stop</button><span role="status" id="status"></span></div>';
+  '<div class="row transport" role="group" aria-label="Playback"><button id="play">Play</button><button id="stop">Stop</button><span role="status" id="status"></span></div>';
 export function player(
   data: () => Float32Array,
   rate: () => number,

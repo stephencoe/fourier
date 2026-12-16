@@ -4,7 +4,11 @@ import { factory } from "./factory.js";
 import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
-const labs: Record<string, () => void> = {
+import { setupTheme } from "./theme.js";
+import { fixture } from "./source.js";
+import { $, player, transport } from "./ui.js";
+
+const labs = {
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
@@ -12,18 +16,60 @@ const labs: Record<string, () => void> = {
   Anatomy: anatomy,
   Genres: genres,
 };
-const main = document.querySelector("main")!;
-const nav = document.querySelector("nav")!;
-for (const name of Object.keys(labs)) {
-  const a = document.createElement("a");
-  a.href = "#" + name;
-  a.textContent = name;
-  if (location.hash.slice(1) === name) a.setAttribute("aria-current", "page");
-  nav.append(a);
-}
+const main = $("content");
+const route = location.hash.slice(1);
+const lab = Object.hasOwn(labs, route) ? labs[route as keyof typeof labs] : undefined;
+const playground = !lab && route !== "Laboratory";
+$(playground ? "playground-link" : "laboratory-link").setAttribute("aria-current", "page");
+setupTheme($<HTMLSelectElement>("theme"));
+
+document.querySelector<HTMLAnchorElement>(".skip")!.onclick = event => {
+  event.preventDefault();
+  main.focus();
+};
+// A full navigation releases each experiment's audio, handlers and local buffers.
 window.onhashchange = () => location.reload();
-const selected = labs[location.hash.slice(1)];
-if (Object.hasOwn(labs, location.hash.slice(1))) selected();
-else
-  main.innerHTML =
-    "<small>FIELD NOTES / 00</small><h1>Sound laboratory</h1><p><a href='./review.html'>Try the Fourier design prototype</a></p><p><a href='#Genres'>▶ Genre Machine · Experiment 006</a></p><p><a href='#Anatomy'>▶ Build a song · Experiment 005</a></p><p>Start with a quiet volume. Change one parameter and compare what you hear with what you see.</p><details open><summary>From time to samples</summary>At 48,000 samples per second, a 440 Hz tone repeats every 48,000 / 440 ≈ 109.09 samples. Where will the next peak land?</details>";
+
+if (lab) {
+  lab();
+  // Keep interaction on the instrument surface and its top-level reading below.
+  const instrument = document.createElement("section");
+  instrument.className = "workbench";
+  const heading = main.querySelector("h1")!;
+  heading.id = "experiment-title";
+  instrument.setAttribute("aria-labelledby", heading.id);
+  for (const element of Array.from(main.childNodes)) {
+    if (!(element instanceof HTMLDetailsElement)) instrument.append(element);
+  }
+  main.prepend(instrument);
+} else if (playground) {
+  main.innerHTML = `
+    <section class="workbench landing">
+      <h1>Play with sound.</h1>
+      <p>Discover how it works.</p>
+      ${transport}
+      <div class="invitations">
+        <a class="primary" href="#Factory">Record a sound or build a beat</a>
+        <a href="#Oscillators">Shape a tone</a>
+        <a href="#Genres">Play five grooves</a>
+      </div>
+    </section>
+    <section class="reading">
+      <h2>Follow the sound</h2>
+      <p>See the frequencies in a recording, build a tone from harmonics, or take apart a song.</p>
+      <a href="#Laboratory">Explore the Laboratory</a>
+    </section>`;
+  const plucks = fixture(false);
+  player(() => plucks, () => 48000);
+  $("play").textContent = "Play six plucks";
+} else {
+  main.innerHTML = `
+    <h1>Laboratory</h1>
+    <dl class="catalogue">
+      <div><dt>Science of sound</dt><dd><a href="#Microscope">Audio microscope</a></dd></div>
+      <div><dt>Sound Factory</dt><dd><a href="#Factory">Record, remix and sequence</a></dd></div>
+      <div><dt>Synthesiser</dt><dd><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
+      <div><dt>Rhythm</dt><dd><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
+      <div><dt>Effects</dt><dd><a href="#Granular">Granular resampling</a></dd></div>
+    </dl>`;
+}

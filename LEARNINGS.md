@@ -61,3 +61,9 @@ Open for review: whether Field Scope's equipment cues feel approachable, whether
 The visual comparison converged on Wave Press’s physical keys and Wave Sheet’s measured trace and editorial type. The two finishes assign colour by role. The light panel can carry bright coral because its labels use near-black. The dark scope can keep the signal legible in mint without glow. Repainting a canvas after a theme change should leave the audio clock and sample buffer alone.
 
 The drum machine preview uses Sound Factory’s kit and sixteen-step renderer. The review tests whether the single-track editor is clear enough on a phone and whether the full mixed trace helps people notice what one step changed.
+
+### Shared experience rollout · #24
+
+A theme switch is a style change. Keeping the transport, canvases and selected sound mounted lets users change finishes mid-play. The main experiments use mint signal traces and coral comparison marks on a dark display in both finishes, so switching preserves existing selection overlays. The theme key also covers the review prototype to carry forward saved preferences.
+
+The rollout preserves the separate rhythm, arrangement and source inspection layouts. The Playground uses the same original plucks and quiet player as the experiments for a first sound without preparation.

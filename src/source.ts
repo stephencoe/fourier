@@ -1,4 +1,4 @@
-import { $, value, slider, labels, chart, plot, context } from "./ui.js";
+import { $, value, slider, labels, chart, plot, plotColour, context } from "./ui.js";
 export function fixture(sweep: boolean, rate = 48000) {
   return Float32Array.from({ length: rate * 3 }, (_, i) => {
     const t = i / rate;
@@ -74,8 +74,10 @@ export function source(
       `${name} · ${rate} Hz · ${(a / rate).toFixed(3)} – ${(b / rate).toFixed(3)} s`;
     plot("source", data);
     const c = $<HTMLCanvasElement>("source").getContext("2d")!;
-    c.fillStyle = "#ffb76838";
+    c.fillStyle = plotColour("trace-accent");
+    c.globalAlpha = 0.24;
     c.fillRect((960 * a) / data.length, 0, (960 * (b - a)) / data.length, 350);
+    c.globalAlpha = 1;
     update(data.subarray(a, b), rate);
   }
   from.oninput = () => {

@@ -1,6 +1,6 @@
 import { oscillator } from "./dsp.js";
 import { drums, hit, initial, sequence, slices } from "./kit.js";
-import { setupTheme } from "./review-theme.js";
+import { setupTheme } from "./theme.js";
 import { fixture } from "./source.js";
 import { $, player } from "./ui.js";
 

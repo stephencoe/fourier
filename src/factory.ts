@@ -31,7 +31,7 @@ export function factory() {
 <div class="row"><button id="record">● Record</button><button id="delete">Delete & reset</button></div>
 <p id="notice" role="status">Try the demo or record up to 6 seconds. Only on this device.</p>
 <fieldset id="desk">
-<div class="row"><button id="listen">▶ Original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
+<div class="row"><button id="listen">Play original</button><button id="bells">Plucks</button><button id="chirp">Chirp</button></div>
 <div class="deck">${transport}${slider("tempo", "Tempo · BPM", 60, 180, 112)}</div>
 <div class="row"><button id="surprise">✦ Surprise me</button><button id="random">Shuffle beat</button><button id="save">↓ Song WAV</button></div>
 <div id="pads">${drums.map((name, i) => `<button data-drum="${i}">${name}<span></span></button>`).join("")}</div>

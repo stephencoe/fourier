@@ -1,13 +1,31 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  />
-  <title>Fourier · Sound laboratory</title
-  ><link rel="stylesheet" href="./style.css" />
-  <header><b>∿ Fourier</b> SOUND LABORATORY</header>
-  <nav aria-label="Experiments"></nav>
-  <main></main>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Fourier · Play with sound</title>
+  <link rel="stylesheet" href="./design.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <a class="wordmark" href="./">Fourier<span aria-hidden="true">.</span></a>
+    <nav aria-label="Fourier">
+      <a id="playground-link" href="./">Playground</a>
+      <a id="laboratory-link" href="#Laboratory">Laboratory</a>
+    </nav>
+    <label class="finish" for="theme">Theme
+      <select id="theme">
+        <option value="system">System</option>
+        <option value="light">Experimental</option>
+        <option value="dark">Analogue Studio</option>
+      </select>
+    </label>
+  </header>
+  <main id="content" tabindex="-1"></main>
+  <footer class="site-footer"><a href="./review.html">Instrument design prototype</a></footer>
   <script type="module" src="./main.js"></script>
+</body>
 </html>
