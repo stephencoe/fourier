@@ -1,3 +1,4 @@
+import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";
 import { anatomy } from "./anatomy.js";
 import { factory } from "./factory.js";
@@ -10,6 +11,7 @@ import { $, player, releaseRoute, transport } from "./ui.js";
 import { exportSound, forgetSound, handoff, soundAsset, workspace } from "./workspace.js";
 
 const labs = {
+  Synth: synthInstrument,
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
@@ -58,7 +60,7 @@ function render() {
         <button id="library-handoff">Make a kit with this sound</button>
         <div class="invitations">
           <a class="primary" href="#Factory">One Sound, One Song</a>
-          <a href="#Oscillators">Shape a tone</a>
+          <a href="#Synth">Play Synth 01</a>
           <a href="#Genres">Play five grooves</a>
         </div>
       </section>
@@ -86,7 +88,7 @@ function render() {
       <dl class="catalogue">
         <div><dt>Science of sound</dt><dd><a href="#Microscope">Audio microscope</a></dd></div>
         <div><dt>Sound Factory</dt><dd><a href="#Factory">Record, remix and sequence</a></dd></div>
-        <div><dt>Synthesiser</dt><dd><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
+        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
         <div><dt>Effects</dt><dd><a href="#Granular">Granular resampling</a></dd></div>
       </dl>`;
