@@ -371,3 +371,12 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   margin-block: 0 .5rem;
 }
 .factory #notice:empty { display: none; }
+
+#acid-pattern {
+  display: block;
+  width: 100%;
+  padding: .6rem;
+  font: 1rem var(--mono);
+  color: var(--text);
+  background: var(--key);
+}

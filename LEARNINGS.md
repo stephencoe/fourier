@@ -99,3 +99,7 @@ A next listening study could compare the same low-pass sweep through Synth 01 an
 ## Coral identity · #45
 
 The Experimental palette now applies on both entry points regardless of system appearance. Coral panels and ivory reading surfaces keep near-black ink, with mint and coral traces on the recessed display. The legacy preference is removed when storage is available.
+
+## Acid Laboratory · #17
+
+Resonance makes the envelope sweep audible as changing emphasis near cutoff. Listen for the accented step’s higher, shorter pulse and the connected pitch movement when a slide crosses into an unaccented step. The displayed cutoff is an estimate of the programmed envelope and does not measure the biquad’s instantaneous response. The digital stage has no analogue component variation, accent charge accumulation or circuit-modelled clipping.
