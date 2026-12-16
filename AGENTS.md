@@ -4,3 +4,4 @@ Use main as the integration branch. Keep each issue in its own PR. Run npm test 
 Keep oscillator tests independent of audio hardware.
 Keep file handling local and guard size and duration before decoding.
 Preserve seeded grain reproducibility and test exported PCM levels.
+Target main directly for each PR. Check microphone denial, cancellation and track release for recording changes.

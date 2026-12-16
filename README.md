@@ -11,3 +11,9 @@ Choose Additive at 220 Hz and raise the even harmonics.
 Move Start through Rising chirp to watch the FFT peak climb.
 ### 003 · Granular
 Choose Frozen chirp, scrub through the selection and save the three-second mono WAV.
+
+### 004 · [The Sound Factory](https://stephencoe.github.io/fourier/#Factory)
+
+Tap Play for a demo. Or tap Record, allow microphone access, make a sound and finish within six seconds. Try Surprise me, then save Song WAV. Delete & reset restores Plucks. Selecting another demo replaces your recording.
+
+Use HTTPS or localhost for recording. A browser with MediaRecorder and a compatible decoder is required. If access is blocked, check site permissions or use a demo. Audio stays in memory unless downloaded. Original WAV saves the unprocessed first channel at the lab’s reduced output level.

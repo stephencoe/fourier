@@ -68,7 +68,8 @@ export function player(
     current = undefined;
     $("status").textContent = "Stopped";
   }
-  function play() {
+  let started = 0;
+  function play(preview?: Float32Array) {
     stop();
     try {
       const ac = context();
@@ -76,18 +77,18 @@ export function player(
         stop();
         $("status").textContent = "Audio unavailable";
       });
-      const samples = data(),
+      const samples = preview ?? data(),
         buf = ac.createBuffer(1, samples.length, rate());
       buf.getChannelData(0).set(samples);
       const source = ac.createBufferSource();
       source.buffer = buf;
-      source.loop = loop;
+      source.loop = loop && !preview;
       volume = ac.createGain();
       volume.gain.value = 0;
       const t = ac.currentTime,
         fade = Math.min(0.02, buf.duration / 3);
       volume.gain.linearRampToValueAtTime(0.12, t + fade);
-      if (!loop) {
+      if (!source.loop) {
         volume.gain.setValueAtTime(0.12, t + buf.duration - fade);
         volume.gain.linearRampToValueAtTime(0, t + buf.duration);
       }
@@ -98,6 +99,7 @@ export function player(
           $("status").textContent = "Finished";
         }
       };
+      started = ac.currentTime;
       source.start();
       current = source;
       $("status").textContent = "Playing";
@@ -105,13 +107,19 @@ export function player(
       $("status").textContent = "Unable to play this sound";
     }
   }
-  $("play").onclick = play;
+  $("play").onclick = () => play();
+  window.addEventListener("pagehide", stop);
   $("stop").onclick = stop;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
   });
   return {
     stop,
+    play,
+    phase: () =>
+      current?.loop && current.buffer
+        ? ((ctx.currentTime - started) / current.buffer.duration) % 1
+        : -1,
     refresh: () => {
       if (current) play();
     },

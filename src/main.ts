@@ -1,3 +1,4 @@
+import { factory } from "./factory.js";
 import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
@@ -5,6 +6,7 @@ const labs: Record<string, () => void> = {
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
+  Factory: factory,
 };
 const main = document.querySelector("main")!;
 const nav = document.querySelector("nav")!;
