@@ -19,31 +19,11 @@ Playground is the proposed landing. One playable sound sits alongside voice and 
 
 Circuit Lab and Workshop reserve places in the architecture. Introduce them as real destinations when learners have an activity to try. The prototype links to current pages with their current state lifecycle. A future handoff should say what it passes (for example, “Inspect this recording”) and require an explicit action. The learner can always start over with an original fixture.
 
-## Instrument studies
+## Chosen visual identity
 
-The oscillator is the comparison fixture. The three concepts use the same initial sine at 220 Hz, four signal shapes, 110–880 Hz pitch range, quiet playback, fixed 18 ms window and reset. Their controls and measurements are composed around different things a person might do with that same sound.
+Fourier takes the keybed and pressed-key feedback from Wave Press, and the measured trace and editorial typography from Wave Sheet. Both finishes use the same panel, transport, focus order and controls. The oscillator puts selectable wave shapes and a one-period guide near the pitch control. The drum machine puts a bar waveform beside transport and a four-beat step grid below it. The layouts reflect each instrument’s task.
 
-| Concept | Composition and controls | Visual identity | Trade-off to test |
-| --- | --- | --- | --- |
-| **Field Scope** | An inset scope occupies the left of a metal faceplate, with a frequency bay alongside and transport below the trace. The presentation stacks on phones. Drag the desktop dial vertically or use the native pitch slider on any screen. | Olive enamel, phosphor-green trace, amber Play and numbered measurement ticks. Heavy condensed-feeling labels and a monospace faceplate evoke test equipment. The output lamp follows the shared transport. | Strong for synthesis and signal inspection. Test whether the trace and dial invite a beginner to play or make the instrument feel specialised. |
-| **Wave Press** | Four large wave keys sit across a yellow deck. Their shapes come from the actual oscillator. The active key sits lower. Pitch and a compact trace share a blue strip below. The keys stay in one row across a phone. | A heavy stacked wordmark, a flat orange-yellow plane, square keys and cobalt ink. The trace behaves like a small monitor attached to a performance surface. | Most direct for repeated timbre changes, with less space for reading a signal. Test small-screen labels and whether Play and the key bank feel like parts of one action. |
-| **Wave Sheet** | A gridded plot takes most of the page. A measurement header gives period and cycle count, with a dashed marker one cycle from the origin. Controls form a narrow margin beside the graph on desktop and a compact strip above it on phones. | Paper, plum ink and an italic serif title give it the character of an annotated scientific figure. Slim rules group the controls and signal readings. | Strong for reading a relationship between pitch and time. Test whether the readouts help first-time listeners make a prediction or draw attention away from the sound. |
-
-These are distinct proposals for the review. Field Scope is the working recommendation for a synthesis instrument because the trace and the control that changes it share a clear physical hierarchy. Wave Press is a stronger candidate for quick performance, and Wave Sheet for close observation. Review which grammar should carry across Fourier. Let experiments keep their own composition according to whether the main task is playing, measuring or arranging.
-
-The graphite, enamel, paper and ink treatments come from material and legibility choices. Each waveform and key glyph is drawn from actual oscillator samples. The playback sweep indicates active output and has no timing or phase meaning. It is disabled under reduced motion. Quiet playback, status, keyboard access and Reset are consistent across the three. Navigation and the explanation sit outside the instrument surface. [Compare all six screenshots and try the instruments](README.md)
-
-## Conventions for the next design pass
-
-| Element | Proposed convention |
-| --- | --- |
-| Type | Use a heavy sans face for nameplates and Wave Press, a serif title for Wave Sheet, and monospace for units and calibrated readouts. Set explanations in readable body text with short lines. |
-| Colour | Scope uses olive `#30382c`, amber `#ffbd54` and phosphor green. Press uses orange-yellow `#ffb63f`, cobalt `#2235a1` and cream. Sheet uses paper `#f7f1e3` and plum `#70266d`. State uses labels, focus and changes in depth or weight alongside colour. Check text and meaningful control boundaries for contrast. |
-| Spacing | 4 px base increments, 8–16 px within controls and 24–32 px between tasks. 16 px phone gutters, expanded on tablet and desktop. Only use side-by-side panels when both stay legible. Keep meaningful focus order consistent with visible layout. |
-| Controls | Use ≥44 px targets, explicit Play and Stop, labelled sliders with current values and units, and pressed states for toggles. Native controls support arrow keys. Add a numeric input if values require precision. Keep active transport in reach on long pages, with no content hidden by sticky controls. |
-| Audio and recording | Never autoplay on route entry or permission grant. Start quietly, cap gains even when voices are summed, use short ramps and stop on hidden page or departure. Record only after permission and user action, visibly show timing, release tracks on stop/cancel and offer preset fallback. Keep recordings in memory and export only on request. |
-| Undo and comparison | Reset restores a reproducible preset, including transport stopped. Keep original material available for labelled Original/Changed audition; avoid replacing it when adjusting parameters. Design undo for multi-step edits during #24–#26. Explain what reset, delete and export affect. |
-| Visualisation | Name signal and units. Show a stable window and consistent scale for comparisons. Waveform maps amplitude over time, spectrum maps amplitude over frequency, and step grid maps steps to named parts. Align compared traces in time, distinguish original and changed with labels and line styles, and describe the meaningful result in text. Use a focusable control for range selection. Keep animation tied to playback, and provide a static or reduced-motion option. |
+[Semantic tokens, component conventions and review criteria](SYSTEM.md) · [Clickable prototype and screenshots](README.md)
 
 ## Learning and representative journeys
 
