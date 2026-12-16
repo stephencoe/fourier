@@ -54,7 +54,13 @@ export function plot(id: string, x: Float32Array, bars = false) {
 }
 let ctx: AudioContext;
 export function context() {
-  return (ctx ??= new AudioContext());
+  if (!ctx || ctx.state === "closed") ctx = new AudioContext();
+  return ctx;
+}
+// Decoding does not need an unlocked output device. Use a fixed sample rate
+// so decoded memory and downstream DSP do not depend on the audio hardware.
+export function decodeAudio(bytes: ArrayBuffer) {
+  return new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes);
 }
 export const transport =
   '<div class="row transport" role="group" aria-label="Playback"><button id="play">Play</button><button id="stop">Stop</button><span role="status" id="status"></span></div>';
@@ -97,8 +103,11 @@ export function player(
         volume.gain.setValueAtTime(0.12, t + buf.duration - fade);
         volume.gain.linearRampToValueAtTime(0, t + buf.duration);
       }
-      source.connect(volume).connect(ac.destination);
+      const gain = volume;
+      source.connect(gain).connect(ac.destination);
       source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
         if (current === source) {
           current = undefined;
           $("status").textContent = "Finished";
