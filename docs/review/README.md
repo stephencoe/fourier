@@ -1,25 +1,26 @@
-# Evaluate the Fourier design prototype
+# Compare the three Fourier instruments
 
-Run `npm ci` and `npm run dev` with Node 22+ and Python 3. Open `http://localhost:3000/review.html` on your computer. The **Instrument** and **Exhibit** links switch directions. You can also open `/review.html?view=exhibit` directly. The production site links to the prototype from its existing home when this branch is served.
+With Node 22+ and Python 3, run `npm ci` and `npm run dev`. Open `http://localhost:3000/review.html` and use the concept links to switch. Direct routes are `/review.html` for **Field Scope**, `/review.html?view=press` for **Wave Press**, and `/review.html?view=sheet` for **Wave Sheet**.
 
-For a phone on the same Wi-Fi network, use your computer's LAN IP in `http://<computer-ip>:3000/review.html`. The dev server listens on all interfaces. Alternatively, serve the built `dist/` directory on a static HTTPS preview you control and open `review.html` under that preview's base path. Use HTTPS on a phone for microphone permission. Plain LAN HTTP can exercise the tone and beat demos without a microphone. On a computer, localhost also allows recording.
+On a phone connected to the same Wi-Fi network, open `http://<computer-ip>:3000/review.html` using your computer's LAN address. You can also serve `dist/` on a static HTTPS preview. The oscillator works without microphone access. If you follow the recording link under **More experiments**, use HTTPS on a phone.
 
-## Try this on both layouts
+## One experiment, three ways to play it
 
-1. Start with device volume low. Find **Play tone** without scrolling where possible. Play the sine, predict what a square will sound like, choose **Square**, then move pitch up and watch the waveform. Try Stop and Reset.
-2. Open **Why does the sound change?** and choose how far to read. Explain one change you could hear or see.
-3. Follow **Remix a voice**. In Sound Factory use Record and Finish recording, audition Original, then choose a drum and a voice effect. Use Plucks if you skip microphone access. Follow **Build a beat** from the review page, start playback, change a step and stop.
-4. Use **Laboratory** to find a familiar experiment by concept. Repeat at a narrow width and on desktop. With a keyboard, check focus, pitch arrows and disclosure. Time the first audible interaction and the first observation you can explain.
+1. Start with your device volume low. Find **Play**. Leave pitch at 220 Hz and switch from Sine to Square. Use the printed waveform keys and listen for the buzz.
+2. Move pitch to about 440 Hz. Watch the waveform fit about twice as many cycles in the same 18 ms. On desktop drag Field Scope's dial up and down as well. In Wave Sheet, compare the dashed one-period guide and the period readout.
+3. Find **Stop**, then **Reset**. Use the keyboard to test visible focus, arrow keys on pitch and waveform selection. Expand **Why does a square wave buzz?** when you want more depth.
+4. Repeat on a phone. Look for the instrument you would reach for first and which one helps you explain what changed. Time the first audible action and first discovery if you're evaluating the learning goals.
 
-Both voice and beat links enter the current Sound Factory. Returning to the review page starts a new oscillator session. Use the test to compare layout and the existing entry points. The future cross-experiment journeys are described in the [design framework](DESIGN.md).
+The review switch starts a fresh session for each concept. The starting settings, output path and signal generation are identical. [Art direction and trade-offs](DESIGN.md#instrument-studies)
 
 ## Screenshots
 
-| Direction | Phone · 390 × 844 | Desktop · 1440 × 1000 |
+| Instrument | Phone · 390 × 844 | Desktop · 1440 × 1000 |
 | --- | --- | --- |
-| Instrument | [![Instrument phone](instrument-phone.png)](instrument-phone.png) | [![Instrument desktop](instrument-desktop.png)](instrument-desktop.png) |
-| Exhibit | [![Exhibit phone](exhibit-phone.png)](exhibit-phone.png) | [![Exhibit desktop](exhibit-desktop.png)](exhibit-desktop.png) |
+| Field Scope | [![Field Scope phone](field-scope-phone.png)](field-scope-phone.png) | [![Field Scope desktop](field-scope-desktop.png)](field-scope-desktop.png) |
+| Wave Press | [![Wave Press phone](wave-press-phone.png)](wave-press-phone.png) | [![Wave Press desktop](wave-press-desktop.png)](wave-press-desktop.png) |
+| Wave Sheet | [![Wave Sheet phone](wave-sheet-phone.png)](wave-sheet-phone.png) | [![Wave Sheet desktop](wave-sheet-desktop.png)](wave-sheet-desktop.png) |
 
 ## Verification
 
-`npm test` passes 19 tests. Headless Chromium exercised both directions at 320 × 740, 390 × 844, 768 × 1024 and 1440 × 1000. Checks covered horizontal overflow, play/stop, waveform changes, pitch arrows, reset and the explanation disclosure. The Sound Factory smoke test used Chromium's simulated microphone. Real handset audio, microphone permissions, Safari behaviour and the timing goals still need human review.
+`npm test` covers the existing DSP, recording lifecycle and Pages build. Headless Chromium exercised all three concepts at 320 × 740, 390 × 844, 768 × 1024 and 1440 × 1000. The check covered explicit playback, shape changes, keyboard pitch adjustment, stop, reset, disclosure, overflow and desktop dial drag. It also opened all six existing experiment routes and exercised the Sound Factory beat and simulated microphone. Physical phone audio, Safari behaviour and the learning timing goals are for human review.
