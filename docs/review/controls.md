@@ -1,0 +1,1 @@
+Keep transport at the instrument edge and place tabular values in their own column. A compact checkbox retains a full 44 px label target. Check sticky controls with long status text and landscape keyboards.

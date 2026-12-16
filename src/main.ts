@@ -51,6 +51,15 @@ function render() {
     const instrument = document.createElement("section");
     instrument.className = "workbench";
     const heading = main.querySelector("h1")!;
+    const playback = main.querySelector(".transport");
+    if (playback) heading.after(playback);
+    const panic = main.querySelector("#synth-panic");
+    if (panic) {
+      const strip = document.createElement("div");
+      strip.className = "transport";
+      strip.append(panic);
+      heading.after(strip);
+    }
     heading.id = "experiment-title";
     instrument.setAttribute("aria-labelledby", heading.id);
     for (const element of Array.from(main.childNodes)) {
