@@ -9,3 +9,6 @@ A harmonic is a sine at k times the fundamental. L1 normalization bounds the pea
 For the chirp sin(2π(110t + 330t²)), differentiating phase gives 110 + 660t Hz. Frame peaks represent the middle of the window. At 48 kHz, 4096 samples span 85.3 ms. Finer bin spacing costs timing precision. Short selections mostly show padding. The map subsamples long recordings and can miss transients.
 
 Files stay local. Metadata and size checks precede decoding. The browser still allocates full decoded channels before the final sample guard, so misleading metadata can cause transient memory spikes. Mono averaging can cancel opposite phases. Could a mid/side display reveal this?
+
+## 003
+Grains decouple hop time from read speed. For a periodic Hann, w(t) + w(t + ½) = 1. Here we use symmetric endpoints and arbitrary read positions, so exact reconstruction is not expected. Linear interpolation is cheap but does not suppress pitch-up aliasing. Dense textures can cancel or reinforce. Freeze locks the scan, not the random offsets. The render restarts on edits and tapers its final 10 ms. Compare cubic interpolation and low-pass filtering in a future experiment.

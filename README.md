@@ -9,3 +9,5 @@ Choose GitHub Actions under Settings → Pages. Pull requests run tests. Pushes 
 Choose Additive at 220 Hz and raise the even harmonics.
 ### 002 · Microscope
 Move Start through Rising chirp to watch the FFT peak climb.
+### 003 · Granular
+Choose Frozen chirp, scrub through the selection and save the three-second mono WAV.
