@@ -4,6 +4,7 @@ Fourier is a musical instrument you can immediately play, an interactive science
 
 | Destination | Purpose | Examples |
 | --- | --- | --- |
+| Rack | Combine instruments and hear how layers, automation and effects shape an arrangement | Independent acid, Synth 01, percussion and sample lanes |
 | Reconstructions | Rebuild an interesting musical sound, one audible change at a time | Acid bass from an original sequence and a resonant mono voice |
 | Playground | Make a sound, change it, make something with it | Remix a voice, build a beat, shape a tone |
 | Laboratory | Explore a question with repeatable comparisons and visible signals | Science of sound, Sound Factory, Synthesiser, Rhythm, Effects |
@@ -15,6 +16,10 @@ Start new work with a musical sound and a question about how it was made. Identi
 **Play → Predict → Change → Observe → Understand → Apply.** Entry is anywhere. A preset starts quietly after an explicit action. A question offers one variable to change. A plot shows what the ear just heard. The explanation can go from everyday language to physical mechanism, equation and implementation. A new use gives the learner a reason to try again.
 
 Aim for ten seconds to an intentional sound and one minute to an interesting discovery. Observe those moments in a review session with newcomers. Keep recording local and in memory by default. Provide quiet gain, a visible stop and reversible changes. Reward curiosity through audible results and creative prompts, with no mandatory lessons, points, streaks or progress gates.
+
+Rack is where instruments come together. Its shared transport lets learners hear one layer, bring in others and compare how an arrangement changes. Reconstructions continue to set the direction for shared instrument and Rack capabilities. Keep the coral identity across instruments and experiments.
+
+The longer-term workbench follows **digital instrument → component model → virtual circuit → physical build → measure and compare**. Software synthesis, a circuit solver and a real instrument can address the same musical question with different signal types, operating limits and results. Start with a passive RC low-pass and compare the predicted digital and ideal circuit responses with a properly measured breadboard circuit. See the [hybrid instrument decision](docs/HYBRID-INSTRUMENTS.md).
 
 Keep native Web Audio, TypeScript, local processing and static hosting. The design review covers proposals and a small browser prototype. Incremental rollout and shared state depend on human review. Circuit Lab and Workshop are future destinations.
 
