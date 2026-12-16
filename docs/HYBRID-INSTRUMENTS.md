@@ -29,7 +29,7 @@ Keep the present digital instance contract small. A comparison record can descri
 
 ## First example · Passive RC low-pass
 
-A resistor in series with the source and a capacitor from output to the reference ground form a first-order low-pass. With an ideal voltage source and negligible load, \(H(j\omega)=1/(1+j\omega RC)\), cutoff is \(1/(2\pi RC)\), and step response rises with time constant \(RC\). For 10 kΩ and 10 nF, the time constant is 100 μs and the nominal cutoff is about 1.59 kHz. At cutoff the magnitude is about −3.01 dB and the phase is −45°.
+A resistor in series with the source and a capacitor from output to the reference ground form a first-order low-pass. With an ideal voltage source and negligible load, `H(jω) = 1 / (1 + jωRC)`, cutoff is `1 / (2πRC)`, and step response rises with time constant `RC`. For 10 kΩ and 10 nF, the time constant is 100 μs and the nominal cutoff is about 1.59 kHz. At cutoff the magnitude is about −3.01 dB and the phase is −45°.
 
 1. **Digital filter.** Use a one-pole DSP approximation such as `y += (1 − exp(−1 / (sampleRate × R × C))) × (x − y)`. Plot its actual discrete-time response beside the continuous ideal. Sample-rate effects become more visible as cutoff moves toward Nyquist. Fourier's resonant synth biquad has a different order and response.
 2. **Ideal circuit.** Start with a two-component schematic and editable R and C. Compute frequency and step responses analytically, with explicit source and load assumptions. Show a tolerance range by evaluating the R and C corners. An optional future load changes both the DC gain and the effective resistance seen by the capacitor.
