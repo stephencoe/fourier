@@ -10,7 +10,7 @@ import { downloadJSON, type EditablePatch } from "./patch-library.js";
 import { openPatch } from "./patch-ui.js";
 import { articulation } from "./acid.js";
 import { automationSegment, automationTargets, readLane } from "./rack-automation.js";
-import { acidArrangement } from "./rack-demo.js";
+import { arrangement, arrangements } from "./arrangements.js";
 import { inserts } from "./rack-effects.js";
 import { arrangementStep, audibleTracks, canAddInstrument, copyRack, fitsRackAudio, newRack, packRack, rackFileLimit, rackFromReconstruction, readRack, startRack, trackFromPatch } from "./rack-session.js";
 import { acidParameters, instrumentState, instruments, parseRackPattern, synthParameters, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
@@ -20,6 +20,7 @@ import { $, context, labels, onRouteExit, routeSignal, slider, transport } from 
 let transfer: { source: Reconstruction; buildUp: boolean } | undefined;
 
 export function openInRack(source: Reconstruction, buildUp = false) {
+  if (savedRack && !confirm("Replace Rack and discard unsaved changes?")) return;
   transfer = { source, buildUp };
   location.hash = "Rack";
 }
@@ -83,6 +84,7 @@ export function rackWorkbench() {
   if (transfer) {
     const [acid, kick, hat, clap] = config.tracks;
     if (transfer.buildUp) {
+      config.arrangement = "acid";
       config.buildUp = true;
       config.stage = 1;
       acid.layer = 3;
@@ -117,14 +119,13 @@ export function rackWorkbench() {
       <div class="row rack-tools">
         <label>Loop <select id="rack-bars">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join("")}</select> bars</label>
         <label id="rack-stage-label" hidden>Build-up stage <select id="rack-stage">
-          <option value="1">Kick</option><option value="2">Hats and percussion</option>
-          <option value="3">Acid bass</option><option value="4">Additional synth</option>
-          <option value="5">Effects</option>
         </select></label>
-        <button id="rack-demo">Load acid demo</button>
+        <label>Library <select id="library-rack">${Object.entries(arrangements).map(([id,a]) => `<option value="${id}">${a.name}</option>`).join("")}</select></label>
+        <button id="audition-rack">Listen before loading</button>
+        <button id="rack-demo">Load arrangement</button>
       </div>
       <div class="row">
-        <label>Zoom <select id="zoom"><option>Overview</option><option selected>Patterns</option><option>Bar</option><option>Track</option></select></label>
+        <p id="rack-preview"></p></div><div class="row"><label>Zoom <select id="zoom"><option>Overview</option><option selected>Patterns</option><option>Bar</option><option>Track</option></select></label>
         <label><input type="checkbox" id="follow"> Follow</label>
         <label><input type="checkbox" id="curves"> Automation</label>
       </div>
@@ -259,7 +260,7 @@ export function rackWorkbench() {
       const lane = document.createElement("div");
       lane.className = "rack-lane";
       const enabled = active.has(track);
-      lane.innerHTML = `<span><small>${enabled ? "Enabled" : "Silent"}</small></span>
+      lane.innerHTML = `<span><small>${enabled ? "On" : "Silent"}${config.buildUp ? " · " + track.layer : ""}</small></span>
         <div class="rack-events ${enabled ? "" : "rack-silent"}"></div>`;
       lane.lastElementChild!.setAttribute("aria-label", trackName(track) + " pattern");
       const focus = level === 3 && selected === track.id;
@@ -544,13 +545,19 @@ export function rackWorkbench() {
     $<HTMLInputElement>("rack-tempo").value = String(config.bpm);
     updateAdd();
     loopLength.value = String(config.bars);
+    const entry = config.arrangement && Object.hasOwn(arrangements,config.arrangement) ? arrangements[config.arrangement] : undefined;
+    $("rack-arrangement-title").textContent = entry?.name ?? "Arrangement";
+    stage.replaceChildren(...[...(entry?.stages ?? ["Layer 1","Layer 2","Layer 3","Layer 4"]), "Effects"].map((name,i) => new Option(name,String(i+1))));
     stage.value = String(config.stage);
     echo.checked = config.echo;
     $("rack-stage-label").hidden = !config.buildUp;
     renderArrangement();
     labels();
   }
+  let audition: ReturnType<typeof startRack> | undefined;
   function stop() {
+    audition?.dispose();
+    audition = undefined;
     player?.dispose();
     player = undefined;
     tracks.querySelectorAll("meter").forEach(m => m.value = 0);
@@ -565,14 +572,35 @@ export function rackWorkbench() {
     config.echo = echo.checked;
     player?.sync();
   };
+  const library = $<HTMLSelectElement>("library-rack");
+  function preview() {
+    if (audition) stop();
+    const example = arrangement(library.value);
+    $<HTMLButtonElement>("audition-rack").disabled = !example.tracks.length;
+    $("rack-preview").textContent = `Preview · ${example.bpm} BPM · ${example.bars} bars · ${example.tracks.length} lanes · ${arrangements[library.value].stages.join(" → ")}`;
+  }
+  $("audition-rack").onclick = () => {
+    stop();
+    const audio = context();
+    const example = arrangement(library.value);
+    const playing = startRack(audio,example);
+    audition = playing;
+    status.textContent = "Previewing " + arrangements[library.value].name;
+    void audio.resume().catch(() => {
+      if (audition === playing) stop();
+    });
+  };
+  library.onchange = preview;
+  preview();
   $("rack-demo").onclick = () => {
+    if (!confirm("Replace Rack and discard unsaved changes?")) return;
     importRequest++;
     stop();
-    Object.assign(config, acidArrangement());
+    Object.assign(config, arrangement(library.value));
     initial = copyRack(config);
-    nextId = 6;
+    nextId = Math.max(0,...config.tracks.map(t => t.id))+1;
     render();
-    message.textContent = "Evolving acid arrangement loaded";
+    message.textContent = arrangements[library.value].name + " loaded";
   };
   loopLength.onchange = () => {
     stop();
@@ -604,6 +632,7 @@ export function rackWorkbench() {
   };
   $("play").onclick = () => {
     if (player) return;
+    if (audition) stop();
     const audio = context();
     const resumed = audio.resume();
     const playing = startRack(audio, config, (step, time) => queuedSteps.push({ step, time }));
@@ -618,6 +647,7 @@ export function rackWorkbench() {
   };
   $("stop").onclick = stop;
   $("rack-reset").onclick = () => {
+    if (!confirm("Reset Rack and discard unsaved changes?")) return;
     importRequest++;
     stop();
     Object.assign(config, copyRack(initial));
@@ -637,6 +667,7 @@ export function rackWorkbench() {
       if (file.size > rackFileLimit) throw new Error("Rack file is too large.");
       const next = readRack(await file.text());
       if (signal.aborted || request !== importRequest) return;
+      if (!confirm("Replace Rack and discard unsaved changes?")) return;
       stop();
       Object.assign(config, next);
       initial = copyRack(config);

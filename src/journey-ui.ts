@@ -1,4 +1,5 @@
-import { journeyArrangement, journeyTone } from "./journey-score.js";
+import { arrangement } from "./arrangements.js";
+import { journeyTone } from "./journey-score.js";
 import { openArrangement } from "./rack-ui.js";
 import { $, player } from "./ui.js";
 import { handoff } from "./workspace.js";
@@ -37,5 +38,5 @@ export function journeyWorkbench() {
   $("journey-stop").onclick = audio.stop;
   $("journey-inspect").onclick = () => handoff(sound, "Microscope");
   $("journey-shape").onclick = () => handoff(sound, "Granular");
-  $("journey-rack").onclick = () => openArrangement(journeyArrangement());
+  $("journey-rack").onclick = () => openArrangement(arrangement("firefly"));
 }
