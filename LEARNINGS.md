@@ -255,3 +255,12 @@ simply successive powers of the feedback control. Disconnecting
 the old graph before restarting cleared the scheduled repeats.
 A/B compares the same source window using bounded RMS compensation.
 The comparison does not estimate perceived loudness.
+
+## Bass Laboratory · #19
+
+Reese at A1 has upper oscillators at 110 and about 112.05 Hz.
+Chromium offline renders of 18 combinations (three sounds, three layer
+choices, two channel modes) peaked between .004 and .129. Sub-only
+peaks were .044 in both modes. The stereo comparison delays the right
+upper layer by 6 ms. Rack receives the two centred layers with drive.
+Check small-speaker audibility and perceived level by ear in #83.
