@@ -21,7 +21,7 @@ export const noteFrequency = (note: number) => 440 * 2 ** ((note - 69) / 12);
 export const tuning = (osc: OscillatorSettings) => 1200 * osc.octave + 100 * osc.semitone + osc.fine;
 
 export interface VoiceGate {
-  start(time: number): void;
+  start(time: number, velocity?: number): void;
   release(time: number): number;
   silence(time: number): void;
   dispose(): void;
@@ -130,13 +130,13 @@ export function createVoices(
   }
   return {
     noteOn, noteOff, panic,
-    scheduleNote(note: number, time: number, duration: number) {
+    scheduleNote(note: number, time: number, duration: number, velocity = 1) {
       const voice = voices.find(candidate => !candidate.token && candidate.until <= time);
       if (!voice) return;
       voice.note = note;
       voice.starts = time;
       tune(voice, time, true, time);
-      voice.gate.start(time);
+      voice.gate.start(time, velocity);
       voice.until = voice.gate.release(time + duration);
     },
     update(next: VoiceSettings) {

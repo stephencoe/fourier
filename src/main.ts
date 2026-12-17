@@ -13,6 +13,7 @@ import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";
 import { anatomy } from "./anatomy.js";
 import { factory } from "./factory.js";
+import { midiLab } from "./midi-ui.js";
 import { breakLab } from "./break-lab.js";
 import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
@@ -44,6 +45,7 @@ const labs = {
   Granular: granular,
   Breaks: breakLab,
   Factory: factory,
+  MIDI: midiLab,
   Anatomy: anatomy,
   Genres: genres,
 };

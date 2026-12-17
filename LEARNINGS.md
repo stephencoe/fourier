@@ -353,3 +353,6 @@ Compare Canopy bars one and two at stage three. Both break lanes are enabled but
 
 ## Listening candidates · #104
 Hold phrase and tempo fixed when changing patch. Compare attacks solo before adding echoes. Stage and patch round trips say nothing about resemblance.
+
+## MIDI · #107
+A note can cross a tempo change. Integrate time at both edges before computing duration. Compare a chord in practice against its grid approximation in Rack.
