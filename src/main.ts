@@ -1,3 +1,4 @@
+import { rcWorkbench } from "./rc-workbench.js";
 import { bindHeadphones } from "./listening.js";
 import { effectsWorkbench } from "./effects-workbench.js";
 import { drumWorkbench } from "./drum-workbench.js";
@@ -24,6 +25,7 @@ import { exportSound, forgetSound, handoff, workspace } from "./workspace.js";
 
 const labs = {
   Synth: () => synthInstrument(),
+  CircuitRC: rcWorkbench,
   Effects: effectsWorkbench,
   InstrumentDrums: drumWorkbench,
   InstrumentFM: fmInstrument,
@@ -132,6 +134,7 @@ function render() {
         <div><dt>Saved creations</dt><dd><a href="#Instruments">Instrument library</a></dd></div>
         <div><dt>Synthesiser</dt><dd><a href="#Bass">Bass Laboratory</a><a href="#Synth">Synth 01</a><a href="#InstrumentFM">Synth 02 · FM</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#InstrumentDrums">Drum Workbench</a><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
+        <div><dt>Circuits</dt><dd><a href="#CircuitRC">Passive RC low-pass</a></dd></div>
         <div><dt>Effects</dt><dd><a href="#Effects">Effects Workbench</a><a href="#Granular">Granular resampling</a></dd></div>
       </dl>`;
   }

@@ -336,3 +336,14 @@ simply successive powers of the feedback control. Disconnecting
 the old graph before restarting cleared the scheduled repeats.
 A/B compares the same source window using bounded RMS compensation.
 The comparison does not estimate perceived loudness.
+
+## Circuit 01 · #27
+
+At 10 kΩ and 10 nF, RC is 100 μs and the cutoff is about 1.59 kHz.
+At that frequency the ideal response is −3.01 dB and −45°. The
+digital coefficient matches charging sampled once per sample.
+Its discrete-time response increasingly differs from the ideal
+frequency response near Nyquist. Comparing both with the same-cutoff
+biquad shows how filter order also changes the roll-off.
+The comparison uses ideal component assumptions. Physical bench
+measurements, interface calibration and component variation remain open.
