@@ -1,3 +1,4 @@
+import { createFM, fmPresets } from "./fm.js";
 import { midiLimit, midiPatterns, readMidi } from "./midi.js";
 import { guideMarkup, performanceGuide } from "./performance.js";
 import { newRack, trackFromPatch } from "./rack-session.js";
@@ -15,10 +16,10 @@ export function midiLab() {
     <section id="selection" hidden>
       <div class="row"><label>Track<select id="track"></select></label>
       <label>Channel<select id="channel"></select></label>
-      <label>Synth 01<select id="instrument">${presets.map(p=>`<option>${p.name}</option>`).join("")}</select></label></div>
+      <label>Instrument<select id="instrument"><optgroup label="Synth 01">${presets.map(p=>`<option>${p.name}</option>`).join("")}</optgroup><optgroup label="Synth 02 · FM">${fmPresets.map(p=>`<option>${p.name}</option>`).join("")}</optgroup></select></label></div>
       <p id="summary"></p>
       <div id="guide"></div>
-      <p>Listen plays chords with up to eight voices including release tails. While stopped, practise chord tones one by one. Play along follows the clock.</p>
+      <p>Listen plays chords with up to eight Synth 01 or six FM voices including release tails. While stopped, practise chord tones one by one. Play along follows the clock.</p>
       <h2>Arrange in Rack</h2>
       <p>First four 4/4 bars · nearest sixteenth · fixed gates and initial tempo · up to three notes per step, MIDI 24–84. Loud hits get an accent marker. Printed dynamics and tempo changes stay in practice.</p>
       <button id="map">Open in Rack</button>
@@ -55,13 +56,23 @@ export function midiLab() {
         const {patterns,skipped}=midiPatterns(events,division);
         const rackTempo=Math.max(60,Math.min(180,Math.round(bpm)));
         $("summary").textContent=`${events.length} notes · starts at ${bpm.toFixed(1)} BPM · Rack ${rackTempo} BPM, ${skipped} notes omitted`;
-        const settings=presetPatch(instrument.selectedIndex);
+        const fm=fmPresets[instrument.selectedIndex-presets.length]?.settings;
+        const settings=presetPatch(fm ? 0 : instrument.selectedIndex);
         settings.mono=false;
         $("guide").innerHTML=guideMarkup.replace("Tempo (BPM)","Speed (%)");
         $("band").parentElement!.hidden=true;
         const pace=$<HTMLInputElement>("pace");
         pace.min="25"; pace.max="100"; pace.value="100";
-        const voice=(audio:AudioContext)=>createSynth(audio,settings,audio.destination,false);
+        const voice=(audio:AudioContext)=>{
+          if (!fm) return createSynth(audio,settings,audio.destination,false);
+          const engine=createFM(audio,audio.destination);
+          return {
+            ...engine,
+            noteOn:(token:string,note:number)=>engine.noteOn(token,note,fm),
+            scheduleNote:(note:number,time:number,duration:number,velocity:number)=>
+              engine.scheduleNote(note,fm,time,duration,velocity),
+          };
+        };
         performanceGuide(events.map(e=>e.note),4,{events,signal:active.signal,instrument:voice},voice);
         const map=$<HTMLButtonElement>("map");
         map.disabled=!patterns.length;
@@ -69,7 +80,9 @@ export function midiLab() {
           const rack=newRack();
           rack.bpm=rackTempo;
           rack.tracks=patterns.map((pattern,i)=>{
-            const lane=trackFromPatch({version:2,id:crypto.randomUUID(),instrument:"synth",settings,name:instrument.value},i+1);
+            const meta={version:2 as const,id:crypto.randomUUID(),name:instrument.value};
+            const lane=trackFromPatch(fm ? {...meta,instrument:"fm",settings:fm} :
+              {...meta,instrument:"synth",settings},i+1);
             lane.pattern=pattern;
             return lane;
           });
