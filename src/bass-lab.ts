@@ -32,9 +32,14 @@ export function bassLab() {
   const smallSpeaker=()=>phone.checked && !headphonesEnabled() && layer.selectedIndex!==1;
   const make=(audio:BaseAudioContext)=>bassVoice(audio,settings(),layer.selectedIndex,$<HTMLInputElement>("wide").checked,smallSpeaker());
   let live:ReturnType<typeof make>|undefined;
-  let note=33, revision=0, timer=0;
+  let note=33, revision=0, timer=0, redraw=0;
+  let rendering=false;
+  const held=new Map<string,number>();
+  const signal=routeSignal();
   function stop(){
     clearTimeout(timer);
+    timer=0;
+    held.clear();
     live?.dispose();
     live=undefined;
   }
@@ -45,34 +50,56 @@ export function bassLab() {
     return live.voices;
   }
   async function inspect(){
-    const id=++revision;
-    const p=settings();
-    $("beat").textContent=`Held note · ${noteFrequency(note).toFixed(1)} Hz sub · ${layer.selectedIndex===1 ? "upper layer muted" : beating(note+(smallSpeaker()?12:0),p.detune).toFixed(2)+" beats/s between upper oscillators"}`;
-    const audio=new OfflineAudioContext(2,96000,48000);
-    const voice=make(audio);
-    voice.voices.forEach(v=>v.scheduleNote(note,0,2));
-    const data=(await audio.startRendering()).getChannelData(0);
-    voice.dispose();
-    if(id!==revision || signal.aborted) return;
-    plot("low-wave",data.slice(0,3840).map(x=>x*4));
-    plot("low-spectrum",spectrum(data,16384).slice(0,256).map(x=>Math.min(1,x*4)),true);
-    plot("beats",Float32Array.from({length:960},(_,i)=>Math.max(...data.subarray(i*100,i*100+100).map(Math.abs))*4),true);
+    redraw=0;
+    if (rendering || signal.aborted) return;
+    rendering=true;
+    const id=revision;
+    try {
+      const p=settings();
+      $("beat").textContent=`Held note · ${noteFrequency(note).toFixed(1)} Hz sub · ${layer.selectedIndex===1 ? "upper layer muted" : beating(note+(smallSpeaker()?12:0),p.detune).toFixed(2)+" beats/s between upper oscillators"}`;
+      const audio=new OfflineAudioContext(2,96000,48000);
+      const voice=make(audio);
+      voice.voices.forEach(v=>v.scheduleNote(note,0,2));
+      const data=await audio.startRendering().then(buffer=>buffer.getChannelData(0)).finally(voice.dispose);
+      if(id!==revision || signal.aborted) return;
+      plot("low-wave",data.slice(0,3840).map(x=>x*4));
+      plot("low-spectrum",spectrum(data,16384).slice(0,256).map(x=>Math.min(1,x*4)),true);
+      plot("beats",Float32Array.from({length:960},(_,i)=>Math.max(...data.subarray(i*100,i*100+100).map(Math.abs))*4),true);
+    } finally {
+      rendering=false;
+      if (id!==revision && !redraw && !signal.aborted) queuePreview();
+    }
   }
-  const signal=routeSignal();
+  function queuePreview() {
+    revision++;
+    clearTimeout(redraw);
+    redraw=window.setTimeout(() => {
+      void inspect().catch(error => {
+        if (!signal.aborted) console.error("Bass preview unavailable",error);
+      });
+    },120);
+  }
   const clear=bindKeyboard($("low-keys"),()=>1,signal,(token,n)=>{
+    if (timer) stop();
+    held.set(token,n);
     note=n;
     start().forEach(v=>v.noteOn(token,n));
-    void inspect();
-  },token=>live?.voices.forEach(v=>v.noteOff(token)),stop);
+    queuePreview();
+  },token=>{
+    held.delete(token);
+    live?.voices.forEach(v=>v.noteOff(token));
+    const next=Array.from(held.values()).at(-1);
+    if (next!==undefined && next!==note) {
+      note=next;
+      queuePreview();
+    }
+  },stop);
   function update(){
     clear();
     phone.disabled=headphonesEnabled() || layer.selectedIndex===1;
     labels();
-    clearTimeout(redraw);
-    revision++;
-    redraw=window.setTimeout(inspect,80);
+    queuePreview();
   }
-  let redraw=0;
   function load(){
     const p=basses[preset.selectedIndex];
     for(const [id,n] of Object.entries({spread:p.detune,move:p.movement,push:p.drive})) $<HTMLInputElement>(id).valueAsNumber=n;
