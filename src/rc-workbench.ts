@@ -1,7 +1,8 @@
 import { comparisonBiquad, discreteResponse, filterRC, idealResponse, rcCharging, rcCoefficient, rcCutoff,
   rcLimits, rcPresets, rcTime, type RCValues } from "./rc-filter.js";
+import { previewQueue } from "./preview-queue.js";
 import { builtinSound, soundPicker, soundSelector } from "./sound-selector.js";
-import { $, chart, onRouteExit, player, plot, plotColour, routeSignal, transport, value } from "./ui.js";
+import { $, chart, context, onRouteExit, player, plot, plotColour, routeSignal, transport, value } from "./ui.js";
 import { findSound, handoff, soundAsset, workspace } from "./workspace.js";
 
 function drawSchematic(values: RCValues) {
@@ -132,8 +133,10 @@ export function rcWorkbench() {
     <details><summary>Future bench comparison</summary><p>Use a 10 kΩ resistor, a 10 nF capacitor, a breadboard, a low-voltage signal generator and a high-impedance oscilloscope probe. Measure the generator and output against the same reference ground. Expect about 1.59 kHz cutoff, −3.01 dB and −45° there, and about 100 µs to reach 63% of a step. Include source resistance and the probe’s resistance and capacitance in the comparison. Check instrument ratings and use a protected, level-matched interface for any audio recording. Keep raw circuit signals away from computer or phone audio inputs.</p></details>`;
 
   const signal = routeSignal();
+  const queue = previewQueue(signal, 0);
   let revision = 0;
   let response: Float32Array | undefined;
+  let reference: BiquadFilterNode | undefined;
   const mode = $<HTMLSelectElement>("rc-compare");
   const playback = player(() => response ?? sound.data, () => sound.rate, false, { controls: false, statusElement: $("status") });
   const source = soundSelector(sound, selected => { sound = selected; draw(); }, playback.stop);
@@ -144,9 +147,11 @@ export function rcWorkbench() {
     const { rate } = sound, tau = rcTime(values), cutoff = rcCutoff(values);
     const end = rate / 2 * .999;
     const frequencies = Float32Array.from({ length: 301 }, (_, i) => 10 * (end / 10) ** (i / 300));
-    const biquad = comparisonBiquad(new OfflineAudioContext(1, 1, rate), cutoff);
+    if (reference?.context.sampleRate !== rate)
+      reference = comparisonBiquad(new OfflineAudioContext(1, 1, rate), cutoff);
+    reference.frequency.value = Math.min(rate * .499, cutoff);
     const gain = new Float32Array(frequencies.length), phase = new Float32Array(frequencies.length);
-    biquad.getFrequencyResponse(frequencies, gain, phase);
+    reference.getFrequencyResponse(frequencies, gain, phase);
     const alpha = rcCoefficient(rate, tau);
     const analog = Array.from(frequencies, hz => idealResponse(hz, tau));
     const discrete = Array.from(frequencies, hz => discreteResponse(hz, rate, alpha));
@@ -191,18 +196,12 @@ export function rcWorkbench() {
     mode.value = "rc";
     draw();
   };
-  async function prepare() {
-    if (mode.value === "dry") return sound.data;
-    return response ?? (mode.value === "rc" ? filterRC(sound.data, sound.rate, rcTime(values))
-      : digitalCompare(sound.data, sound.rate, rcCutoff(values)));
-  }
-  async function run(inspect: boolean) {
+  function run(inspect: boolean) {
     source.stop();
     playback.stop();
     const request = ++revision;
-    try {
-      const samples = await prepare();
-      if (signal.aborted || request !== revision) return;
+    const current = () => !signal.aborted && request === revision;
+    function apply(samples: Float32Array) {
       response = samples;
       if (inspect) {
         const name = mode.value === "rc" ? "RC one-pole" : "Low-pass biquad";
@@ -210,12 +209,26 @@ export function rcWorkbench() {
           `${name} · cutoff ${rcCutoff(values).toFixed(2)} Hz`);
         handoff(filtered, "Microscope", findSound(sound.originId) ?? sound);
       } else playback.play(samples);
-    } catch (error) {
-      if (!signal.aborted && request === revision) $("status").textContent = (error as Error).message;
     }
+    if (mode.value === "biquad" && !response) {
+      if (!inspect) void context().resume().catch(() => {
+        if (current()) $("status").textContent = "Audio unavailable.";
+      });
+      queue(async latest => {
+        if (!current()) return;
+        try {
+          const samples = await digitalCompare(sound.data, sound.rate, rcCutoff(values));
+          if (current() && latest()) apply(samples);
+        } catch (error) {
+          if (current() && latest()) $("status").textContent = (error as Error).message;
+        }
+      });
+      return;
+    }
+    apply(response ?? (mode.value === "dry" ? sound.data : filterRC(sound.data, sound.rate, rcTime(values))));
   }
-  $("play").onclick = () => void run(false);
-  $("rc-inspect").onclick = () => void run(true);
+  $("play").onclick = () => run(false);
+  $("rc-inspect").onclick = () => run(true);
   $("stop").onclick = () => { revision++; playback.stop(); source.stop(); };
   onRouteExit(() => { revision++; playback.stop(); });
   const circuit = $<HTMLCanvasElement>("rc-circuit");
