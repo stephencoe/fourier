@@ -121,6 +121,7 @@ export function rackWorkbench() {
         <label id="rack-stage-label" hidden>Build-up stage <select id="rack-stage">
         </select></label>
         <label>Library <select id="library-rack">${Object.entries(arrangements).map(([id,a]) => `<option value="${id}">${a.name}</option>`).join("")}</select></label>
+        <button id="audition-rack">Listen before loading</button>
         <button id="rack-demo">Load arrangement</button>
       </div>
       <div class="row">
@@ -553,7 +554,10 @@ export function rackWorkbench() {
     renderArrangement();
     labels();
   }
+  let audition: ReturnType<typeof startRack> | undefined;
   function stop() {
+    audition?.dispose();
+    audition = undefined;
     player?.dispose();
     player = undefined;
     tracks.querySelectorAll("meter").forEach(m => m.value = 0);
@@ -570,9 +574,22 @@ export function rackWorkbench() {
   };
   const library = $<HTMLSelectElement>("library-rack");
   function preview() {
+    if (audition) stop();
     const example = arrangement(library.value);
+    $<HTMLButtonElement>("audition-rack").disabled = !example.tracks.length;
     $("rack-preview").textContent = `Preview · ${example.bpm} BPM · ${example.bars} bars · ${example.tracks.length} lanes · ${arrangements[library.value].stages.join(" → ")}`;
   }
+  $("audition-rack").onclick = () => {
+    stop();
+    const audio = context();
+    const example = arrangement(library.value);
+    const playing = startRack(audio,example);
+    audition = playing;
+    status.textContent = "Previewing " + arrangements[library.value].name;
+    void audio.resume().catch(() => {
+      if (audition === playing) stop();
+    });
+  };
   library.onchange = preview;
   preview();
   $("rack-demo").onclick = () => {
@@ -615,6 +632,7 @@ export function rackWorkbench() {
   };
   $("play").onclick = () => {
     if (player) return;
+    if (audition) stop();
     const audio = context();
     const resumed = audio.resume();
     const playing = startRack(audio, config, (step, time) => queuedSteps.push({ step, time }));
@@ -629,6 +647,7 @@ export function rackWorkbench() {
   };
   $("stop").onclick = stop;
   $("rack-reset").onclick = () => {
+    if (!confirm("Reset Rack and discard unsaved changes?")) return;
     importRequest++;
     stop();
     Object.assign(config, copyRack(initial));
