@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { physicalDefault, physicalPartials, physicalPresets, physicalTuning, renderPhysical } from "../dist/physical.js";
+import { createPhysical, physicalVoices, physicalDefault, physicalPartials, physicalPresets, physicalTuning, renderPhysical } from "../dist/physical.js";
 import { readPatch } from "../dist/patch-library.js";
 import { trackFromPatch } from "../dist/rack-session.js";
 
@@ -45,3 +45,28 @@ const loud = renderPhysical(piano, 60, 1);
 assert.ok(rms(quiet.left, 24000, 0, .1) < .4 * rms(loud.left, 24000, 0, .1));
 assert.notDeepEqual(loud.left, loud.right);
 assert.ok(renderPhysical({ ...piano, strings: [false, false, false] }, 60, 1).left.every(x => x === 0));
+
+const stops = [];
+const node = () => ({ connect(target) { return target; }, disconnect() {} });
+const audio = {
+  currentTime: 0,
+  createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setTargetAtTime() {} } }),
+  createWaveShaper: node,
+  createBuffer: (_, frames, rate) => ({ duration: frames / rate, copyToChannel() {} }),
+  createBufferSource() {
+    const record = { start: 0, stop: 0 };
+    stops.push(record);
+    return { ...node(), start(time) { record.start = time; }, stop(time) { record.stop = time; } };
+  },
+};
+const sequence = createPhysical(audio, node());
+for (let i = 0; i < 12; i++) sequence.scheduleNote(48 + i, piano, i * .33 + .1, .1);
+assert.ok(stops.every(note => Math.abs(note.stop - note.start - .24) < 1e-9));
+sequence.dispose();
+assert.ok(stops.every(note => note.stop === 0));
+
+stops.length = 0;
+const chord = createPhysical(audio, node());
+for (let i = 0; i < 16; i++) chord.scheduleNote(48 + i, piano, .1, .2);
+assert.equal(stops.filter(note => note.stop > note.start).length, physicalVoices);
+chord.dispose();
