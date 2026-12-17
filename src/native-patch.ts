@@ -2,11 +2,12 @@ import { drumFilters, drumNames, drumRanges, drumWaves, type DrumKit } from "./d
 import { type FMPatch } from "./fm.js";
 import { acidPatch, type AcidPatch } from "./acid.js";
 import { filterModes, type SynthPatch } from "./synth.js";
+import { physicalModels, physicalRanges, modeRanges, type PhysicalPatch } from "./physical.js";
 import { waveforms } from "./synth-voice.js";
 
 export type NativePatch = {
   version: 2; id: string; name: string;
-} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch } | { instrument: "drums"; settings: DrumKit });
+} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch } | { instrument: "drums"; settings: DrumKit } | { instrument: "physical"; settings: PhysicalPatch });
 
 export function readNativePatch(input: Record<string, unknown>, id: string, name: string): NativePatch {
   function object(value: unknown) {
@@ -28,6 +29,25 @@ export function readNativePatch(input: Record<string, unknown>, id: string, name
     return match;
   }
   const p = object(input.settings);
+  if (input.instrument === "physical") {
+    if (!Array.isArray(p.strings) || p.strings.length !== 3 ||
+        !Array.isArray(p.modes) || p.modes.length < 1 || p.modes.length > 8)
+      throw Error("Invalid string or mode count.");
+    const setting = (key: keyof typeof physicalRanges) => number(p[key], physicalRanges[key][0], physicalRanges[key][1]);
+    return { version: 2, id, name, instrument: "physical", settings: {
+      model: choice(p.model, physicalModels), length: setting("length"), decay: setting("decay"),
+      brightness: setting("brightness"), position: setting("position"), hardness: setting("hardness"),
+      detune: setting("detune"), body: setting("body"), spread: setting("spread"),
+      excitation: choice(p.excitation, ["pluck", "noise"] as const),
+      boundary: choice(p.boundary, ["open", "closed"] as const),
+      strings: [flag(p.strings[0]), flag(p.strings[1]), flag(p.strings[2])],
+      modes: p.modes.map(value => {
+        const mode = object(value);
+        return { hz: number(mode.hz, modeRanges.hz[0], modeRanges.hz[1]),
+          level: number(mode.level, 0, 1), decay: number(mode.decay, modeRanges.decay[0], modeRanges.decay[1]) };
+      }),
+    } };
+  }
   if (input.instrument === "drums") {
     if (!Array.isArray(p.voices) || p.voices.length !== drumNames.length) throw Error("Expected eight drum voices.");
     return { version: 2, id, name, instrument: "drums", settings: {
