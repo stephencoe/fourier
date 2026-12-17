@@ -454,3 +454,9 @@ experiment settings. The single-slot workspace and descriptive
 history are the current boundary. A future tightening can evaluate
 typed, versioned process settings and selective recipe restoration
 using the existing asset contracts.
+
+In 24 kHz Chromium offline renders of the complete four-bar study,
+the lead-only candidates were within 0.16 dB RMS across the same phrase.
+The full arrangement peaked at 0.0292 of full scale. Those results
+check programmed level and headroom. Human comparison with the
+reference and physical-device playback remain in #83.
