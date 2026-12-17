@@ -139,7 +139,15 @@ export function study(id:Study) {
     $<HTMLButtonElement>("back-stage").disabled=!step;
     $<HTMLButtonElement>("next-stage").disabled=step===4;
     $("hint").textContent=item.hints[step];
-    if (dream) labels();
+    if (dream) {
+      const name = patch().name;
+      const leadRow = rows[item.lead];
+      leadRow.querySelector("th")!.textContent = `1 · ${name}`;
+      const [mute, solo] = leadRow.querySelectorAll("input");
+      mute.setAttribute("aria-label", `Mute ${name}`);
+      solo.setAttribute("aria-label", `Solo ${name}`);
+      labels();
+    }
     $("a").setAttribute("aria-pressed",String(!alternate));
     $("b").setAttribute("aria-pressed",String(alternate));
     rows.forEach((row,i)=>row.style.opacity=initial.tracks[i].layer>layer.selectedIndex+1?".5":"1");

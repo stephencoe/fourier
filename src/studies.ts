@@ -21,6 +21,13 @@ export const studies = {
     stages:["Saw","Square","Pluck","Filter","Echo"],
     hints:["Hear the continuous buzz.","Two slightly detuned tones beat together.","A short decay separates taps.","The highs fall away first.","The delay answers between taps."],
   },
+  canopy: {
+    route:"Canopy", title:"003 · Canopy", lead:0, bpm:170,
+    reference:"DJ SS · The Lighter (explicit)", url:"https://open.spotify.com/track/6tkNpYnAeGfANgcpLC8x8r",
+    target:"Compare the opening piano before the break. Listen for hammer brightness and how long the body rings. B uses a filtered saw and removes tremolo.",
+    stages:["Body","Overtone","Decay","Filter","Echo"],
+    hints:["Hear the fundamental and its harmonics.","A high sine sharpens the attack.","Let the sound ring after the key lifts.","The moving cutoff softens the tail.","Listen for space around the taps."],
+  },
   dream: {
     route:"Dream", title:"004 · After the Rain", lead:0, bpm:dreamBpm,
     reference:"Robert Miles · Children – Dream Version (7:07)", url:"https://open.spotify.com/track/7cEkyAXkwXCxTR3IKE0XHu",
@@ -30,13 +37,6 @@ export const studies = {
       "Try a soft note, then a firm one. Compare the brighter attack and how the high notes decay.",
       "Compare A’s soundboard and stereo width with B’s centred FM tone. Listen dry before adding space.",
       "Add the repeat and room tail. Listen through the beat to see whether the next piano note stays clear."],
-  },
-  canopy: {
-    route:"Canopy", title:"003 · Canopy", lead:0, bpm:170,
-    reference:"DJ SS · The Lighter (explicit)", url:"https://open.spotify.com/track/6tkNpYnAeGfANgcpLC8x8r",
-    target:"Compare the opening piano before the break. Listen for hammer brightness and how long the body rings. B uses a filtered saw and removes tremolo.",
-    stages:["Body","Overtone","Decay","Filter","Echo"],
-    hints:["Hear the fundamental and its harmonics.","A high sine sharpens the attack.","Let the sound ring after the key lifts.","The moving cutoff softens the tail.","Listen for space around the taps."],
   },
 };
 export type Study = keyof typeof studies;
