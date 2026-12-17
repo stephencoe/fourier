@@ -255,3 +255,10 @@ simply successive powers of the feedback control. Disconnecting
 the old graph before restarting cleared the scheduled repeats.
 A/B compares the same source window using bounded RMS compensation.
 The comparison does not estimate perceived loudness.
+
+## Room insert · #18
+
+Three reflections precede a deterministic diffuse tail starting at
+22 ms. Over the second half of that diffuse interval the energy is
+below .002 for the tested 0.2, 1 and 3 second responses. The finite
+response cannot recirculate. Compare a clap with a sustained source.
