@@ -71,7 +71,7 @@ export function arrangementStep(step: number, patternLength: number) {
 }
 
 export function newRack() {
-  return { version: 2, bpm: 138, bars: 4, stage: 5, buildUp: false, echo: true, tracks: (["acid", "kick", "hat", "sample"] as const)
+  return { arrangement: undefined as string | undefined, version: 2, bpm: 138, bars: 4, stage: 5, buildUp: false, echo: true, tracks: (["acid", "kick", "hat", "sample"] as const)
     .map((type, id) => instrumentState(type, id + 1)) };
 }
 export type RackConfig = ReturnType<typeof newRack>;
@@ -182,7 +182,7 @@ export function readRack(text: string): RackConfig {
     }
     tracks.push({ ...state, insert, bypass, send, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo, layer });
   }
-  return { version: 2, bpm: value.bpm, bars, stage, buildUp, echo, tracks };
+  return { arrangement: typeof value.arrangement === "string" ? value.arrangement : undefined, version: 2, bpm: value.bpm, bars, stage, buildUp, echo, tracks };
 }
 
 export function createRackSession(audio: BaseAudioContext, config: RackConfig, start: number) {

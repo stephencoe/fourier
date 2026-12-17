@@ -347,3 +347,6 @@ frequency response near Nyquist. Comparing both with the same-cutoff
 biquad shows how filter order also changes the roll-off.
 The comparison uses ideal component assumptions. Physical bench
 measurements, interface calibration and component variation remain open.
+
+## Arrangement library · #105
+Compare Canopy bars one and two at stage three. Both break lanes are enabled but their rests determine when each actually sounds.

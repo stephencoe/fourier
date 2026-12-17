@@ -110,3 +110,10 @@ A feed-forward mono key bus sums Kick instruments before their inserts
 and faders. A muted kick can drive sidechain. A printed break or a
 Drum Workbench lane is not a separate kick source. Without a key the
 sidechain gain stays at unity. Bypass replaces the insert graph.
+
+## Arrangement library
+arrangements.ts owns factories and maps lane order to four cumulative groups.
+Stage five enables processing. The optional arrangement key restores display
+labels only. Imported patterns and layer numbers remain authoritative.
+Blank starts with zero lanes. Export before replacing your session.
+Canopy and Firefly samples play at fixed rates after transfer.
