@@ -1,3 +1,5 @@
+import { openScore } from "./score-workbench.js";
+import { scoreRack, type ScoreSelection } from "./score-player.js";
 import { pitchName, scoreGrid, scorePhrase, upperBound } from "./music-score.js";
 import { compressor, duck } from "./dynamics.js";
 import { room } from "./room.js";
@@ -34,6 +36,24 @@ export function openArrangement(config: ReturnType<typeof newRack>) {
   savedRack = config;
   resetRack = undefined;
   view = undefined;
+  location.hash = "Rack";
+}
+
+export function addScoreToRack(score: ScoreSelection, patch: NativePatch, effect?: EffectSettings) {
+  const arrangement = scoreRack(score, patch);
+  const lane = arrangement.tracks[0];
+  if (effect) Object.assign(lane, { insert: effect.kind, effect: { ...effect } });
+  if (!savedRack?.tracks.length) {
+    savedRack = arrangement;
+    resetRack = undefined;
+    view = undefined;
+  } else {
+    if (!canAddInstrument(savedRack.tracks, lane.type)) throw Error("Rack is full for this instrument. Remove a lane to make room.");
+    lane.id = Math.max(0, ...savedRack.tracks.map(track => track.id)) + 1;
+    savedRack.tracks.push(lane);
+  }
+  view ??= { zoom: 1, curves: false, follow: false, scroll: 0 };
+  view.selected = lane.id;
   location.hash = "Rack";
 }
 
@@ -433,7 +453,7 @@ export function rackWorkbench() {
         <small>16 steps per bar. Separate bars with |.</small>
         <small class="rack-error" aria-live="polite"></small>
       </details></details>
-      ${track.score ? '<p class="rack-score-label"></p>' : ''}
+      ${track.score ? '<p class="rack-score-label"></p><button name="score-editor">Edit or practise score</button>' : ''}
       <details>
         <summary>Effects</summary>
         <div class="row rack-tools">
@@ -461,8 +481,15 @@ export function rackWorkbench() {
         <button name="reset">Reset instrument</button><button name="remove">Remove</button>
       </details>
       </div>`;
-    if (track.score) card.querySelector(".rack-score-label")!.textContent =
-      "Score · " + scorePhrase(track.score.document, track.score.phrase).name;
+    if (track.score) {
+      card.querySelector(".rack-score-label")!.textContent = "Score · " + scorePhrase(track.score.document, track.score.phrase).name;
+      card.querySelector<HTMLButtonElement>("[name=score-editor]")!.onclick = () => {
+        openScore(track.score!, track.native, score => {
+          track.score = score;
+          if (config.scoreClock && config.tracks.length === 1) config.scoreClock = scoreRack(score, track.native!).scoreClock;
+        });
+      };
+    }
     const selectButton = card.querySelector<HTMLButtonElement>("[name=select]")!;
     selectButton.textContent = trackName(track);
     selectButton.onclick = () => select(track.id);

@@ -1,14 +1,12 @@
+import { openScore } from "./score-workbench.js";
 import { dreamCandidate } from "./dream.js";
-import { createPhysical } from "./physical.js";
-import { createFM, fmPresets } from "./fm.js";
+import { fmPresets } from "./fm.js";
 import { midiLimit, readMidi, scoreFromMidi } from "./midi.js";
-import { scorePhrase, scoreTime, soundingNotes } from "./music-score.js";
 import type { NativePatch } from "./native-patch.js";
-import { guideMarkup, performanceGuide } from "./performance.js";
 import { openArrangement } from "./rack-ui.js";
+import { scorePractice } from "./score-practice.js";
 import { scoreRack } from "./score-player.js";
 import { presetPatch, presets } from "./synth-presets.js";
-import { createSynth } from "./synth.js";
 import { $, routeSignal } from "./ui.js";
 
 export function midiLab() {
@@ -25,7 +23,7 @@ export function midiLab() {
       <label>Instrument<select id="instrument"><optgroup label="Synth 01">${presets.map(p=>`<option>${p.name}</option>`).join("")}</optgroup><optgroup label="Synth 02 · FM">${fmPresets.map(p=>`<option>${p.name}</option>`).join("")}</optgroup><optgroup label="After the Rain">${dream.map(p=>`<option>${p.name}</option>`).join("")}</optgroup></select></label></div>
       <p id="summary"></p>
       <div id="guide"></div>
-      <button id="map">Open score in Rack</button>
+      <div class="row"><button id="midi-score">Edit score</button><button id="map">Open score in Rack</button></div>
     </section>
     <details><summary>File limits</summary>Up to 32 tracks, 4096 notes and 50,000 events. Quarter-note timing only. Bend, aftertouch, programs and SysEx are ignored. Choose one part to preserve channel-specific pedal and expression.</details>`;
   const file = $<HTMLInputElement>("midi");
@@ -59,46 +57,22 @@ export function midiLab() {
         try {
           const document = scoreFromMidi(imported, source!.name, +track.value, +channel.value);
           const score = { document };
-          const phrase = scorePhrase(document);
-          const timing = scoreTime(document);
-          const events = soundingNotes(phrase).map(n => ({
-            note: n.pitch, tick: n.tick, duration: timing.at(n.tick + n.duration) - timing.at(n.tick),
-          }));
-          $("summary").textContent = `${events.length} notes · starts at ${imported.bpm.toFixed(1)} BPM`;
+          $("summary").textContent = `${document.phrases[0].notes.length} notes · starts at ${imported.bpm.toFixed(1)} BPM`;
           const candidate = dream[instrument.selectedIndex - presets.length - fmPresets.length];
           const fm = fmPresets[instrument.selectedIndex - presets.length]?.settings;
           const meta = { version: 2 as const, id: crypto.randomUUID(), name: instrument.value };
           const patch: NativePatch = candidate ?? (fm ? { ...meta, instrument: "fm", settings: fm } :
             { ...meta, instrument: "synth", settings: { ...presetPatch(instrument.selectedIndex), mono: false } });
-          $("guide").innerHTML = guideMarkup.replace("Tempo (BPM)", "Speed (%)");
-          $("band").parentElement!.hidden = true;
-          const pace = $<HTMLInputElement>("pace");
-          pace.min = "25"; pace.max = "100"; pace.value = "100";
-          const voice = (audio: AudioContext) => {
-            if (patch.instrument === "physical") {
-              const engine = createPhysical(audio, audio.destination);
-              return { ...engine, noteOn: (token: string, note: number) => engine.noteOn(token, note, patch.settings) };
-            }
-            if (patch.instrument === "fm") {
-              const engine = createFM(audio, audio.destination);
-              return { ...engine, noteOn: (token: string, note: number) => engine.noteOn(token, note, patch.settings) };
-            }
-            if (patch.instrument !== "synth") throw Error("Invalid MIDI practice instrument.");
-            return createSynth(audio, patch.settings, audio.destination, false);
-          };
-          performanceGuide(events.map(e => e.note), 4, {
-            events, signal: active.signal, rack(speed, listen) {
-              const rack = scoreRack(score, patch, 0, undefined, speed);
-              rack.tracks[0].mute = !listen;
-              return rack;
-            },
-          }, voice);
+          scorePractice($("guide"), score, patch, active.signal);
+          $("midi-score").onclick = () => openScore(score, patch);
+          $<HTMLButtonElement>("midi-score").disabled = false;
           map.disabled = false;
           map.onclick = () => openArrangement(scoreRack(score, patch));
         } catch (error) {
           $("summary").textContent = (error as Error).message;
           $("guide").replaceChildren();
           map.disabled = true;
+          $<HTMLButtonElement>("midi-score").disabled = true;
         }
       }
       function tracks() {
