@@ -72,8 +72,12 @@ read as a hammer or a buzzy oscillator? Try reducing envelope depth before
 switching back to triangle. Record player mix, passage time, headphones,
 preferred candidate and remaining differences in #83.
 
-The latter two catalogue links identify recordings, with mix labels still
-to verify. No session settings, sample origins or specific hardware are
+Spotify catalogue lookup verified all three linked track IDs. Use Higher
+State of Consciousness (Tweekin Acid Funk), 6m18s, Insomnia, 3m34s and
+The Lighter, 4m23s. The latter two have no further mix suffix in the
+catalogue. The practice defaults round catalogue tempo estimates to
+126, 127 and 170 BPM respectively. The original studies retain their own
+tempos. No session settings, sample origins or specific hardware are
 confirmed here. External production sources were unavailable during this
 pass. The piano lacks separate hammer noise and coupled string resonances.
 All settings are hypotheses pending owner listening.
