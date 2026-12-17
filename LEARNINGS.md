@@ -397,3 +397,29 @@ virtual volt and each audio connection is bounded to ±1. The workspace
 handoff records applied settings and keeps the original; intermediate
 signals are recomputed while the chain is open. Circuit 01 places the
 schematic and predicted response above secondary sound management.
+
+## Spectral Surgery · #22
+
+Tapering each frame with a sine window before and after the FFT makes
+the squared windows add to one at half overlap. Explicit weights and
+edge padding retain partial first and last frames. The no-edit numerical
+tolerance is 2 × 10⁻⁷ per Float32 sample, including boundary impulses.
+A 4,096-point window removes the 440 Hz test tone from an overlapping
+1 kHz tone without changing the measured 1 kHz amplitude by 0.001.
+At 24 kHz, the resolution is 5.86 Hz and the window is about 171 ms.
+
+Try the chord at 2 kHz map height, then chirp freeze and shift. The
+two-corner gesture works with touch, and numeric fields give precise
+boundaries. FFTs and reconstruction run in one worker. Rapid changes
+cancel the current render between chunks and retain one newest pending
+request. The existing 30-second source limit and eight-region cap apply.
+Each render stores two Float32 accumulation arrays, a transferred input
+snapshot, two fixed-size maps and per-frame arrays, with no full-time
+complex spectrogram in memory. A 30-second input at 48 kHz takes at
+most about 17 MiB across those three full-length buffers.
+
+A comparison can display edited magnitude bins before the overlap-add,
+or audition the final waveform. Spectral magnitude edits and capture
+settings travel with the resulting sound. A playable sample keeps the
+original and operation history. The history describes how to repeat the
+edit; it does not restore a saved multi-stage editor session.

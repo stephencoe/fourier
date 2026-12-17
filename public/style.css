@@ -687,3 +687,18 @@ html { scroll-padding-top: 5rem; }
   outline: 2px solid currentColor;
   outline-offset: -5px;
 }
+
+#spectral-surface { position: relative; touch-action: none; }
+#spectral-surface canvas { display: block; width: 100%; height: auto; aspect-ratio: 2; }
+#spectral-boxes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#spectral-boxes span {
+  position: absolute;
+  border: 2px dashed white;
+  background: rgb(255 255 255 / .12);
+}
+#spectral-boxes .selected {
+  border-style: solid;
+  border-color: var(--trace-accent);
+  background: rgb(255 117 100 / .24);
+}
+#spectral-editor[hidden] { display: none; }
