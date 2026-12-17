@@ -127,8 +127,15 @@ The same sequence exposes different parts of the sound when played as a dry osci
 In a four-bar 24 kHz offline render, the initial Night glass kick
 peaked at .06794 versus .00303 for the lead. After adjusting the
 backing these were .00764 and .00844. Full mixes peaked at .01821
-for Night glass and .02321 for Canopy. Peak balance cannot establish
+for Night glass and .02343 for Canopy. Peak balance cannot establish
 perceived loudness, musical likeness or small-speaker performance.
+
+A unit impulse caught an important Web Audio detail. A convolver
+acquires PCM when its buffer is assigned. Populating the buffer
+afterward gave no reflections. With PCM populated first, Chromium
+measured the default 12 ms reflection at .136 and silence after
+disconnect. A .5 sidechain key reduced a steady .2 input to .00976,
+recovering to .2 after the key stopped.
 
 ## Canopy · #90
 
