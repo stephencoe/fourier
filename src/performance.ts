@@ -1,0 +1,94 @@
+import { startRack, type RackConfig } from "./rack-session.js";
+import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
+import { $, context, onRouteExit, routeSignal, slider, value } from "./ui.js";
+
+export const guideMarkup = `
+  <div class="row">
+    <button id="hear">Listen to phrase</button><button id="perform">Play along</button>
+    <button id="quiet">Stop</button>
+    <label><input type="checkbox" id="band" checked> Rack backing</label>
+  </div>
+  <p id="cue"></p>
+  <progress id="pulse" aria-label="Position in phrase" hidden></progress>
+  <div class="synth-keys" id="practice" role="group" aria-label="Practice keyboard">${keyboardMarkup()}</div>
+  <div class="row">
+    <button id="previous">Previous note</button><button id="advance">Next note</button>
+    <label><input type="checkbox" id="wait" checked> Wait for the right key</label>
+    ${slider("pace","Tempo (BPM)",60,160,96)}
+  </div>
+  <p>Tap the marked key or type its letter. Take your time while stopped. Play along follows the beat even if you skip a note.</p>`;
+
+type Voice = { noteOn(token:string, note:number):void; noteOff(token:string):void; dispose():void };
+
+export function performanceGuide(phrase: (number|null)[], octave: number,
+  backing: (tempo:number, listen:boolean, band:boolean) => RackConfig,
+  voice: (audio:AudioContext, tempo:number) => Voice) {
+  const keys = $("practice");
+  const pulse = $<HTMLProgressElement>("pulse");
+  pulse.max = phrase.length;
+  const notes = phrase.flatMap((note,step) => note === null ? [] : [{note,step}]);
+  const tempo = () => value("pace");
+  let index = 0;
+  let session: ReturnType<typeof startRack> | undefined;
+  let live: Voice | undefined;
+  let frame = 0;
+  const queue: { step:number; at:number }[] = [];
+  function show(i:number, prefix = "Try") {
+    index = (i + notes.length) % notes.length;
+    const {note} = notes[index];
+    const key = note - 12 * (octave + 1);
+    keys.querySelector(".cue")?.classList.remove("cue");
+    const target = keys.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+    target.classList.add("cue");
+    const name = target.querySelector("span")!.textContent;
+    $("cue").textContent = `${prefix} · ${name}${Math.floor(note/12)-1} · short tap (${Math.round(10500/tempo())} ms) · note ${index+1} of ${notes.length}`;
+    $("paceOut").textContent = String(tempo());
+  }
+  function stop() {
+    pulse.hidden = true;
+    cancelAnimationFrame(frame);
+    queue.length = 0;
+    session?.dispose();
+    session = undefined;
+    live?.dispose();
+    live = undefined;
+    show(index);
+  }
+  const clear = bindKeyboard(keys, () => octave, routeSignal(), (token,note) => {
+    const audio = context();
+    void audio.resume();
+    live ??= voice(audio,tempo());
+    live.noteOn(token,note);
+    if (!session && $<HTMLInputElement>("wait").checked && note === notes[index].note) show(index+1);
+  }, token => live?.noteOff(token), stop);
+  function run(listen:boolean) {
+    clear();
+    const audio = context();
+    void audio.resume();
+    show(0,"Ready");
+    const config = backing(tempo(),listen,$<HTMLInputElement>("band").checked);
+    session = startRack(audio,config,(step,at) => queue.push({step:step%phrase.length,at}));
+    pulse.hidden = false;
+    let origin = audio.currentTime;
+    function draw() {
+      while (queue.length && queue[0].at <= audio.currentTime) {
+        const {step,at} = queue.shift()!;
+        if (step === 0) origin = at;
+        const i = notes.findIndex(n => n.step >= step);
+        show(i < 0 ? 0 : i, phrase[step] === null ? "Next" : "Now");
+      }
+      pulse.value = Math.max(0,(audio.currentTime-origin)*tempo()/15);
+      frame = requestAnimationFrame(draw);
+    }
+    draw();
+  }
+  $("hear").onclick = () => run(true);
+  $("perform").onclick = () => run(false);
+  $("quiet").onclick = () => { clear(); show(0); };
+  $("previous").onclick = () => { clear(); show(index-1); };
+  $("advance").onclick = () => { clear(); show(index+1); };
+  $("pace").oninput = $("band").onchange = clear;
+  onRouteExit(clear);
+  show(0);
+  return clear;
+}

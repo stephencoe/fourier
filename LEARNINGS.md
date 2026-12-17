@@ -122,6 +122,15 @@ Compare the stationary resonance with the same filter under envelope control. St
 
 The same sequence exposes different parts of the sound when played as a dry oscillator, filtered voice, accented and sliding line, then through drive and master saturation. The preset keeps percussion and delay off for that comparison. The reference link identifies a specific mix. The exact production chain remains unverified. Offline renders support the listening checkpoint, which still requires a human reviewer.
 
+## Night glass · #89
+
+Synth 01 already supports the short bright attack. Its native reader
+requires at least 8 ms of attack and accepts filter depth up to 3600
+cents. A Rack round trip caught both limits. At 96 BPM a 70% gate lasts
+109 ms while the three-step echo arrives after 469 ms. Try the same
+phrase at 126 BPM and check whether the delayed notes still read clearly.
+Listening and physical touch checks remain in #83.
+
 ## Rack instances · #52
 
 Overview marks occupied beats. Patterns show pitch and triggers. Bar adds rests and articulation. Select a mixer strip and choose Track for note names and gate percentages. Enable Automation on the evolving demo to compare steps with ramps. Peak meters sample channel outputs before the master ceiling.
