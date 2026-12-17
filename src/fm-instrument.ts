@@ -1,3 +1,4 @@
+import { previewQueue } from "./preview-queue.js";
 import { spectrum } from "./dsp.js";
 import { createFM, fmPresets, fmTuning, type FMPatch } from "./fm.js";
 import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
@@ -78,28 +79,28 @@ export function fmInstrument() {
     <details><summary>Engineering</summary><p>The modulator shifts instantaneous carrier frequency by its waveform times the depth envelope, modulation index and modulator frequency. The oscillator accumulates phase from that frequency. With two sines and steady depth, sidebands occur at fᶜ ± n fᵐ. Index controls their relative levels. Strong modulation can push components above Nyquist, where they fold back as aliases. The preview renders one note at 48 kHz. Waveform plots share an interval starting 80 ms after the note onset.</p></details>`;
 
   const signal = routeSignal();
+  const enqueuePreview = previewQueue(signal, 65);
   let engine: ReturnType<typeof createFM> | undefined;
-  let previewTimer = 0, revision = 0, note = 69;
+  let note = 69;
   let preview: AudioBuffer | undefined;
   let demoTimer = 0;
   function stop() {
     window.clearTimeout(demoTimer);
+    demoTimer = 0;
     engine?.dispose();
     engine = undefined;
     $("status").textContent = "Stopped";
   }
   function queuePreview() {
-    const request = ++revision;
-    window.clearTimeout(previewTimer);
     preview = undefined;
     const inspect = $<HTMLButtonElement>("fm-inspect");
     inspect.disabled = true;
     const tuning = fmTuning(patch, note);
     $("fm-tuning").textContent = `Carrier ${tuning.carrier.toFixed(2)} Hz · Modulator ${tuning.modulator.toFixed(2)} Hz`;
-    previewTimer = window.setTimeout(async () => {
+    enqueuePreview(async current => {
       try {
         const result = await render(patch, note, true);
-        if (signal.aborted || request !== revision) return;
+        if (!current()) return;
         preview = result;
         const samples = result.getChannelData(0);
         plot("fm-carrier", result.getChannelData(1).subarray(3840, 4800));
@@ -109,14 +110,19 @@ export function fmInstrument() {
           Math.max(0, Math.min(1, (20 * Math.log10(bin / .03) + 80) / 80))), true);
         inspect.disabled = false;
       } catch {
-        if (!signal.aborted && request === revision) $("status").textContent = "Preview unavailable.";
+        if (current()) $("status").textContent = "Preview unavailable.";
       }
-    }, 65);
+    });
   }
   function play(token: string, midi: number) {
     const audio = context();
     void audio.resume().catch(() => { if (!signal.aborted) $("status").textContent = "Audio unavailable."; });
     engine ??= createFM(audio, audio.destination);
+    if (token !== "preview" && demoTimer) {
+      window.clearTimeout(demoTimer);
+      demoTimer = 0;
+      engine.noteOff("preview");
+    }
     engine.noteOn(token, midi, patch);
     $("status").textContent = "Playing";
     if (note !== midi) { note = midi; queuePreview(); }
@@ -130,9 +136,9 @@ export function fmInstrument() {
   $("play").onclick = () => {
     clear();
     play("preview", (Number(select("fm-octave").value) + 1) * 12 + 9);
-    demoTimer = window.setTimeout(() => { engine?.noteOff("preview"); $("status").textContent = "Released"; }, 800);
+    demoTimer = window.setTimeout(() => { demoTimer = 0; engine?.noteOff("preview"); $("status").textContent = "Released"; }, 800);
   };
-  onRouteExit(() => { clear(); window.clearTimeout(previewTimer); });
+  onRouteExit(clear);
 
   function sync() {
     for (const [id] of frequencies) $<HTMLInputElement>(id).value = String(patch[id]);
