@@ -31,6 +31,9 @@ that the new type can be recalled in Instruments, copied into independent
 Rack lanes and reopened for editing. For modulation, compare zero depth
 and known sideband frequencies with a deterministic test signal.
 
+For guided performances, keep the original phrase and Rack lead in sync.
+Test wrong and right keys, transport cleanup and native patch round trips.
+
 For percussion, keep pad noise and example grooves reproducible. Verify
 pattern timing against scheduled onsets and check that copying a kit or
 editing one Rack lane leaves other kit instances independent.
@@ -39,6 +42,3 @@ For reusable effects, measure the rendered graph with a known stimulus.
 Check bypass and tail cleanup when switching inserts, stopping and
 leaving a route. Preserve Rack defaults when imported settings omit
 new effect parameters.
-
-For guided performances, keep the original phrase and Rack lead in sync.
-Test wrong and right keys, transport cleanup and native patch round trips.

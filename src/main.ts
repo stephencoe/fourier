@@ -1,10 +1,10 @@
-import { night } from "./night.js";
 import { effectsWorkbench } from "./effects-workbench.js";
 import { drumWorkbench } from "./drum-workbench.js";
 import { fmInstrument } from "./fm-instrument.js";
 import { journeyWorkbench } from "./journey-ui.js";
 import { makeInstrument, patchWorkbench } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
+import { night } from "./night.js";
 import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";

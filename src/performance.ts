@@ -76,7 +76,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
   }
   $("hear").onclick = () => run(true);
   $("perform").onclick = () => run(false);
-  $("quiet").onclick = clear;
+  $("quiet").onclick = () => { clear(); show(0); };
   $("previous").onclick = () => { clear(); show(index-1); };
   $("advance").onclick = () => { clear(); show(index+1); };
   $("pace").oninput = $("band").onchange = clear;
