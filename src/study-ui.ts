@@ -31,8 +31,9 @@ export function study(id:Study) {
     <h2>Build the arrangement</h2>
     <div class="row"><label>Layers<select id="layers">${layers.map((s,i)=>`<option>${i+1} · ${s}</option>`).join("")}</select></label>
     <button id="mix">Hear layers</button><button id="send">Open in Rack</button></div>
-    <p>Each column is a bar. Numbers show MIDI pitch and dots mark rests. Mixer changes apply on replay.</p>
-    <div style="overflow:auto"><table id="score"></table></div>
+    <p>Each column is a bar. Stripes show attacks. Mixer changes apply on replay.</p>
+    <label><input id="detail" type="checkbox"> Show MIDI notes and rests</label>
+    <div style="overflow:auto"><table id="score" class="compact"></table></div>
     <h2>Explore further</h2><div class="row">
     ${id==="acid"?'<a href="#AcidStudy">Original spectrum study &amp; WAV export</a>':id==="canopy"?'<a href="#Breaks">Slice the break</a><a href="#Bass">Shape the sub</a>':'<a href="#Effects">Explore echoes</a>'}
     <a href="#Instruments">Saved patches</a></div>`;
@@ -44,15 +45,16 @@ export function study(id:Study) {
   const initial = production(id,step,alternate,item.bpm);
   const phrase = parseRackPattern(initial.tracks[item.lead].type,initial.tracks[item.lead].pattern).map(e=>e.note);
   const score = $("score");
-  score.innerHTML = "<thead><tr><th>Entry</th><th>Mute</th><th>Solo</th>"+[1,2,3,4].map(i=>`<th>Bar ${i}</th>`).join("")+"</tr></thead>";
-  const rows = initial.tracks.map(t=>{
+  $<HTMLInputElement>("detail").onchange=()=>score.classList.toggle("compact");
+  score.innerHTML = "<thead><tr><th>Entry</th><th>Mute</th><th>Solo</th>"+[1,2,3,4].map(i=>`<th aria-label="Bar ${i}">${i}</th>`).join("")+"</tr></thead>";
+  const rows = initial.tracks.map((t,i)=>{
     const row = document.createElement("tr");
-    const name = t.native?.name ?? t.patch?.name ?? instruments[t.type].name;
+    const name = id==="night" && i===3 ? "Clap" : t.native?.name ?? t.patch?.name ?? instruments[t.type].name;
     const events = parseRackPattern(t.type,t.pattern);
     row.innerHTML = `<th>${t.layer} · ${name}</th><td><input aria-label="Mute ${name}" type="checkbox"></td><td><input aria-label="Solo ${name}" type="checkbox"></td>`+
       [0,1,2,3].map(bar=>`<td style="white-space:nowrap;font-family:monospace">${Array.from({length:16},(_,i)=>{
         const n = events[(bar*16+i)%events.length].note;
-        return `<span>${n===null?"·":n||"×"}</span>`;
+        return `<span class="${n===null?"rest":"hit"}">${n===null?"·":n||"×"}</span>`;
       }).join(" ")}</td>`).join("");
     score.append(row);
     return row;
@@ -94,7 +96,9 @@ export function study(id:Study) {
       noteOff(){},dispose(){acid.dispose(audio.currentTime);close();}
     };
   },position=>rows.forEach(row=>{
-    row.querySelector("mark")?.replaceWith(...row.querySelector("mark")!.childNodes);
+    const previous=row.querySelector("mark");
+    if (previous) previous.replaceWith(...previous.childNodes);
+    if (position<0) return;
     const cell=row.querySelectorAll("span")[position];
     const mark=document.createElement("mark");
     cell.replaceWith(mark);
