@@ -1,3 +1,4 @@
+import { playScore } from "./score-player.js";
 import { startRack, type RackConfig } from "./rack-session.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { $, context, routeSignal, slider, value } from "./ui.js";
@@ -21,12 +22,9 @@ export const guideMarkup = `
 type Voice = { noteOn(token:string, note:number):void; noteOff(token:string):void; dispose():void };
 
 interface TimedPhrase {
-  events: {note:number; at:number; duration:number; velocity:number}[];
+  events: { note: number; tick: number; duration: number }[];
   signal: AbortSignal;
-  instrument(audio:AudioContext): {
-    scheduleNote(note:number,at:number,duration:number,velocity:number):void;
-    dispose():void;
-  };
+  rack(speed: number, listen: boolean): RackConfig;
 }
 
 export function performanceGuide(phrase: (number|null)[], octave: number,
@@ -45,6 +43,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
   let frame = 0;
   const queue: { step:number; at:number }[] = [];
   function show(i:number, prefix = "Try") {
+    if (!notes.length) { $("cue").textContent = "Add notes to practise this phrase."; return; }
     index = (i + notes.length) % notes.length;
     const {note} = notes[index];
     if (note < 12*(octave+1) || note > 12*(octave+2)) octave = Math.floor(note/12)-1;
@@ -72,7 +71,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     void audio.resume();
     live ??= voice(audio,tempo());
     live.noteOn(token,note);
-    if (!session && $<HTMLInputElement>("wait").checked && note === notes[index].note) show(index+1);
+    if (!session && $<HTMLInputElement>("wait").checked && note === notes[index]?.note) show(index+1);
   }, token => live?.noteOff(token), stop);
   function run(listen:boolean) {
     clear();
@@ -80,27 +79,16 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     void audio.resume();
     show(0,"Ready");
     if (typeof backing !== "function") {
-      const rate = tempo()/100;
-      const synth = backing.instrument(audio);
-      session = synth;
-      const start = audio.currentTime+.06;
-      const events = backing.events;
-      const end = Math.max(...events.map(e=>e.at+e.duration));
-      pulse.max = end || 1;
+      const rate = tempo() / 100;
+      const rack = backing.rack(rate, listen);
+      pulse.max = rack.scoreClock!.to;
       pulse.hidden = false;
-      let scheduled=0, cue=0;
-      function follow() {
-        const elapsed=(audio.currentTime-start)*rate;
-        while (scheduled<events.length && events[scheduled].at<=elapsed+.15*rate) {
-          const e=events[scheduled++];
-          if (listen) synth.scheduleNote(e.note,start+e.at/rate,Math.max(.01,e.duration/rate),e.velocity/127);
-        }
-        while (cue<events.length && events[cue].at<=elapsed) show(cue++,"Now");
-        pulse.value=Math.max(0,elapsed);
-        if (elapsed>end+rate) { clear(); show(0); return; }
-        frame=requestAnimationFrame(follow);
-      }
-      follow();
+      let cue = 0;
+      session = playScore(rack, tick => {
+        while (cue < backing.events.length && backing.events[cue].tick <= tick) show(cue++, "Now");
+        pulse.value = tick;
+        position?.(tick);
+      }, false, clear);
       return;
     }
     const config = backing(tempo(),listen,$<HTMLInputElement>("band").checked);

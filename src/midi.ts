@@ -1,3 +1,5 @@
+import { readScore, scorePhrase, scoreTime, type MusicScore, type ScoreMeter } from "./music-score.js";
+
 export const midiLimit = 1024 * 1024;
 export interface MidiNote {
   track:number; channel:number; note:number; velocity:number;
@@ -26,6 +28,9 @@ export function readMidi(data:Uint8Array) {
     throw Error("Use format 0 or 1, up to 32 tracks and quarter-note timing.");
   const notes:MidiNote[]=[];
   const tempos=[{tick:0,us:500000}];
+  const meters: ScoreMeter[] = [{ tick: 0, beats: 4, unit: 4 }];
+  const controls: { tick: number; track: number; channel: number; control: 11 | 64; value: number }[] = [];
+  let endTick = 0;
   let events=0;
   for (let track=1;track<=count;track++) {
     limit=data.length;
@@ -54,11 +59,18 @@ export function readMidi(data:Uint8Array) {
           const us=byte()*65536+word();
           if (!us) invalid();
           tempos.push({tick,us});
+        } else if (meta === 88) {
+          if (size !== 4) invalid();
+          const beats = byte(), denominator = byte();
+          if (!beats || denominator > 7) invalid();
+          meters.push({ tick, beats, unit: 2 ** denominator });
+          word();
         } else {
           cursor+=size;
           if (meta===47) {
             if (size || cursor!==limit) invalid();
             ended=true;
+            endTick = Math.max(endTick, tick);
           }
         }
         continue;
@@ -68,6 +80,8 @@ export function readMidi(data:Uint8Array) {
       const note=byte(), velocity=type===12 || type===13 ? 0 : byte();
       if (note>127 || velocity>127) invalid();
       const key=channel*128+note;
+      if (type === 11 && (note === 11 || note === 64))
+        controls.push({ tick, track, channel, control: note, value: velocity });
       if (type===9 && velocity) {
         if (notes.length>=4096) throw Error("Limit of 4096 notes exceeded.");
         const event={track,channel,note,velocity,tick,end:tick,at:0,duration:0};
@@ -83,29 +97,17 @@ export function readMidi(data:Uint8Array) {
     if (!ended || [...held.values()].some(q=>q.length)) invalid();
   }
   if (cursor!==data.length || !notes.length) invalid();
-  tempos.sort((a,b)=>a.tick-b.tick);
-  const ticks=[...new Set(notes.flatMap(n=>[n.tick,n.end]))].sort((a,b)=>a-b);
-  const times=new Map<number,number>();
-  let seconds=0,last=0,us=500000,i=0;
-  function advance(tick:number) {
-    seconds+=(tick-last)*us/(division*1e6);
-    last=tick;
-  }
-  for (const tick of ticks) {
-    while (i<tempos.length && tempos[i].tick<=tick) {
-      advance(tempos[i].tick);
-      us=tempos[i++].us;
-    }
-    advance(tick);
-    times.set(tick,seconds);
-  }
-  if (seconds>600) throw Error("Choose a piece up to ten minutes.");
+  const sortMap = <T extends { tick: number }>(map: T[]) =>
+    [...new Map(map.map(event => [event.tick, event])).values()].sort((a, b) => a.tick - b.tick);
+  const timing = { ppq: division, tempos: sortMap(tempos), meters: sortMap(meters) };
+  const time = scoreTime(timing);
+  if (time.at(endTick) > 600) throw Error("Choose a piece up to ten minutes.");
   for (const event of notes) {
-    event.at=times.get(event.tick)!;
-    event.duration=times.get(event.end)!-event.at;
+    event.at = time.at(event.tick);
+    event.duration = time.at(event.end) - event.at;
   }
-  const bpm=60e6/tempos.filter(t=>!t.tick).at(-1)!.us;
-  return {notes:notes.sort((a,b)=>a.tick-b.tick),division,bpm};
+  return { notes: notes.sort((a, b) => a.tick - b.tick), division, bpm: 60e6 / timing.tempos[0].us,
+    timing, controls: controls.sort((a, b) => a.tick - b.tick), endTick };
 }
 
 export function midiPatterns(notes:MidiNote[], division:number) {
@@ -123,4 +125,70 @@ export function midiPatterns(notes:MidiNote[], division:number) {
     lane[step]=String(n.note)+(n.velocity>=96?"!":"");
   }
   return {skipped,patterns:lanes.map(l=>[0,16,32,48].map(i=>l.slice(i,i+16).join(" ")).join(" | "))};
+}
+
+
+export function scoreFromMidi(file: ReturnType<typeof readMidi>, title: string, track = 0, channel = 0): MusicScore {
+  const match = (event: { track: number; channel: number }) =>
+    (!track || event.track === track) && (!channel || event.channel === channel);
+  const notes = file.notes.filter(note => match(note) && note.end > note.tick);
+  if (!notes.length) throw Error("The selected tracks and channels have no notes with a duration.");
+  const length = Math.max(...notes.map(n => n.end));
+  const controls = file.controls.filter(match);
+  const sources = new Set(controls.map(e => `${e.track}:${e.channel}`));
+  // CCs address channels, while a Fourier phrase represents one part.
+  const unambiguous = sources.size <= 1 && (!controls.length || notes.every(n => n.channel === controls[0].channel));
+  const events = (cc: 11 | 64) => unambiguous ?
+    [...new Map(controls.filter(e => e.control === cc).map(e => [e.tick, e])).values()] : [];
+  const pedal = events(64).map(e => ({ tick: e.tick, down: e.value >= 64 }));
+  const expression = events(11).map(e => ({ tick: e.tick, value: e.value }));
+  const end = Math.max(length, file.endTick);
+  return readScore({
+    version: 1, title: title.slice(0, 100), ...file.timing,
+    phrases: [{ id: "midi", name: "Imported phrase", length: end,
+      notes: notes.map(n => ({ pitch: n.note, tick: n.tick, duration: n.end - n.tick, velocity: n.velocity })),
+      pedal, expression }],
+    sections: [],
+  });
+}
+
+function midiDelta(value: number) {
+  const bytes = [value & 127];
+  while ((value >>>= 7)) bytes.unshift((value & 127) | 128);
+  return bytes;
+}
+
+export function writeMidi(score: MusicScore, phraseId?: string) {
+  const phrase = scorePhrase(score, phraseId);
+  if (!phrase.notes.length) throw Error("Add a note before exporting MIDI.");
+  const events: { tick: number; order: number; bytes: number[] }[] = [];
+  const put = (tick: number, order: number, ...bytes: number[]) => {
+    if (tick <= phrase.length) events.push({ tick, order, bytes });
+  };
+  for (const { tick, us } of score.tempos) put(tick, 0, 255, 81, 3, us >>> 16, (us >>> 8) & 255, us & 255);
+  for (const { tick, beats, unit } of score.meters) put(tick, 0, 255, 88, 4, beats, Math.log2(unit), 24, 8);
+  for (const event of phrase.pedal ?? []) put(event.tick, 1, 0xb0, 64, event.down ? 127 : 0);
+  for (const event of phrase.expression ?? []) put(event.tick, 1, 0xb0, 11, event.value);
+  const lastEnd = new Map<number, number>();
+  for (const { tick, duration, pitch, velocity } of phrase.notes) {
+    const end = tick + duration;
+    if (end < (lastEnd.get(pitch) ?? 0))
+      throw Error("MIDI cannot reliably exchange nested notes of the same pitch on one channel.");
+    lastEnd.set(pitch, end);
+    put(tick, 3, 0x90, pitch, velocity);
+    put(end, 2, 0x80, pitch, 0);
+  }
+  put(phrase.length, 4, 255, 47, 0);
+  events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+  let tick = 0;
+  const track = events.flatMap(event => {
+    const bytes = [...midiDelta(event.tick - tick), ...event.bytes];
+    tick = event.tick;
+    return bytes;
+  });
+  const n = track.length;
+  return new Uint8Array([
+    77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, score.ppq >>> 8, score.ppq & 255,
+    77, 84, 114, 107, n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255, ...track,
+  ]);
 }

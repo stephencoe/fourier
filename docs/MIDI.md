@@ -1,20 +1,7 @@
 # Local MIDI
-Open Instruments → Import local MIDI. Select a track, channel and Synth 01 or Synth 02
-preset. Listen follows tempo events across tracks, including mid-note changes.
-Speed scales both start and release. Stop and use the highlighted keyboard
-for untimed practice. Wait advances on a correct pitch. Chords are practised
-serially while timed playback cues the last simultaneous pitch.
 
-readMidi accepts Standard MIDI 0/1 with PPQN timing and explicit end markers.
-Limits are 1 MiB, 32 tracks, 50,000 events, 4096 notes and ten minutes.
-Overlapping instances of a pitch close oldest first. Unsupported messages
-include control changes (including pedal), programs, pressure, pitch bend,
-meter, SysEx and drum mapping. No device input or uploads. Playback uses
-eight Synth 01 or six FM voices including release tails. Dense passages can drop notes.
+Open **Instruments → Import local MIDI**. Select a track, channel and instrument. Listen and Play along use the same Rack clock as the transferred score. Speed scales both start and release. Stop and use the highlighted keyboard for untimed practice. Wait advances on a correct pitch. Chord tones are cued one by one while the timed audition can play them together.
 
-Rack receives a separate editable approximation. The first 16 quarter
-notes map to four bars at the rounded initial tempo clamped to 60–180.
-Onsets round to sixteenths. Up to three simultaneous pitches from 24–84
-become independent lanes. Out-of-grid notes count as omissions. Velocity
-96 and above sets the pattern accent flag. Synth 01 in Rack uses a fixed
-gate and level. Use practice for original dynamics and durations.
+Standard MIDI format 0 and 1 files with PPQN timing and explicit end markers are supported. Limits include 1 MiB, 32 tracks, 50,000 events, 4096 notes, 1024 quarter notes and ten minutes of imported sound. The score accepts tempo from about 3.58 to 1000 BPM and time signatures of up to 32 beats with a denominator up to 32. Tempo and time signature are global. Select a part to preserve channel-specific sustain (CC64) and expression (CC11) unambiguously. Drum channels are treated as pitches. Programs, pitch bend, pressure, SysEx, other CC messages and SMPTE timing have no equivalent in this score.
+
+Export writes a single-channel format 0 MIDI file with the selected phrase (or section sequence), its tempo and meter maps, note onsets, key-up times, velocity, pedal and expression. It preserves the MIDI resolution through a round trip. Same-pitch overlaps use oldest-note-first pairing. Export rejects nested same-pitch events whose release order cannot be recovered with that convention. Named structure, articulation flags, accent, glide, patch, effects and separate source tracks remain in Fourier's JSON. Export carries written key-up times so a player can apply its own articulation and pedal behavior. No uploads or device MIDI.

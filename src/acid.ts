@@ -111,6 +111,23 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
   }
   update(initial, true);
   for (const source of [saw, square, envelope]) source.start(start);
+  function note(note: number, patch: AcidPatch, time: number, duration: number,
+    hold: number | undefined, legato: boolean, accent: boolean, level = accent ? 0.68 : 0.38) {
+    const target = noteFrequency(note);
+    for (const oscillator of [saw, square]) {
+      oscillator.frequency.setValueAtTime(legato ? pitch : target, time);
+      if (legato) oscillator.frequency.exponentialRampToValueAtTime(
+        target, time + Math.min(patch.glide, duration * 0.85),
+      );
+    }
+    pitch = target;
+    gate.gain.setTargetAtTime(level, time, 0.003);
+    if (!legato || accent) {
+      envelope.offset.setTargetAtTime(accent ? 1.33 : 1, time, 0.002);
+      envelope.offset.setTargetAtTime(0, time + 0.006, acidDecayTime(patch.decay, accent));
+    }
+    if (hold !== undefined) gate.gain.setTargetAtTime(0, time + hold, 0.004);
+  }
   return {
     analyser, update, automation: { cutoff: [filter.frequency], resonance: [filter.Q], depth: [depth.gain] },
     schedule(steps: readonly AcidStep[], index: number, patch: AcidPatch, time: number, duration: number) {
@@ -120,23 +137,17 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
         return;
       }
       const { legato, tie, accent } = articulation(steps, index, patch);
-      const target = noteFrequency(step.note);
-      for (const oscillator of [saw, square]) {
-        oscillator.frequency.setValueAtTime(legato ? pitch : target, time);
-        if (legato) oscillator.frequency.exponentialRampToValueAtTime(
-          target, time + Math.min(patch.glide, duration * 0.85),
-        );
+      const hold = legato ? Math.max(0.85, patch.gate) : patch.gate;
+      note(step.note, patch, time, duration, tie ? undefined : duration * hold, legato, accent);
+    },
+    scheduleNote(pitch: number, patch: AcidPatch, time: number, duration: number, velocity: number, accent: boolean, glide: boolean) {
+      // A newer onset owns this monophonic gate, including its release.
+      gate.gain.cancelScheduledValues(time);
+      if (patch.slides && glide) {
+        for (const osc of [saw, square]) osc.frequency.cancelScheduledValues(time);
       }
-      pitch = target;
-      gate.gain.setTargetAtTime(accent ? 0.68 : 0.38, time, 0.003);
-      if (!legato || accent) {
-        envelope.offset.setTargetAtTime(accent ? 1.33 : 1, time, 0.002);
-        envelope.offset.setTargetAtTime(0, time + 0.006, acidDecayTime(patch.decay, accent));
-      }
-      if (!tie) {
-        const hold = legato ? Math.max(0.85, patch.gate) : patch.gate;
-        gate.gain.setTargetAtTime(0, time + duration * hold, 0.004);
-      }
+      const accented = patch.accents && accent;
+      note(pitch, patch, time, duration, duration, patch.slides && glide, accented, (accented ? .68 : .38) * velocity);
     },
     dispose(time: number) {
       output.gain.setTargetAtTime(0, time, 0.004);

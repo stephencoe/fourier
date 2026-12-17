@@ -1,3 +1,4 @@
+import type { MusicScore } from "./music-score.js";
 import type { EffectSettings } from "./effects.js";
 import { createDrums, defaultDrumKit, drumPatterns } from "./drum-kit.js";
 import { createPhysical, physicalDefault } from "./physical.js";
@@ -13,6 +14,7 @@ import { synth } from "./score.js";
 import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 
+export const scoreInstruments = ["acid", "synth", "fm", "physical"] as const;
 export type InstrumentType = "acid" | "synth" | "fm" | "physical" | "drums" | "kick" | "hat" | "sample" | "sample-patch";
 type Parameter = {
   id: string;
@@ -27,6 +29,7 @@ export interface InstrumentState {
   type: InstrumentType;
   parameters: Record<string, number>;
   pattern: string;
+  score?: { document: MusicScore; phrase?: string; uniform?: boolean };
   gain: number;
   mute: boolean;
   solo: boolean;
@@ -44,6 +47,7 @@ export interface InstrumentInstance {
   readonly automation?: Partial<Record<AutomationTarget, AudioParam[]>>;
   update(): void;
   schedule(events: readonly AcidStep[], step: number, time: number, duration: number): void;
+  scheduleNote?(note: number, time: number, duration: number, velocity: number, accent: boolean, glide: boolean): void;
   dispose(time: number): void;
 }
 
@@ -149,6 +153,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
   let update = () => {};
   let dispose = (_time: number) => {};
   let schedule: InstrumentInstance["schedule"];
+  let scheduleNote: InstrumentInstance["scheduleNote"];
   switch (state.type) {
     case "drums": {
       const engine = createDrums(audio, output);
@@ -163,6 +168,8 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
     case "physical": {
       const voice = createPhysical(audio, output);
+      scheduleNote = (note, time, duration, velocity) =>
+        voice.scheduleNote(note, state.native?.instrument === "physical" ? state.native.settings : physicalDefault, time, duration, velocity);
       schedule = (events, step, time, duration) => {
         const { note, accent } = events[step];
         if (note === null) return;
@@ -174,6 +181,8 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
     case "fm": {
       const voice = createFM(audio, output);
+      scheduleNote = (note, time, duration, velocity) =>
+        voice.scheduleNote(note, state.native?.instrument === "fm" ? state.native.settings : fmDefault, time, duration, velocity);
       schedule = (events, step, time, duration) => {
         const note = events[step].note;
         if (note === null) return;
@@ -190,6 +199,8 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
       automation = voice.automation;
       update = () => { patch = acidParameters(state.parameters); voice.update(patch); };
       schedule = (events, step, time, duration) => voice.schedule(events, step, patch, time, duration);
+      scheduleNote = (note, time, duration, velocity, accent, glide) =>
+        voice.scheduleNote(note, patch, time, duration, velocity, accent, glide);
       dispose = voice.dispose;
       break;
     }
@@ -202,6 +213,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
         const note = events[step].note;
         if (note !== null) voice.scheduleNote(note, time, duration * 0.7);
       };
+      scheduleNote = voice.scheduleNote;
       dispose = voice.dispose;
       break;
     }
@@ -258,7 +270,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
   }
   return {
-    state, output, automation, update, schedule,
+    state, output, automation, update, schedule, scheduleNote,
     dispose(time) {
       output.disconnect();
       dispose(time);

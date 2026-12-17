@@ -1,3 +1,5 @@
+import { readScore, readScoreTiming, scorePhrase } from "./music-score.js";
+import { checkRackScoreClock, rackScoreTimeline, scoreWindows, type RackScoreClock } from "./rack-score.js";
 import { readEffect } from "./effects.js";
 import { waveforms } from "./synth-voice.js";
 import { assetBytes, packPatch, readPatch, type SamplePatch, type EditablePatch } from "./patch-library.js";
@@ -5,7 +7,7 @@ import { automationSegment, automationTargets, readLane, type AutomationTarget }
 import { inserts, rackEcho, rackInsert } from "./rack-effects.js";
 import type { Reconstruction } from "./reconstruction.js";
 import { sixteenth } from "./acid.js";
-import { createInstrument, instrumentState, instruments, parseRackPattern, type InstrumentState } from "./rack-instruments.js";
+import { createInstrument, instrumentState, instruments, parseRackPattern, scoreInstruments, type InstrumentState } from "./rack-instruments.js";
 import { stepClock } from "./step-clock.js";
 
 export const rackLimit = 8;
@@ -73,7 +75,7 @@ export function arrangementStep(step: number, patternLength: number) {
 }
 
 export function newRack() {
-  return { arrangement: undefined as string | undefined, version: 2, bpm: 138, bars: 4, stage: 5, buildUp: false, echo: true, tracks: (["acid", "kick", "hat", "sample"] as const)
+  return { arrangement: undefined as string | undefined, version: 2, bpm: 138, bars: 4, scoreClock: undefined as RackScoreClock | undefined, stage: 5, buildUp: false, echo: true, tracks: (["acid", "kick", "hat", "sample"] as const)
     .map((type, id) => instrumentState(type, id + 1)) };
 }
 export type RackConfig = ReturnType<typeof newRack>;
@@ -101,7 +103,7 @@ export function rackFromReconstruction({ bpm, patch, sequence, mixer }: Pick<Rec
 }
 
 export function copyRack(config: RackConfig): RackConfig {
-  return { ...config, tracks: config.tracks.map(({ patch, ...track }) => ({
+  return { ...config, scoreClock: structuredClone(config.scoreClock), tracks: config.tracks.map(({ patch, ...track }) => ({
     ...structuredClone(track), ...(patch && { patch }),
   })) };
 }
@@ -113,6 +115,8 @@ export function packRack(config: RackConfig) {
     if (!patches.has(patch)) patches.set(patch, patches.size);
     return { ...track, patch: patches.get(patch) };
   });
+  if (config.scoreClock || tracks.some(track => track.score))
+    return { ...config, version: 4, tracks, patches: [...patches.keys()].map(packPatch) };
   return patches.size ? { ...config, version: 3, tracks, patches: [...patches.keys()].map(packPatch) } : config;
 }
 
@@ -120,13 +124,19 @@ export function readRack(text: string): RackConfig {
   if (text.length > rackFileLimit) throw new Error("Rack file is too large.");
   const parsed = JSON.parse(text);
   const value = parsed?.version === 1 ? rackFromReconstruction(parsed) : parsed;
-  if (![2, 3].includes(value?.version) || !Array.isArray(value.tracks) || value.tracks.length > rackLimit ||
+  if (![2, 3, 4].includes(value?.version) || !Array.isArray(value.tracks) || value.tracks.length > rackLimit ||
       !Number.isFinite(value.bpm) || value.bpm < 60 || value.bpm > 180) throw new Error("Invalid Rack configuration.");
   const { bars = 4, stage = 5, buildUp = false, echo = true } = value;
   if (!Number.isInteger(bars) || bars < 1 || bars > 4 ||
       !Number.isInteger(stage) || stage < 1 || stage > 5 || typeof buildUp !== "boolean" || typeof echo !== "boolean")
     throw new Error("Invalid arrangement settings.");
-  const portable = value.version === 3;
+  const portable = value.version >= 3;
+  let scoreClock: RackScoreClock | undefined;
+  if (value.version === 4 && value.scoreClock !== undefined) {
+    const clock = value.scoreClock;
+    scoreClock = { ...readScoreTiming(clock), from: clock.from, to: clock.to, speed: clock.speed };
+    checkRackScoreClock(scoreClock);
+  }
   if (portable && (!Array.isArray(value.patches) || value.patches.length > rackLimit))
     throw new Error("Invalid Rack asset list.");
   const patches: SamplePatch[] = [];
@@ -149,6 +159,15 @@ export function readRack(text: string): RackConfig {
     if (!Number.isInteger(layer) || layer < 1 || layer > 4) throw new Error("Invalid layer stage.");
     parseRackPattern(track.type, track.pattern);
     const state = instrumentState(track.type, track.id);
+    if (value.version === 4 && track.score !== undefined) {
+      if (!scoreInstruments.some(type => type === state.type) || !track.score ||
+          (track.score.phrase !== undefined && typeof track.score.phrase !== "string") ||
+          (track.score.uniform !== undefined && typeof track.score.uniform !== "boolean"))
+        throw Error("Invalid Rack score lane.");
+      const document = readScore(track.score.document);
+      scorePhrase(document, track.score.phrase);
+      state.score = { document, phrase: track.score.phrase, uniform: track.score.uniform };
+    }
     if (state.type === "sample-patch") {
       if (!portable || !Number.isInteger(track.patch) || !patches[track.patch])
         throw new Error("A Rack track is missing its sample patch.");
@@ -184,7 +203,7 @@ export function readRack(text: string): RackConfig {
     }
     tracks.push({ ...state, insert, bypass, send, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo, layer });
   }
-  return { arrangement: typeof value.arrangement === "string" ? value.arrangement : undefined, version: 2, bpm: value.bpm, bars, stage, buildUp, echo, tracks };
+  return { arrangement: typeof value.arrangement === "string" ? value.arrangement : undefined, version: 2, bpm: value.bpm, bars, scoreClock, stage, buildUp, echo, tracks };
 }
 
 export function createRackSession(audio: BaseAudioContext, config: RackConfig, start: number) {
@@ -198,6 +217,11 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
   const sendBus = audio.createGain();
   const shared = rackEcho(audio, sendBus, bus);
   const active = new Map<number, ReturnType<typeof createChannel>>();
+  const timeline = config.scoreClock && rackScoreTimeline(config.scoreClock);
+  const stepCount = timeline?.stepCount ?? 16 * config.bars;
+  const defaultClock: RackScoreClock = { ppq: 4, from: 0, to: 16 * config.bars,
+    tempos: [{ tick: 0, us: 60e6 / config.bpm }], meters: [{ tick: 0, beats: 4, unit: 4 }] };
+  let scoreBpm = config.bpm, scoreBars = config.bars;
   let duration = sixteenth(config.bpm);
 
   function createChannel(state: InstrumentState) {
@@ -205,7 +229,9 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     const gain = audio.createGain();
     gain.gain.value = 0;
     if (state.type === "kick") instrument.output.connect(key);
-    const insert = rackInsert(audio, instrument.output, gain, key);
+    const expression = audio.createGain();
+    instrument.output.connect(expression);
+    const insert = rackInsert(audio, expression, gain, key);
     insert.tempo(audio.currentTime, duration);
     const send = audio.createGain();
     send.gain.value = 0;
@@ -214,7 +240,8 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     meter.fftSize = 512;
     gain.connect(meter);
     gain.connect(send).connect(sendBus);
-    return { meter, instrument, gain, insert, send, automated: new Set<AutomationTarget>(), pattern: "", bars: [] as ReturnType<typeof parseRackPattern>[] };
+    return { meter, instrument, gain, insert, send, expression, score: state.score,
+      windows: state.score && scoreWindows(state.score, config.scoreClock ?? defaultClock), automated: new Set<AutomationTarget>(), pattern: "", bars: [] as ReturnType<typeof parseRackPattern>[] };
   }
   function remove(channel: ReturnType<typeof createChannel>) {
     const now = audio.currentTime;
@@ -223,6 +250,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
       channel.insert.dispose();
       channel.instrument.dispose(audio.currentTime);
       channel.gain.disconnect();
+      channel.expression.disconnect();
       channel.send.disconnect();
     }, 30);
   }
@@ -252,13 +280,25 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
   }
   sync();
   function stepDuration(step: number) {
-    if (step % 16 === 0) duration = sixteenth(config.bpm);
+    if (timeline) return timeline.duration(step);
+    if (step % 16 === 0) {
+      duration = sixteenth(config.bpm);
+      if (scoreBpm !== config.bpm || scoreBars !== config.bars) {
+        scoreBpm = config.bpm;
+        scoreBars = config.bars;
+        defaultClock.tempos[0].us = duration * 4e6;
+        defaultClock.to = 16 * config.bars;
+        for (const channel of active.values()) if (channel.score)
+          channel.windows = scoreWindows(channel.score, defaultClock);
+      }
+    }
     return duration;
   }
   function schedule(step: number, time: number, length: number) {
-    if (step % 16 === 0) shared.tempo(time, length);
-    for (const { instrument, bars, insert, automated } of active.values()) {
-      if (step % 16 === 0) insert.tempo(time, length);
+    const tempoStep = timeline ? timeline.duration(Math.min(step, stepCount - 1)) : length;
+    if (step % 16 === 0 || timeline) shared.tempo(time, tempoStep);
+    for (const { instrument, bars, insert, automated, windows, expression } of active.values()) {
+      if (step % 16 === 0 || timeline) insert.tempo(time, tempoStep);
       const state = instrument.state;
       if (instrument.automation) for (const target of automationTargets) {
         const params = instrument.automation[target];
@@ -273,12 +313,20 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
         }
         if (lane) automated.add(target);
       }
-      const { barStart, index } = arrangementStep(step, bars.length * 16);
-      instrument.schedule(bars[barStart / 16], index, time, length);
+      if (windows) {
+        const window = windows[step];
+        if (!window) continue;
+        for (const event of window.expression) expression.gain.setValueAtTime(event.value, time + event.offset);
+        for (const event of window.notes)
+          instrument.scheduleNote?.(event.pitch, time + event.offset, event.duration, event.velocity, event.accent, event.glide);
+      } else {
+        const { barStart, index } = arrangementStep(step, bars.length * 16);
+        instrument.schedule(bars[barStart / 16], index, time, length);
+      }
     }
   }
   return {
-    sync, schedule, stepDuration,
+    sync, schedule, stepDuration, stepCount,
     meter(id: number) { return active.get(id)?.meter; },
     patch(id: number) { active.get(id)?.instrument.update(); },
     reset(id: number) {
@@ -295,7 +343,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
       active.clear();
       setTimeout(() => {
         key.disconnect();
-      shared.dispose();
+        shared.dispose();
         bus.disconnect();
         ceiling.disconnect();
         output.disconnect();
@@ -305,13 +353,13 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
 }
 
 
-export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}) {
+export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true) {
   const start = audio.currentTime + 0.05;
   const session = createRackSession(audio, config, start);
-  const stop = stepClock(audio, start, 16 * config.bars, session.stepDuration, (step, at, length) => {
+  const stop = stepClock(audio, start, session.stepCount, session.stepDuration, (step, at, length) => {
     onStep(step, at);
     session.schedule(step, at, length);
-  });
+  }, loop);
   return {
     ...session,
     dispose() {

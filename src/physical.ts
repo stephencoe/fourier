@@ -224,13 +224,16 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
     voice.source.stop(time);
     if (time <= audio.currentTime) disconnect(voice);
   }
-  function on(token: string, note: number, patch: PhysicalPatch, velocity: number, time: number) {
+  function on(token: string, note: number, patch: PhysicalPatch, velocity: number, time: number, scheduled = false) {
     if (disposed) return;
     // Successive lookahead and offline events can advance beyond nodes that
     // are still connected. Retire their slots without truncating those notes.
     for (const [id, voice] of voices) if (voice.end <= time) voices.delete(id);
     steal(token, time);
-    if (voices.size >= physicalVoices) steal(voices.keys().next().value!, time);
+    if (voices.size >= physicalVoices) {
+      if (scheduled) return;
+      steal(voices.keys().next().value!, time);
+    }
     velocity = Math.round(limit(velocity, 0, 1) * 32) / 32;
     const key = JSON.stringify([note, velocity, patch]);
     let buffer = cache.get(key);
@@ -263,7 +266,7 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
     noteOff(token: string) { release(token, audio.currentTime); },
     scheduleNote(note: number, patch: PhysicalPatch, time: number, duration: number, velocity = .75) {
       const token = "scheduled" + serial++;
-      on(token, note, patch, velocity, time);
+      on(token, note, patch, velocity, time, true);
       release(token, time + duration);
     },
     dispose(time = audio.currentTime) {
