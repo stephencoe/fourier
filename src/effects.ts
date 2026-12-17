@@ -112,8 +112,10 @@ export function connectEffect(audio: BaseAudioContext, input: AudioNode, output:
   if (settings?.kind === "Reverb" && room && returnGain) {
     const impulse = roomImpulse(audio.sampleRate, settings.decay);
     room.normalize = false;
-    room.buffer = audio.createBuffer(1, impulse.length, audio.sampleRate);
-    room.buffer.getChannelData(0).set(impulse);
+    const buffer = audio.createBuffer(1, impulse.length, audio.sampleRate);
+    buffer.getChannelData(0).set(impulse);
+    // ConvolverNode acquires the PCM when the buffer is assigned.
+    room.buffer = buffer;
     returnGain.gain.value = settings.mix;
     input.connect(room).connect(returnGain).connect(output);
   }
