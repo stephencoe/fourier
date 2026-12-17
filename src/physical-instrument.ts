@@ -52,7 +52,8 @@ export function physicalInstrument() {
         ${chart("physical-spectrum", "Spectrum · 0–6 kHz")}
       </div>
       <p>Listen for the difference between the sharp onset and the tail. RMS is the average signal strength in each time slice.</p>
-      <button id="physical-inspect">Inspect rendered note in Microscope</button>
+      <div class="row"><button id="physical-inspect">Inspect rendered note in Microscope</button>
+      <button id="physical-circuit">Send note to Circuit Lab</button></div>
     </details>
     ${nativeActions}
     <details><summary>How the models work</summary>
@@ -71,6 +72,7 @@ export function physicalInstrument() {
   const inspect = $<HTMLButtonElement>("physical-inspect");
   function queuePreview() {
     inspect.disabled = true;
+    $<HTMLButtonElement>("physical-circuit").disabled = true;
     const tuning = physicalTuning(patch, note);
     $("physical-tuning").textContent = `Last note MIDI ${note} · ${tuning.frequency.toFixed(2)} Hz` +
       (patch.model === "pipe" || patch.model === "string" ? ` · ${tuning.length.toFixed(3)} m effective length` : "");
@@ -95,6 +97,7 @@ export function physicalInstrument() {
       plot("physical-energy", rms, true);
       plot("physical-spectrum", spectrum(mono, 4096).slice(0, 1024).map(x => Math.max(0, (20 * Math.log10(x) + 85) / 85)), true);
       inspect.disabled = false;
+      $<HTMLButtonElement>("physical-circuit").disabled = false;
     });
   }
   function stop() {
@@ -126,13 +129,15 @@ export function physicalInstrument() {
       $("status").textContent = "Released";
     }, 1700);
   };
-  inspect.onclick = () => {
+  function send(target: "Microscope" | "CircuitLab") {
     if (!preview || inspect.disabled) return;
     const { left, right } = preview;
     const mono = left === right ? left : left.map((sample, i) => (sample + right[i]) * .5);
     handoff(soundAsset($<HTMLInputElement>("native-name").value, mono, physicalRate, "synthesis", undefined,
-      `Physical Modelling · MIDI ${note} · force ${velocity()} · ${JSON.stringify(patch)}`), "Microscope");
-  };
+      `Physical Modelling · MIDI ${note} · force ${velocity()} · ${JSON.stringify(patch)}`), target);
+  }
+  inspect.onclick = () => send("Microscope");
+  $("physical-circuit").onclick = () => send("CircuitLab");
   function edited() {
     preset.value = "";
     labels();

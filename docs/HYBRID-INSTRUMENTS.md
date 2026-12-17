@@ -77,3 +77,15 @@ its timestamps until the audio clock reaches each cue, so scheduler
 lookahead does not advance the highlight. A separate live voice receives
 keyboard tokens. Practice can advance on pitch alone, without grading.
 The initial guide assumes the Synth 01 Rack gate of 0.7 steps.
+
+## Virtual Circuit Lab
+
+`#CircuitLab` extends the analytical approach to a shunt-R high-pass,
+piecewise-linear diode clipping, a rail-limited amplifier, independent RC
+charge and discharge paths, and an ideal 555 astable. The bounded mono
+audio contract assigns ±1 virtual volt to ±1 normalized sample. The
+serial lab connects one source, an RC stage, the diode stage and the
+amplifier. Stage bypass and before/after inspection operate on explicit
+buffer boundaries. At a handoff, the workspace stores the result and
+original. Physical measurements remain separate from the calculated and
+audible comparisons.
