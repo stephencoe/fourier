@@ -20,7 +20,7 @@ export function microscope() {
       <label>Audition <select id="spectral-audition"><option value="dry">Dry selection</option><option value="wet">Processed selection</option></select></label>
       <button id="spectral-reset">Reset edits</button>
     </div>
-    <div class="synth-controls">
+    <div class="synth-controls" id="spectral-signals">
       <figure><figcaption id="mapTitle">Spectrogram</figcaption><div id="spectral-surface">
         <canvas id="map" aria-labelledby="mapTitle" width="${spectralWidth}" height="${spectralHeight}"></canvas>
         <div id="spectral-boxes" aria-hidden="true"></div>
@@ -169,7 +169,8 @@ export function microscope() {
     $("spectral-editor").hidden = !region;
     if (!region) return;
     for (const key of ["from", "to", "low", "high", "amount", "shift"] as const) {
-      number("spectral-" + key).value = String(Number(region[key].toFixed(6)));
+      const precision = key === "from" || key === "to" ? 4 : 2;
+      number("spectral-" + key).value = String(Number(region[key].toFixed(precision)));
     }
     select("spectral-operation").value = region.operation;
     $("spectral-amount-label").hidden = region.operation !== "attenuate";
