@@ -45,6 +45,8 @@ export function articulation(steps: readonly AcidStep[], index: number, patch: A
   };
 }
 
+export const acidDecayTime = (decay: number, accent: boolean) => decay * (accent ? 0.27 : 0.4);
+
 export function driveCurve(amount: number, ceiling = 0.62) {
   return Float32Array.from({ length: 1025 }, (_, i) => {
     const input = i / 512 - 1;
@@ -129,7 +131,7 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
       gate.gain.setTargetAtTime(accent ? 0.68 : 0.38, time, 0.003);
       if (!legato || accent) {
         envelope.offset.setTargetAtTime(accent ? 1.33 : 1, time, 0.002);
-        envelope.offset.setTargetAtTime(0, time + 0.006, patch.decay * (accent ? 0.27 : 0.4));
+        envelope.offset.setTargetAtTime(0, time + 0.006, acidDecayTime(patch.decay, accent));
       }
       if (!tie) {
         const hold = legato ? Math.max(0.85, patch.gate) : patch.gate;

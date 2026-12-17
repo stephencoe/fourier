@@ -14,6 +14,7 @@ import {
   plotColour,
   transport,
   player,
+  onRouteExit,
 } from "./ui.js";
 export function granular() {
   document.querySelector("main")!.innerHTML =
@@ -50,7 +51,10 @@ ${slider("seed", "Seed", 1, 999, 42)}
       triangle: $<HTMLSelectElement>("envelope").selectedIndex === 1,
     };
   }
+  let drawTimer = 0;
   function draw() {
+    clearTimeout(drawTimer);
+    drawTimer = 0;
     labels();
     const result = grains(x, hz, settings());
     y = result.output;
@@ -73,7 +77,15 @@ ${slider("seed", "Seed", 1, 999, 42)}
       $(id).setAttribute("aria-pressed", String(!active(id)));
       draw();
     };
-  $("controls").oninput = draw;
+  $("controls").oninput = () => {
+    labels();
+    clearTimeout(drawTimer);
+    drawTimer = window.setTimeout(draw, 100);
+  };
+  function flush() {
+    if (drawTimer) draw();
+  }
+  onRouteExit(() => clearTimeout(drawTimer));
   function preset(ice: boolean) {
     for (const [key, v] of Object.entries({
       duration: ice ? 180 : 100,
@@ -92,6 +104,7 @@ ${slider("seed", "Seed", 1, 999, 42)}
   $("cloud").onclick = () => preset(false);
   $("ice").onclick = () => preset(true);
   $("download").onclick = () => {
+    flush();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([wav(y, hz)], { type: "audio/wav" }));
     a.download = "fourier.wav";
@@ -99,6 +112,7 @@ ${slider("seed", "Seed", 1, 999, 42)}
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
   const output = () => {
+    flush();
     const [start, end] = choose.frames();
     return grainSound(y, origin, start / hz, end / hz, settings(), true);
   };
@@ -126,5 +140,8 @@ ${slider("seed", "Seed", 1, 999, 42)}
     if (replay.seconds) choose.setSeconds(replay.from, replay.to);
     else choose.setFractions(replay.from, replay.to);
   }
-  $("play").addEventListener("click", choose.stop, { capture: true });
+  $("play").addEventListener("click", () => {
+    choose.stop();
+    flush();
+  }, { capture: true });
 }

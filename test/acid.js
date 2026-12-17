@@ -35,6 +35,8 @@ test("live graph schedules glide endpoints and bounds filter and output", async 
   const node = () => ({ connect(next) { return next; }, start() {} });
   const oscillators = [];
   const shapers = [];
+  const gainNodes = [];
+  const offset = param();
   const filter = { ...node(), frequency: param(), detune: param(), Q: param() };
   const audio = {
     createOscillator() {
@@ -42,9 +44,13 @@ test("live graph schedules glide endpoints and bounds filter and output", async 
       oscillators.push(oscillator);
       return oscillator;
     },
-    createGain: () => ({ ...node(), gain: param() }),
+    createGain() {
+      const gain = { ...node(), gain: param() };
+      gainNodes.push(gain);
+      return gain;
+    },
     createBiquadFilter: () => filter,
-    createConstantSource: () => ({ ...node(), offset: param() }),
+    createConstantSource: () => ({ ...node(), offset }),
     createWaveShaper() {
       const shaper = node();
       shapers.push(shaper);
@@ -63,5 +69,13 @@ test("live graph schedules glide endpoints and bounds filter and output", async 
     ]);
   }
   assert.equal(filter.Q.value, 18);
+  assert.ok(gainNodes.some(({ gain }) =>
+    gain.events[0]?.[1] === .38 && gain.events[1]?.[1] === .68));
+  assert.deepEqual(offset.events, [
+    ["target", 1, 1, .002],
+    ["target", 0, 1.006, patch.decay * .4],
+    ["target", 1.33, 1.125, .002],
+    ["target", 0, 1.125 + .006, patch.decay * .27],
+  ]);
   assert.ok(shapers.at(-1).curve.every(sample => Math.abs(sample) <= 0.24));
 });
