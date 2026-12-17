@@ -39,3 +39,6 @@ For reusable effects, measure the rendered graph with a known stimulus.
 Check bypass and tail cleanup when switching inserts, stopping and
 leaving a route. Preserve Rack defaults when imported settings omit
 new effect parameters.
+
+For guided performances, keep the original phrase and Rack lead in sync.
+Test wrong and right keys, transport cleanup and native patch round trips.

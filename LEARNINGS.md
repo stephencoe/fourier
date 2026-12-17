@@ -255,3 +255,12 @@ simply successive powers of the feedback control. Disconnecting
 the old graph before restarting cleared the scheduled repeats.
 A/B compares the same source window using bounded RMS compensation.
 The comparison does not estimate perceived loudness.
+
+## Night glass · #89
+
+Synth 01 already supports the short bright attack. Its native reader
+requires at least 8 ms of attack and accepts filter depth up to 3600
+cents. A Rack round trip caught both limits. At 96 BPM a 70% gate lasts
+109 ms while the three-step echo arrives after 469 ms. Try the same
+phrase at 126 BPM and check whether the delayed notes still read clearly.
+Listening and physical touch checks remain in #83.

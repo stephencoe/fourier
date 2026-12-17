@@ -1,3 +1,4 @@
+import { night } from "./night.js";
 import { effectsWorkbench } from "./effects-workbench.js";
 import { drumWorkbench } from "./drum-workbench.js";
 import { fmInstrument } from "./fm-instrument.js";
@@ -28,6 +29,7 @@ const labs = {
   Rack: rackWorkbench,
   Instruments: patchWorkbench,
   Firefly: journeyWorkbench,
+  Night: night,
   Reconstructions: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
@@ -50,7 +52,7 @@ function render() {
   $("instruments-link").removeAttribute("aria-current");
   $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
-  const current = route === "Rack" ? "rack-link" : route === "Reconstructions" ? "reconstructions-link" :
+  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night") ? "reconstructions-link" :
     route.startsWith("Instrument") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 
@@ -98,6 +100,7 @@ function render() {
           <a href="#Genres">Play five grooves</a>
           <a href="#Rack">Combine instruments in Rack</a>
           <a href="#Reconstructions">Rebuild an acid bass</a>
+          <a href="#Night">Play a dance pluck</a>
         </div>
       </section>
       <section class="reading">
