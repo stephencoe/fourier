@@ -88,3 +88,25 @@ buffer and reenabling starts a fresh graph. The Workbench renders no
 more than six seconds of source plus four seconds of tail and shares
 the rendered PCM with Microscope. Reverb, dynamics and external
 sidechain routing remain tracked by #18 and #15.
+
+## Dance arrangements
+
+Night glass and Canopy use the normal Rack configuration and clock.
+The keyboard guide mutes the lead for play-along. The learner can
+open any build stage as an independent arrangement. In Canopy each
+stage constructs its own track list so older five-stage Rack saves and
+their layer rules are unchanged. Solo a loop for four bars to catch
+its entry. The printed breaks use MIDI 57 at unity speed. MIDI 69
+doubles speed, fitting a second pass into the last half-bar.
+
+Slicing preserves the source and prints one bar as a version 1 sample
+patch. This keeps older sample readers usable. Pad settings are local
+to the slicer, and changing Rack tempo after transfer leaves sample
+duration fixed. Regenerate at the desired tempo for a bar-length loop.
+
+Delay, saturation, finite room convolution and dynamics are mutually
+exclusive per-lane inserts. The shared delay send remains available.
+A feed-forward mono key bus sums Kick instruments before their inserts
+and faders. A muted kick can drive sidechain. A printed break or a
+Drum Workbench lane is not a separate kick source. Without a key the
+sidechain gain stays at unity. Bypass replaces the insert graph.

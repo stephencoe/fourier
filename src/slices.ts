@@ -3,11 +3,11 @@ import { nextSeed } from "./grains.js";
 import { sampleSpeed } from "./patch-library.js";
 import { soundAsset, type SoundAsset } from "./workspace.js";
 
-export function streetBreak() {
-  const data = new Float32Array(drumRate * 2);
+export function streetBreak(bpm=120) {
+  const data = new Float32Array(Math.round(drumRate * 240 / bpm));
   const voices = defaultDrumKit.voices.map((v,i) => renderDrum(v,i+1));
   function hit(step:number, voice:number, gain:number) {
-    const at = step * drumRate / 8;
+    const at = Math.round(step * data.length / 16);
     const x = voices[voice];
     for (let i=0; i<x.length && i+at<data.length; i++) data[at+i] += x[i]*gain;
   }
@@ -15,7 +15,7 @@ export function streetBreak() {
   for (const beat of [4,12]) hit(beat,1,1);
   for (const beat of [3,9,14,15]) hit(beat,1,beat===15 ? .6 : .26);
   for (let i=0;i<16;i+=2) hit(i,2,.6);
-  return soundAsset("Street lights · 120 BPM",data,drumRate,"synthesis");
+  return soundAsset(`Street lights · ${bpm} BPM`,data,drumRate,"synthesis");
 }
 
 export function boundaries({data,rate}:SoundAsset, detect=false) {

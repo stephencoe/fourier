@@ -63,7 +63,12 @@ export function drumWorkbench() {
     engine ??= createDrums(ac, ac.destination);
     return ac;
   }
+  function light(mask: number) {
+    $("drum-pads").querySelectorAll("button").forEach((pad,i) =>
+      pad.classList.toggle("sounding", Boolean(mask & (1 << i))));
+  }
   function stop() {
+    light(0);
     ++startedSteps;
     clock?.();
     clock = undefined;
@@ -73,6 +78,9 @@ export function drumWorkbench() {
   }
   function audition() {
     const ac = audio();
+    const token = ++startedSteps;
+    light(1 << selected);
+    window.setTimeout(() => { if (!signal.aborted && token === startedSteps) light(0); }, 140);
     engine!.trigger(kit, 1 << selected, 0, ac.currentTime, 0);
     $("status").textContent = `Auditioning ${drumNames[selected]}`;
   }
@@ -160,10 +168,13 @@ export function drumWorkbench() {
     }, (step, time, length) => {
       const event = hits[step];
       engine?.trigger(kit, event.note ?? 0, step, time, length, event.accent);
-      const request = ++startedSteps;
+      const request = startedSteps;
       window.setTimeout(() => {
-        if (clock && !signal.aborted && request === startedSteps) $("status").textContent = `Playing · step ${step + 1}`;
-      }, Math.max(0, (time - ac.currentTime) * 1000));
+        if (clock && !signal.aborted && request === startedSteps) {
+          light(event.note ?? 0);
+          $("status").textContent = `Playing · step ${step + 1}`;
+        }
+      }, Math.max(0, (time + (step % 2 ? length * kit.swing : 0) - ac.currentTime) * 1000));
     });
     $("status").textContent = "Playing";
   };
