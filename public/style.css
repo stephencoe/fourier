@@ -672,3 +672,18 @@ html { scroll-padding-top: 5rem; }
 .path p { margin-block: .45rem; }
 .path .row a { display: inline-flex; align-items: center; min-height: 44px; }
 .landing .invitations a { white-space: normal; max-width: 100%; }
+
+.circuit-diagram { position: relative; }
+.circuit-diagram canvas { display: block; width: 100%; }
+.circuit-diagram button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: .35rem;
+  white-space: nowrap;
+}
+.circuit-diagram button[aria-pressed="true"], #circuit-chain button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}

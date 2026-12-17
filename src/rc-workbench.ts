@@ -100,9 +100,8 @@ export function rcWorkbench() {
     <p>Play the sound, then raise resistance or capacitance and replay it. Where does the bright edge go?</p>
     <div class="row">
       <label>Listen to <select id="rc-compare"><option value="dry">Dry input</option><option value="rc" selected>RC one-pole approximation</option><option value="biquad">Synth 01 low-pass biquad</option></select></label>
-      <button id="rc-inspect">Inspect filtered sound</button>
+      <button id="rc-inspect">Inspect filtered sound</button><button id="rc-reset">Reset</button>
     </div>
-    ${soundPicker}
     <div class="synth-controls">
       <figure><figcaption id="rc-schematic-title">Tap the series resistor (R) or the capacitor to ground (C) to edit its value.</figcaption>
         <canvas id="rc-circuit" aria-labelledby="rc-schematic-title" width="520" height="265"></canvas></figure>
@@ -122,6 +121,8 @@ export function rcWorkbench() {
       ${chart("rc-phase", "Phase response")}
       ${chart("rc-step", "Ideal capacitor charging · 0 to 5 time constants")}
     </div>
+    <details><summary>Sound source and storage</summary>${soundPicker}</details>
+    <p><a href="#CircuitLab">Try the high-pass and other virtual circuits</a></p>
     <details open><summary>Intuition</summary><p>Choose Dry input and play the same sound again. With more resistance or capacitance, quick voltage changes reach the output less strongly. Slow changes pass through.</p></details>
     <details><summary>Science</summary><p>Current through the resistor charges the capacitor. The time constant RC is the time for a step to reach 63.2% of its final voltage. Capacitor impedance has magnitude 1/(2πfC). At higher frequencies the capacitor's impedance falls, leaving less voltage at the output.</p></details>
     <details><summary>Engineering</summary>
@@ -183,6 +184,13 @@ export function rcWorkbench() {
     update();
   };
   mode.onchange = draw;
+  $("rc-reset").onclick = () => {
+    const preset = $<HTMLSelectElement>("rc-preset");
+    preset.value = "0";
+    preset.dispatchEvent(new Event("change"));
+    mode.value = "rc";
+    draw();
+  };
   async function prepare() {
     if (mode.value === "dry") return sound.data;
     return response ?? (mode.value === "rc" ? filterRC(sound.data, sound.rate, rcTime(values))

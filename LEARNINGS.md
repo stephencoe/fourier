@@ -378,3 +378,22 @@ spacing, hammer and soundboard are adjustable approximations. Capture
 of a preview is a fixed mono note; save the native patch to retain
 the editable instrument and live stereo. Eight voices and twelve cached
 notes per instance cap live work; note buffers are at most 3.5 seconds.
+
+## Virtual Circuit Lab · #27
+
+Compare the same RC values with the output across C and then across R.
+A discrete high-pass uses the difference between the input and the
+sampled low-pass; the ideal slope and discrete response part company
+toward Nyquist. The diode model deliberately exposes two linear slopes.
+The amplifier example can drive the same signal against adjustable,
+symmetric rails. The two envelope resistors set independent exponential
+charging and discharging time constants. The 555 plots capacitor voltage
+and auditions a band-limited approximation of the pulse.
+
+The fixed chain accepts a 555 pulse or up to six seconds of a shared sound,
+then RC, diode and amplifier stages. It exposes the actual adjacent audio
+buffers and bypasses each stage independently. A normalized sample is a
+virtual volt and each audio connection is bounded to ±1. The workspace
+handoff records applied settings and keeps the original; intermediate
+signals are recomputed while the chain is open. Circuit 01 places the
+schematic and predicted response above secondary sound management.
