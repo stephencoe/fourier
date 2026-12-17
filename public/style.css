@@ -398,6 +398,12 @@ summary { min-height: 44px; padding-block: .55rem; font: 750 1rem/1.4 system-ui,
   display: block;
 }
 
+.break-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.35rem; margin-block:.7rem; }
+.workbench .break-grid button { min-height:44px; padding:.25rem; }
+.break-grid button[aria-pressed=true] { outline:3px solid var(--ink); }
+.break-grid button.sounding { background:var(--mint); color:var(--ink); }
+@media(max-width:650px) { .break-grid {grid-template-columns:repeat(4,minmax(0,1fr));} }
+
 #rack-arrangement {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
@@ -605,9 +611,3 @@ html { scroll-padding-top: 5rem; }
 #envelope-curve, #filter-curve { width: 100%; max-width: 640px; height: auto; }
 
 .drum-pattern-grid { grid-template-columns: 6rem repeat(16, minmax(44px, 1fr)); }
-
-.break-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.35rem; margin-block:.7rem; }
-.workbench .break-grid button { min-height:44px; padding:.25rem; }
-.break-grid button[aria-pressed=true] { outline:3px solid var(--ink); }
-.break-grid button.sounding { background:var(--mint); color:var(--ink); }
-@media(max-width:650px) { .break-grid {grid-template-columns:repeat(4,minmax(0,1fr));} }

@@ -140,6 +140,15 @@ Insert tails follow channel gain. A shared return mixes several sources, so a po
 
 A Float32 mono sample needs four bytes per frame. Structured cloning in IndexedDB gives local PCM storage without converting each frame to text. A portable JSON export is larger and contains the original audio, so sharing that file also shares the recording. Closing a draft releases its patch reference. Local library deletion leaves independently exported files available.
 
+## Breakbeat slicing · #20
+
+An eight-way grid splits our 120 BPM bar into 250 ms slices. The
+peak detector finds eleven starts including frame 18000, a snare
+between grid lines. It can miss attacks over sustained sound. At 168
+BPM a shuffled bar is still 68571 frames at 48 kHz. Saving prints a
+single playable sample with its untouched source. Reopening a rendered
+patch does not restore edit handles or follow tempo changes.
+
 ## Sound to instrument · #67
 
 A sample played twelve semitones higher runs at twice the rate and lasts half
@@ -255,12 +264,3 @@ simply successive powers of the feedback control. Disconnecting
 the old graph before restarting cleared the scheduled repeats.
 A/B compares the same source window using bounded RMS compensation.
 The comparison does not estimate perceived loudness.
-
-## Breakbeat slicing · #20
-
-An eight-way grid splits our 120 BPM bar into 250 ms slices. The
-peak detector finds eleven starts including frame 18000, a snare
-between grid lines. It can miss attacks over sustained sound. At 168
-BPM a shuffled bar is still 68571 frames at 48 kHz. Saving prints a
-single playable sample with its untouched source. Reopening a rendered
-patch does not restore edit handles or follow tempo changes.
