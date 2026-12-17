@@ -168,10 +168,10 @@ export function createSynth(audio: BaseAudioContext, initial: SynthPatch, destin
     edits.push(edit);
     edit(patch);
     return {
-      start(time) {
+      start(time, velocity = 1) {
         onset = time;
         playing = true;
-        gate.schedule(time, [time + fade, 1]);
+        gate.schedule(time, [time + fade, velocity]);
         shape(time);
       },
       release(time) {

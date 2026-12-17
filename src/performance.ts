@@ -1,6 +1,6 @@
 import { startRack, type RackConfig } from "./rack-session.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
-import { $, context, onRouteExit, routeSignal, slider, value } from "./ui.js";
+import { $, context, routeSignal, slider, value } from "./ui.js";
 
 export const guideMarkup = `
   <div class="row">
@@ -20,16 +20,27 @@ export const guideMarkup = `
 
 type Voice = { noteOn(token:string, note:number):void; noteOff(token:string):void; dispose():void };
 
+interface TimedPhrase {
+  events: {note:number; at:number; duration:number; velocity:number}[];
+  signal: AbortSignal;
+  instrument(audio:AudioContext): {
+    scheduleNote(note:number,at:number,duration:number,velocity:number):void;
+    dispose():void;
+  };
+}
+
 export function performanceGuide(phrase: (number|null)[], octave: number,
-  backing: (tempo:number, listen:boolean, band:boolean) => RackConfig,
+  backing: ((tempo:number, listen:boolean, band:boolean) => RackConfig) | TimedPhrase,
   voice: (audio:AudioContext, tempo:number) => Voice, position?: (step:number) => void) {
+  const timed = typeof backing === "function" ? undefined : backing;
+  const signal = timed?.signal ?? routeSignal();
   const keys = $("practice");
   const pulse = $<HTMLProgressElement>("pulse");
   pulse.max = phrase.length;
   const notes = phrase.flatMap((note,step) => note === null ? [] : [{note,step}]);
   const tempo = () => value("pace");
   let index = 0;
-  let session: ReturnType<typeof startRack> | undefined;
+  let session: {dispose():void} | undefined;
   let live: Voice | undefined;
   let frame = 0;
   const queue: { step:number; at:number }[] = [];
@@ -42,7 +53,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     const target = keys.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
     target.classList.add("cue");
     const name = target.querySelector("span")!.textContent;
-    $("cue").textContent = `${prefix} · ${name}${Math.floor(note/12)-1} · short tap (${Math.round(10500/tempo())} ms) · note ${index+1} of ${notes.length}`;
+    $("cue").textContent = `${prefix} · ${name}${Math.floor(note/12)-1} · ${timed ? "hold "+Math.round(timed.events[index].duration*100000/tempo()) : "tap "+Math.round(10500/tempo())} ms · note ${index+1} of ${notes.length}`;
     $("paceOut").textContent = String(tempo());
   }
   function stop() {
@@ -56,7 +67,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     live = undefined;
     show(index);
   }
-  const clear = bindKeyboard(keys, () => octave, routeSignal(), (token,note) => {
+  const clear = bindKeyboard(keys, () => octave, signal, (token,note) => {
     const audio = context();
     void audio.resume();
     live ??= voice(audio,tempo());
@@ -68,6 +79,30 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     const audio = context();
     void audio.resume();
     show(0,"Ready");
+    if (typeof backing !== "function") {
+      const rate = tempo()/100;
+      const synth = backing.instrument(audio);
+      session = synth;
+      const start = audio.currentTime+.06;
+      const events = backing.events;
+      const end = Math.max(...events.map(e=>e.at+e.duration));
+      pulse.max = end || 1;
+      pulse.hidden = false;
+      let scheduled=0, cue=0;
+      function follow() {
+        const elapsed=(audio.currentTime-start)*rate;
+        while (scheduled<events.length && events[scheduled].at<=elapsed+.15*rate) {
+          const e=events[scheduled++];
+          if (listen) synth.scheduleNote(e.note,start+e.at/rate,Math.max(.01,e.duration/rate),e.velocity/127);
+        }
+        while (cue<events.length && events[cue].at<=elapsed) show(cue++,"Now");
+        pulse.value=Math.max(0,elapsed);
+        if (elapsed>end+rate) { clear(); show(0); return; }
+        frame=requestAnimationFrame(follow);
+      }
+      follow();
+      return;
+    }
     const config = backing(tempo(),listen,$<HTMLInputElement>("band").checked);
     session = startRack(audio,config,(step,at) => queue.push({step,at}));
     pulse.hidden = false;
@@ -92,7 +127,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
   $("previous").onclick = () => { clear(); show(index-1); };
   $("advance").onclick = () => { clear(); show(index+1); };
   $("pace").oninput = $("band").onchange = clear;
-  onRouteExit(clear);
+  signal.addEventListener("abort",clear,{once:true});
   show(0);
   return clear;
 }

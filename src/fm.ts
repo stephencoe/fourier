@@ -76,7 +76,7 @@ export function createFM(audio: BaseAudioContext, destination: AudioNode) {
     graph: undefined as ReturnType<typeof connect> | undefined,
   }));
 
-  function connect(patch: FMPatch, note: number, time: number) {
+  function connect(patch: FMPatch, note: number, time: number, velocity: number) {
     const tuning = fmTuning(patch, note);
     const carrier = audio.createOscillator();
     const modulator = audio.createOscillator();
@@ -88,7 +88,7 @@ export function createFM(audio: BaseAudioContext, destination: AudioNode) {
     modulator.frequency.value = tuning.modulator;
     modulator.connect(deviation).connect(carrier.frequency);
     carrier.connect(amplitude).connect(destination);
-    const releaseAmplitude = shape(amplitude.gain, voiceGain, patch.amplitude, time);
+    const releaseAmplitude = shape(amplitude.gain, voiceGain * velocity, patch.amplitude, time);
     const releaseModulation = shape(deviation.gain, patch.index * tuning.modulator, patch.modulation, time);
     carrier.start(time);
     modulator.start(time);
@@ -127,8 +127,8 @@ export function createFM(audio: BaseAudioContext, destination: AudioNode) {
     voice.token = undefined;
   }
 
-  function start(voice: typeof voices[number], note: number, patch: FMPatch, time: number, token?: string) {
-    voice.graph = connect(patch, note, time);
+  function start(voice: typeof voices[number], note: number, patch: FMPatch, time: number, token?: string, velocity = 1) {
+    voice.graph = connect(patch, note, time, velocity);
     voice.token = token;
     voice.order = ++order;
     voice.until = Infinity;
@@ -147,10 +147,10 @@ export function createFM(audio: BaseAudioContext, destination: AudioNode) {
       const voice = voices.find(candidate => candidate.token === token);
       if (voice) stop(voice, audio.currentTime);
     },
-    scheduleNote(note: number, patch: FMPatch, time: number, duration: number) {
+    scheduleNote(note: number, patch: FMPatch, time: number, duration: number, velocity = 1) {
       const voice = voices.find(candidate => !candidate.token && candidate.until <= time);
       if (!voice) return;
-      start(voice, note, patch, time);
+      start(voice, note, patch, time, undefined, velocity);
       stop(voice, time + duration);
     },
     dispose(time = audio.currentTime) {
