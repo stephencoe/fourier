@@ -12,21 +12,24 @@ export function bassLab() {
     <div class="row"><button id="riff">Play riff</button><button id="hush">Stop</button>
     <label>Sound<select id="bass">${basses.map(p=>`<option>${p.name}</option>`).join("")}</select></label>
     <label>Listen to<select id="layer"><option>Both layers</option><option>Sub only</option><option>Harmonics only</option></select></label>
-    <label><input type="checkbox" id="wide"> Stereo</label></div>
-    <p>Try the same riff three ways. Hold A1 (H) to hear a slow pulse on Reese.</p>
+    <label><input type="checkbox" id="wide"> Stereo</label>
+    <label><input type="checkbox" id="phone"> Small speaker</label></div>
+    <p>On a phone, try Small speaker to lift the upper layer an octave. Hold A1 (H) to hear a slow pulse on Reese.</p>
     <div class="synth-keys" id="low-keys">${keyboardMarkup()}</div>
     <div class="row">${slider("spread","Detune (cents)",0,80,0)}${slider("move","Filter movement (cents)",0,2400,0,10)}${slider("push","Drive",1,8,1,.1)}</div>
     <div class="row"><button id="low">Edit sub</button><button id="high">Edit harmonics</button><button id="pair">Open both in Rack</button></div>
-    <p>Rack keeps the two dry patches and upper drive. Stereo spread is for this comparison only.</p>
+    <p>Rack keeps the two dry patches and upper drive. Stereo and Small speaker are for this comparison only.</p>
     <p id="beat"></p>
     ${chart("low-wave","Waveform · first 80 ms")}${chart("low-spectrum","Spectrum · 0–750 Hz")}${chart("beats","Amplitude over two seconds")}
     <details><summary>Intuition · Where did the bass go?</summary>Small speakers struggle to move enough air for a deep note. Try the upper layer alone. Your ear can follow the tune from higher multiples even when the bottom disappears.</details>
     <details><summary>Science · Count the swells</summary>Two close pitches drift in and out of step. Count the pulses each second to hear their frequency difference. Growl also sweeps a filter 3½ times per second.</details>
-    <details><summary>Engineering · Fold to mono</summary>The sub stays centred. The right upper voice arrives 6 ms later. Averaging left and right can cancel some harmonics. Compare the held-note plots, which show the left output in stereo and the limited mono mix after averaging. Drive bends the upper waveform before the spread.</details>`;
+    <details><summary>Engineering · Fold to mono</summary>The sub stays centred. The right upper voice arrives 6 ms later. Small speaker in mono removes this offset to prevent cancellation and raises the upper filter cutoff to at least 600 Hz. Averaging left and right can cancel some harmonics. Compare the held-note plots, which show the left output in stereo and the limited mono mix after averaging. Drive bends the upper waveform before the spread.</details>`;
   const preset=$<HTMLSelectElement>("bass");
   const layer=$<HTMLSelectElement>("layer");
   const settings=()=>({...basses[preset.selectedIndex],detune:value("spread"),movement:value("move"),drive:value("push")});
-  const make=(audio:BaseAudioContext)=>bassVoice(audio,settings(),layer.selectedIndex,$<HTMLInputElement>("wide").checked);
+  const phone=$<HTMLInputElement>("phone");
+  const smallSpeaker=()=>phone.checked && layer.selectedIndex!==1;
+  const make=(audio:BaseAudioContext)=>bassVoice(audio,settings(),layer.selectedIndex,$<HTMLInputElement>("wide").checked,smallSpeaker());
   let live:ReturnType<typeof make>|undefined;
   let note=33, revision=0, timer=0;
   function stop(){
@@ -43,7 +46,7 @@ export function bassLab() {
   async function inspect(){
     const id=++revision;
     const p=settings();
-    $("beat").textContent=`Held note · ${noteFrequency(note).toFixed(1)} Hz sub · ${layer.selectedIndex===1 ? "upper layer muted" : beating(note,p.detune).toFixed(2)+" beats/s between upper oscillators"}`;
+    $("beat").textContent=`Held note · ${noteFrequency(note).toFixed(1)} Hz sub · ${layer.selectedIndex===1 ? "upper layer muted" : beating(note+(smallSpeaker()?12:0),p.detune).toFixed(2)+" beats/s between upper oscillators"}`;
     const audio=new OfflineAudioContext(2,96000,48000);
     const voice=make(audio);
     voice.voices.forEach(v=>v.scheduleNote(note,0,2));
@@ -62,6 +65,7 @@ export function bassLab() {
   },token=>live?.voices.forEach(v=>v.noteOff(token)),stop);
   function update(){
     clear();
+    phone.disabled=layer.selectedIndex===1;
     labels();
     clearTimeout(redraw);
     revision++;
@@ -74,7 +78,7 @@ export function bassLab() {
     update();
   }
   preset.onchange=load;
-  for(const id of ["layer","wide","spread","move","push"]) $(id).oninput=update;
+  for(const id of ["layer","wide","phone","spread","move","push"]) $(id).oninput=update;
   $("riff").onclick=()=>{
     clear();
     const voices=start();

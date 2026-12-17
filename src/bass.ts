@@ -47,9 +47,23 @@ export function bassRack(p:Bass) {
 
 // A delayed copy of the upper layer goes to the right ear only.
 // Folding the same channels together preserves the centred fundamental.
-export function bassVoice(audio:BaseAudioContext,p:Bass,layer:number,stereo:boolean) {
+// This listening option leaves the saved patch and the sub frequency intact.
+export function monitorPatch(p:Bass, upper:boolean, phone:boolean) {
+  const {settings} = bassPatch(p,upper);
+  if (phone && upper) {
+    for (const osc of settings.oscillators) {
+      osc.octave = 2;
+      if (p.name === basses[0].name) osc.level = .55;
+    }
+    settings.filter.cutoff = Math.max(settings.filter.cutoff, 600);
+  }
+  return settings;
+}
+
+export function bassVoice(audio:BaseAudioContext,p:Bass,layer:number,stereo:boolean,phone=false) {
   const bus=audio.createGain();
-  bus.gain.value=3.6;
+  // Recover headroom reserved for polyphony in these two mono voices.
+  bus.gain.value=12;
   const limit=audio.createWaveShaper();
   limit.curve=Float32Array.from({length:1025},(_,i)=>.22*Math.tanh((i/512-1)*4));
   bus.connect(limit).connect(audio.destination);
@@ -61,14 +75,14 @@ export function bassVoice(audio:BaseAudioContext,p:Bass,layer:number,stereo:bool
   high.gain.value=layer===1 ? 0 : .32;
   const effect=connectEffect(audio,input,high,{...defaultSaturation,drive:p.drive});
   const delay=audio.createDelay();
-  delay.delayTime.value=.006;
+  delay.delayTime.value=phone && !stereo ? 0 : .006;
   const merge=audio.createChannelMerger(2);
   high.connect(merge,0,0);
   high.connect(delay).connect(merge,0,1);
   bus.channelCountMode="explicit";
   bus.channelCount=stereo ? 2 : 1;
   merge.connect(bus);
-  const voices=[sub,input].map((out,i)=>createSynth(audio,bassPatch(p,!!i).settings,out,false));
+  const voices=[sub,input].map((out,i)=>createSynth(audio,monitorPatch(p,!!i,phone),out,false));
   return {
     voices,
     dispose(){
