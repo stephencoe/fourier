@@ -1,3 +1,4 @@
+import { bindHeadphones } from "./listening.js";
 import { effectsWorkbench } from "./effects-workbench.js";
 import { drumWorkbench } from "./drum-workbench.js";
 import { bassLab } from "./bass-lab.js";
@@ -45,6 +46,7 @@ const labs = {
   Genres: genres,
 };
 const main = $("content");
+bindHeadphones($<HTMLButtonElement>("headphones"));
 
 function render() {
   releaseRoute();

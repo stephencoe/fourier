@@ -1,3 +1,4 @@
+import { headphonesEnabled } from "./listening.js";
 import { basses, bassPatch, bassRack, bassVoice, beating, riff } from "./bass.js";
 import { spectrum } from "./dsp.js";
 import { openNative } from "./native-patch-ui.js";
@@ -28,7 +29,7 @@ export function bassLab() {
   const layer=$<HTMLSelectElement>("layer");
   const settings=()=>({...basses[preset.selectedIndex],detune:value("spread"),movement:value("move"),drive:value("push")});
   const phone=$<HTMLInputElement>("phone");
-  const smallSpeaker=()=>phone.checked && layer.selectedIndex!==1;
+  const smallSpeaker=()=>phone.checked && !headphonesEnabled() && layer.selectedIndex!==1;
   const make=(audio:BaseAudioContext)=>bassVoice(audio,settings(),layer.selectedIndex,$<HTMLInputElement>("wide").checked,smallSpeaker());
   let live:ReturnType<typeof make>|undefined;
   let note=33, revision=0, timer=0;
@@ -65,7 +66,7 @@ export function bassLab() {
   },token=>live?.voices.forEach(v=>v.noteOff(token)),stop);
   function update(){
     clear();
-    phone.disabled=layer.selectedIndex===1;
+    phone.disabled=headphonesEnabled() || layer.selectedIndex===1;
     labels();
     clearTimeout(redraw);
     revision++;
@@ -91,6 +92,7 @@ export function bassLab() {
   $("low").onclick=()=>openNative(bassPatch(settings(),false));
   $("high").onclick=()=>openNative(bassPatch(settings(),true));
   $("pair").onclick=()=>openArrangement(bassRack(settings()));
+  $("headphones").addEventListener("listeningchange",update,{signal});
   onRouteExit(()=>{clearTimeout(redraw); clear();});
   load();
 }
