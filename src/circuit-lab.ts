@@ -230,19 +230,23 @@ export function circuitLab() {
     const current = settings[kind()][selected];
     const [min, max] = c.unit === "Ω" ? [100, 1_000_000] : c.unit === "nF" ? [.1, 10000] :
       kind() === "timer" ? [3, 12] : kind() === "diode" ? [.12, .95] : [.15, 1];
-    $("circuit-values").innerHTML = `<label>${c.label} (${c.unit}) <input id="circuit-value" type="number" step="any" min="${min}" max="${max}" value="${current}" required></label>
+    $("circuit-values").innerHTML = `<p id="circuit-all-values"></p><label>${c.label} (${c.unit}) <input id="circuit-value" type="number" step="any" min="${min}" max="${max}" value="${current}" required></label>
       <label>Common values <select id="circuit-value-preset"><option value="">Custom</option>${c.values.map(v =>
         `<option value="${v}" ${v === current ? "selected" : ""}>${v} ${c.unit}</option>`).join("")}</select></label>
       ${kind() === "lowpass" || kind() === "highpass" ? `<label>RC pairs <select id="circuit-pair"><option value="">Custom</option>${rcPresets.map((p, i) =>
         `<option value="${i}">${p.label}</option>`).join("")}</select></label>` : ""}`;
     const field = $<HTMLInputElement>("circuit-value");
     const preset = select("circuit-value-preset");
+    function showValues() {
+      $("circuit-all-values").textContent = components[kind()].map((component, i) =>
+        `${component.symbol} ${settings[kind()][i]} ${component.unit}`).join(" · ");
+    }
+    showValues();
     function change() {
       if (!field.validity.valid) return;
       playback.stop();
       settings[kind()][selected] = value("circuit-value");
-      const button = $("circuit-component-" + selected);
-      button.textContent = `${c.symbol} · ${field.value}`;
+      showValues();
       queueDraw();
     }
     field.oninput = () => { preset.value = ""; if (select("circuit-pair")) select("circuit-pair").value = ""; change(); };
@@ -268,7 +272,7 @@ export function circuitLab() {
     $("circuit-equivalent").textContent = label;
     schematic(active);
     $("circuit-components").innerHTML = components[active].map((c, i) =>
-      `<button id="circuit-component-${i}" style="left:${c.x}%;top:${c.y}%" aria-label="${c.label}" aria-pressed="${i === selected}">${c.symbol} · ${settings[active][i]}</button>`).join("");
+      `<button id="circuit-component-${i}" style="left:${c.x}%;top:${c.y}%" aria-label="${c.label}" aria-pressed="${i === selected}">${c.symbol}</button>`).join("");
     for (let i = 0; i < components[active].length; i++) {
       $("circuit-component-" + i).onclick = () => {
         $("circuit-component-" + selected).setAttribute("aria-pressed", "false");
