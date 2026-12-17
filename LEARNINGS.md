@@ -255,3 +255,12 @@ simply successive powers of the feedback control. Disconnecting
 the old graph before restarting cleared the scheduled repeats.
 A/B compares the same source window using bounded RMS compensation.
 The comparison does not estimate perceived loudness.
+
+## Breakbeat slicing · #20
+
+An eight-way grid splits our 120 BPM bar into 250 ms slices. The
+peak detector finds eleven starts including frame 18000, a snare
+between grid lines. It can miss attacks over sustained sound. At 168
+BPM a shuffled bar is still 68571 frames at 48 kHz. Saving prints a
+single playable sample with its untouched source. Reopening a rendered
+patch does not restore edit handles or follow tempo changes.

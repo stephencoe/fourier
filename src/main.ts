@@ -9,6 +9,7 @@ import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";
 import { anatomy } from "./anatomy.js";
 import { factory } from "./factory.js";
+import { breakLab } from "./break-lab.js";
 import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
@@ -32,6 +33,7 @@ const labs = {
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
+  Breaks: breakLab,
   Factory: factory,
   Anatomy: anatomy,
   Genres: genres,
@@ -120,7 +122,7 @@ function render() {
         <div><dt>Saved creations</dt><dd><a href="#Instruments">Instrument library</a></dd></div>
         <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#InstrumentFM">Synth 02 · FM</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#InstrumentDrums">Drum Workbench</a><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
-        <div><dt>Effects</dt><dd><a href="#Effects">Effects Workbench</a><a href="#Granular">Granular resampling</a></dd></div>
+        <div><dt>Effects</dt><dd><a href="#Effects">Effects Workbench</a><a href="#Breaks">Breakbeat slicing</a><a href="#Granular">Granular resampling</a></dd></div>
       </dl>`;
   }
 
