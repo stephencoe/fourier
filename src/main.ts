@@ -1,15 +1,20 @@
 import { rcWorkbench } from "./rc-workbench.js";
+import { bindHeadphones } from "./listening.js";
 import { effectsWorkbench } from "./effects-workbench.js";
 import { drumWorkbench } from "./drum-workbench.js";
+import { bassLab } from "./bass-lab.js";
 import { fmInstrument } from "./fm-instrument.js";
 import { journeyWorkbench } from "./journey-ui.js";
 import { makeInstrument, patchWorkbench } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
+import { jungleLab } from "./jungle.js";
+import { night } from "./night.js";
 import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";
 import { anatomy } from "./anatomy.js";
 import { factory } from "./factory.js";
+import { breakLab } from "./break-lab.js";
 import { granular } from "./granular.js";
 import { microscope } from "./micro.js";
 import { oscillators } from "./osc.js";
@@ -27,18 +32,23 @@ const labs = {
   InstrumentSynth: () => synthInstrument(true),
   InstrumentAcid: () => acidLab("workbench"),
   Acid: () => acidLab(),
+  Bass: bassLab,
   Rack: rackWorkbench,
   Instruments: patchWorkbench,
   Firefly: journeyWorkbench,
+  Night: night,
+  Canopy: jungleLab,
   Reconstructions: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
+  Breaks: breakLab,
   Factory: factory,
   Anatomy: anatomy,
   Genres: genres,
 };
 const main = $("content");
+bindHeadphones($<HTMLButtonElement>("headphones"));
 
 function render() {
   releaseRoute();
@@ -52,7 +62,7 @@ function render() {
   $("instruments-link").removeAttribute("aria-current");
   $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
-  const current = route === "Rack" ? "rack-link" : route === "Reconstructions" ? "reconstructions-link" :
+  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy") ? "reconstructions-link" :
     route.startsWith("Instrument") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 
@@ -100,6 +110,8 @@ function render() {
           <a href="#Genres">Play five grooves</a>
           <a href="#Rack">Combine instruments in Rack</a>
           <a href="#Reconstructions">Rebuild an acid bass</a>
+          <a href="#Night">Play a dance pluck</a>
+          <a href="#Canopy">Build a jungle track</a>
         </div>
       </section>
       <section class="reading">
@@ -118,9 +130,9 @@ function render() {
       <dl class="catalogue">
         <div><dt>Science of sound</dt><dd><a href="#Microscope">Audio microscope</a></dd></div>
         <div><dt>Sound Factory</dt><dd><a href="#Factory">Record, remix and sequence</a></dd></div>
-        <div><dt>Sound to track</dt><dd><a href="#Firefly">Firefly beat</a></dd></div>
+        <div><dt>Sound to track</dt><dd><a href="#Firefly">Firefly beat</a><a href="#Breaks">Breakbeat slicing</a></dd></div>
         <div><dt>Saved creations</dt><dd><a href="#Instruments">Instrument library</a></dd></div>
-        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#InstrumentFM">Synth 02 · FM</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
+        <div><dt>Synthesiser</dt><dd><a href="#Bass">Bass Laboratory</a><a href="#Synth">Synth 01</a><a href="#InstrumentFM">Synth 02 · FM</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#InstrumentDrums">Drum Workbench</a><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
         <div><dt>Circuits</dt><dd><a href="#CircuitRC">Passive RC low-pass</a></dd></div>
         <div><dt>Effects</dt><dd><a href="#Effects">Effects Workbench</a><a href="#Granular">Granular resampling</a></dd></div>

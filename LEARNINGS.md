@@ -122,6 +122,39 @@ Compare the stationary resonance with the same filter under envelope control. St
 
 The same sequence exposes different parts of the sound when played as a dry oscillator, filtered voice, accented and sliding line, then through drive and master saturation. The preset keeps percussion and delay off for that comparison. The reference link identifies a specific mix. The exact production chain remains unverified. Offline renders support the listening checkpoint, which still requires a human reviewer.
 
+## Listening handoff · #83
+
+In a four-bar 24 kHz offline render, the initial Night glass kick
+peaked at .06794 versus .00303 for the lead. After adjusting the
+backing these were .00764 and .00844. Full mixes peaked at .01821
+for Night glass and .02343 for Canopy. Peak balance cannot establish
+perceived loudness, musical likeness or small-speaker performance.
+
+A unit impulse caught an important Web Audio detail. A convolver
+acquires PCM when its buffer is assigned. Populating the buffer
+afterward gave no reflections. With PCM populated first, Chromium
+measured the default 12 ms reflection at .136 and silence after
+disconnect. A .5 sidechain key reduced a steady .2 input to .00976,
+recovering to .2 after the key stopped.
+
+## Canopy · #90
+
+At 168 BPM a sixteenth lasts 89 ms. Rack gates a synth note for
+about 63 ms, too short for the stock pad to reach its 700 ms attack.
+Mist shortens the attack to 45 ms and relies on a long release.
+The guide regenerates the two break samples when tempo changes.
+After transfer these are fixed-rate sample patches. Compare the
+original and chopped lanes in isolation before changing the mix.
+
+## Night glass · #89
+
+Synth 01 already supports the short bright attack. Its native reader
+requires at least 8 ms of attack and accepts filter depth up to 3600
+cents. A Rack round trip caught both limits. At 96 BPM a 70% gate lasts
+109 ms while the three-step echo arrives after 469 ms. Try the same
+phrase at 126 BPM and check whether the delayed notes still read clearly.
+Listening and physical touch checks remain in #83.
+
 ## Rack instances · #52
 
 Overview marks occupied beats. Patterns show pitch and triggers. Bar adds rests and articulation. Select a mixer strip and choose Track for note names and gate percentages. Enable Automation on the evolving demo to compare steps with ramps. Peak meters sample channel outputs before the master ceiling.
@@ -139,6 +172,15 @@ Insert tails follow channel gain. A shared return mixes several sources, so a po
 ## Instrument library · #66
 
 A Float32 mono sample needs four bytes per frame. Structured cloning in IndexedDB gives local PCM storage without converting each frame to text. A portable JSON export is larger and contains the original audio, so sharing that file also shares the recording. Closing a draft releases its patch reference. Local library deletion leaves independently exported files available.
+
+## Breakbeat slicing · #20
+
+An eight-way grid splits our 120 BPM bar into 250 ms slices. The
+peak detector finds eleven starts including frame 18000, a snare
+between grid lines. It can miss attacks over sustained sound. At 168
+BPM a shuffled bar is still 68571 frames at 48 kHz. Saving prints a
+single playable sample with its untouched source. Reopening a rendered
+patch does not restore edit handles or follow tempo changes.
 
 ## Sound to instrument · #67
 
@@ -211,6 +253,28 @@ and mobile landscape captures measured no document overflow at 1440 × 900,
 390 × 844 and 844 × 390. Physical microphone and listening checks, Safari
 and real touch interaction still need human review.
 
+## Bass Laboratory · #19
+
+Reese at A1 has upper oscillators at 110 and about 112.05 Hz.
+Chromium offline renders of 18 combinations (three sounds, three layer
+choices, two channel modes) peaked between .004 and .129. Sub-only
+peaks were .044 in both modes. The stereo comparison delays the right
+upper layer by 6 ms. Rack receives the two centred layers with drive.
+Check small-speaker audibility and perceived level by ear in #83.
+
+### Bass Lab on a phone · #19
+
+A phone listener reported very low volume even at maximum. Raising
+the lab monitor gain from 3.6 to 12 before the same soft ceiling
+raised the three mono riff renders by 9.3–9.8 dB RMS. Two cascaded
+200 Hz high-pass biquads simulated low-frequency loss. With that
+filter the garage riff measured −62.0 dBFS RMS originally, −50.3
+after the gain adjustment and −29.5 with Small speaker enabled.
+That option raises the upper oscillators an octave, strengthens the
+garage layer and removes the stereo delay when monitoring in mono.
+The sub, stored patches and Rack are unchanged. This simple filter
+cannot predict a specific phone's response. Check by ear in #83.
+
 ## Synth 02 · Frequency modulation · #14
 
 At a constant modulation index, doubling both oscillator frequencies
@@ -244,6 +308,23 @@ short mono buffers and schedules them on the shared audio clock. Odd
 sixteenths can move later by a bounded fraction of one step, so the
 next bar starts on time. Each step can contain any subset of the eight
 voices and an accent. Per-step parameter locks remain open in #16.
+
+## Dynamics · #15
+
+Rack uses a feed-forward key from Kick lanes before inserts and mute,
+so a muted kick can still duck another lane. The detector averages
+rectified signal and a second pole smooths attenuation. Attack and
+recovery therefore depend on both time constants. Chromium measured
+5.8 dB peak reduction on the clap and 13.8 dB for the kick key in
+the bass example. Gating, transient shaping, a limiter study, a dB
+transfer plot and independent attack/recovery calibration remain open.
+
+## Room insert · #18
+
+Three reflections precede a deterministic diffuse tail starting at
+22 ms. Over the second half of that diffuse interval the energy is
+below .002 for the tested 0.2, 1 and 3 second responses. The finite
+response cannot recirculate. Compare a clap with a sustained source.
 
 ## Effects Workbench · #18 and #15
 

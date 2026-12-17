@@ -1,3 +1,4 @@
+export const nextSeed = (seed: number) => (Math.imul(1664525, seed) + 1013904223) >>> 0;
 export interface Settings {
   duration: number;
   density: number;
@@ -23,7 +24,7 @@ export function grains(x: Float32Array, rate: number, p: Settings) {
   });
   for (let k = 0; k < 3 * p.density; k++) {
     const offset = Math.round((k * rate) / p.density);
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    seed = nextSeed(seed);
     const jitter = (((2 * seed) / 2 ** 32 - 1) * p.scatter) / 100;
     const scan = p.freeze ? 0 : offset / output.length;
     const start = ((1 + p.position / 100 + scan + jitter) % 1) * x.length;

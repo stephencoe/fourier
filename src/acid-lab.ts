@@ -2,7 +2,7 @@ import { bindFilterLesson, filterLesson } from "./sound-lessons.js";
 import { patternEditor } from "./pattern-editor.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
-import { acidPatch, acidPattern, articulation, createAcid, parseAcidPattern, sixteenth, type AcidPatch } from "./acid.js";
+import { acidDecayTime, acidPatch, acidPattern, articulation, createAcid, parseAcidPattern, sixteenth, type AcidPatch } from "./acid.js";
 import { createRack, rackSettings, type RackSettings } from "./rack.js";
 import { acidBass, comparison, comparisons, renderReconstruction, type Reconstruction } from "./reconstruction.js";
 import { exportSound, handoff, soundAsset } from "./workspace.js";
@@ -42,7 +42,7 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
   let mixer: RackSettings = { ...initialMixer };
   $("content").innerHTML = `
     <h1>${reconstruction ? acidBass.title : mode === "workbench" ? "Acid instrument" : "Acid Laboratory"}</h1>
-    ${reconstruction ? `<p>${acidBass.reference.artist} · <a href="${acidBass.reference.url}" target="_blank" rel="noopener">${acidBass.reference.title} ↗</a></p>
+    ${reconstruction ? `<p><a href="#Night">002 · Dance pluck and guided keyboard →</a> · <a href="#Canopy">003 · Jungle production →</a></p><p>${acidBass.reference.artist} · <a href="${acidBass.reference.url}" target="_blank" rel="noopener">${acidBass.reference.title} ↗</a></p>
       <p>Hear how a bright saw becomes a sliding, squelching bass on an original phrase.</p>
       ${transport}
       <div class="listening">
@@ -164,12 +164,16 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
     const gate = new Float32Array(960);
     const cutoff = new Float32Array(960);
     let lastPulse = 0;
+    let pulseAccent = false;
     for (let i = 0; i < pitch.length; i++) {
       const index = Math.floor(i / 60);
       const step = steps[index];
       const elapsed = (i % 60) * sixteenth(value("bpm")) / 60;
       const { legato, tie, accent } = articulation(steps, index, patch);
-      if (i % 60 === 0 && step.note !== null && (!legato || accent)) lastPulse = accent ? 1.33 : 1;
+      if (i % 60 === 0 && step.note !== null && (!legato || accent)) {
+        lastPulse = accent ? 1.33 : 1;
+        pulseAccent = accent;
+      }
       const note = step.note ?? 24;
       const from = legato ? steps[index - 1].note! : note;
       const glide = Math.min(patch.glide, sixteenth(value("bpm")) * 0.85);
@@ -177,7 +181,7 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
       const hold = legato ? Math.max(0.85, patch.gate) : patch.gate;
       gate[i] = step.note !== null && (tie || i % 60 < hold * 60) ? (accent ? 0.95 : 0.5) : -0.95;
       cutoff[i] = Math.min(1, Math.log2(patch.cutoff * 2 ** (patch.depth * lastPulse / 1200) / 90) / 4 - 1);
-      lastPulse *= Math.exp(-sixteenth(value("bpm")) / (60 * patch.decay * 0.4));
+      lastPulse *= Math.exp(-sixteenth(value("bpm")) / (60 * acidDecayTime(patch.decay, pulseAccent)));
     }
     plot("acid-pitch", pitch);
     plot("acid-gate", gate);
