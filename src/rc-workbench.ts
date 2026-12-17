@@ -4,9 +4,10 @@ import { builtinSound, soundPicker, soundSelector } from "./sound-selector.js";
 import { $, chart, onRouteExit, player, plot, plotColour, routeSignal, transport, value } from "./ui.js";
 import { findSound, handoff, soundAsset, workspace } from "./workspace.js";
 
-function drawSchematic() {
+function drawSchematic(values: RCValues) {
   const canvas = $<HTMLCanvasElement>("rc-circuit");
   const c = canvas.getContext("2d")!;
+  c.clearRect(0, 0, canvas.width, canvas.height);
   c.strokeStyle = c.fillStyle = plotColour("trace");
   c.lineWidth = 4;
   c.lineJoin = "round";
@@ -34,8 +35,8 @@ function drawSchematic() {
   c.fill();
   c.font = "24px system-ui";
   c.fillText("In", 45, 84);
-  c.fillText("R", 225, 71);
-  c.fillText("C", 418, 170);
+  c.fillText(`R · ${values.ohms} Ω`, 135, 70, 210);
+  c.fillText(`C · ${values.nanofarads} nF`, 152, 169, 167);
   c.fillText("Out", 439, 84);
   c.fillText("Ground", 257, 241);
 }
@@ -103,7 +104,7 @@ export function rcWorkbench() {
     </div>
     ${soundPicker}
     <div class="synth-controls">
-      <figure><figcaption id="rc-schematic-title">Resistor in series, capacitor from output to ground</figcaption>
+      <figure><figcaption id="rc-schematic-title">Tap the series resistor (R) or the capacitor to ground (C) to edit its value.</figcaption>
         <canvas id="rc-circuit" aria-labelledby="rc-schematic-title" width="520" height="265"></canvas></figure>
       <div>
         <div class="row">
@@ -154,6 +155,8 @@ export function rcWorkbench() {
       Float32Array.from(discrete, x => db(x.gain)), gain.map(db)], -72, 12, [-72, -48, -24, 0], "dB", end);
     responsePlot("rc-phase", [Float32Array.from(analog, x => degrees(x.phase)),
       Float32Array.from(discrete, x => degrees(x.phase)), phase.map(degrees)], -180, 0, [-180, -135, -90, -45, 0], "°", end);
+    drawSchematic(values);
+    $("rc-stepTitle").textContent = `Ideal charging · 0 to ${(5000*tau).toPrecision(3)} ms · 63% at ${(1000*tau).toPrecision(3)} ms`;
     plot("rc-step", Float32Array.from({ length: 960 }, (_, i) => rcCharging(5 * tau * i / 959, tau)), true);
     $("rc-summary").textContent = `Cutoff ${cutoff.toLocaleString(undefined, { maximumFractionDigits: 2 })} Hz · RC ${(tau * 1000).toPrecision(3)} ms. With ±5% R and ±10% C: ${Math.round(cutoff / 1.155)}–${Math.round(cutoff / .855)} Hz.`;
     $<HTMLButtonElement>("rc-inspect").disabled = mode.value === "dry";
@@ -207,6 +210,17 @@ export function rcWorkbench() {
   $("rc-inspect").onclick = () => void run(true);
   $("stop").onclick = () => { revision++; playback.stop(); source.stop(); };
   onRouteExit(() => { revision++; playback.stop(); });
-  drawSchematic();
+  const circuit = $<HTMLCanvasElement>("rc-circuit");
+  circuit.onclick = event => {
+    const rect = circuit.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * circuit.width / rect.width;
+    const y = (event.clientY - rect.top) * circuit.height / rect.height;
+    const target = x >= 120 && x <= 345 && y >= 30 && y < 130 ? "rc-ohms"
+      : x >= 120 && x <= 438 && y >= 130 && y <= 210 ? "rc-farads" : undefined;
+    if (!target) return;
+    const field = $<HTMLInputElement>(target);
+    field.focus();
+    field.select();
+  };
   draw();
 }
