@@ -359,3 +359,22 @@ Hold phrase and tempo fixed when changing patch. Compare attacks solo before add
 
 ## MIDI · #107
 A note can cross a tempo change. Integrate time at both edges before computing duration. Compare a chord in practice against its grid approximation in Rack.
+
+## Physical Modelling · #21
+
+Compare Nylon pluck at the middle and near the end, then switch to
+Bright wire and change the force. The fractional delay compensates for
+smoothing phase at the fundamental. Smoothing adds frequency-dependent
+loss beyond the nominal loop decay; the Web Audio voice renders at
+24 kHz to make the experiment independent of the output device rate.
+The delay plot shows the actual initial state and the RMS plot follows
+the rendered note. Muting two strings on Felt piano isolates beating
+from the short soundboard response.
+
+The pipe assumes lossless harmonic frequencies with independently
+damped modes. The wood, plate and bell use independent modes and a
+simple strike-position weighting. The piano's stiff-string partial
+spacing, hammer and soundboard are adjustable approximations. Capture
+of a preview is a fixed mono note; save the native patch to retain
+the editable instrument and live stereo. Eight voices and twelve cached
+notes per instance cap live work; note buffers are at most 3.5 seconds.

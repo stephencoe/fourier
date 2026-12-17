@@ -1,5 +1,6 @@
 import type { EffectSettings } from "./effects.js";
 import { createDrums, defaultDrumKit, drumPatterns } from "./drum-kit.js";
+import { createPhysical, physicalDefault } from "./physical.js";
 import { createFM, fmDefault } from "./fm.js";
 import { sampleEnvelope, sampleFilters } from "./sample-shape.js";
 import type { NativePatch } from "./native-patch.js";
@@ -12,7 +13,7 @@ import { synth } from "./score.js";
 import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 
-export type InstrumentType = "acid" | "synth" | "fm" | "drums" | "kick" | "hat" | "sample" | "sample-patch";
+export type InstrumentType = "acid" | "synth" | "fm" | "physical" | "drums" | "kick" | "hat" | "sample" | "sample-patch";
 type Parameter = {
   id: string;
   label: string;
@@ -83,6 +84,7 @@ export const instruments: Record<InstrumentType, {
     ],
   },
   drums: { name: "Drum kit", pitched: false, pattern: drumPatterns[0].text, parameters: [] },
+  physical: { name: "Physical Modelling", pitched: true, pattern: "57 . . . 60 . . . 64 . . . 62 . . .", parameters: [] },
   fm: { name: "Synth 02 · FM", pitched: true, pattern: "57 . . . 60 . . . 64 . . . 62 . . .", parameters: [] },
   kick: { name: "Kick", pitched: false, pattern: "1000100010001000", parameters: [] },
   hat: { name: "Hi-hat", pitched: false, pattern: "0010001000100010", parameters: [] },
@@ -157,6 +159,17 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
         engine.trigger(kit, note, step, time, duration, accent);
       };
       dispose = engine.dispose;
+      break;
+    }
+    case "physical": {
+      const voice = createPhysical(audio, output);
+      schedule = (events, step, time, duration) => {
+        const { note, accent } = events[step];
+        if (note === null) return;
+        const patch = state.native?.instrument === "physical" ? state.native.settings : physicalDefault;
+        voice.scheduleNote(note, patch, time, Math.max(.22, duration * 2.4), accent ? .94 : .62);
+      };
+      dispose = voice.dispose;
       break;
     }
     case "fm": {

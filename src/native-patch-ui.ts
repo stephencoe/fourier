@@ -9,7 +9,7 @@ let pendingApply: ((patch: NativePatch) => void) | undefined;
 export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => void) {
   pendingApply = apply;
   pending = structuredClone(patch);
-  location.hash = patch.instrument === "synth" ? "InstrumentSynth" : patch.instrument === "drums" ? "InstrumentDrums" : patch.instrument === "fm" ? "InstrumentFM" : "InstrumentAcid";
+  location.hash = { synth: "InstrumentSynth", drums: "InstrumentDrums", fm: "InstrumentFM", acid: "InstrumentAcid", physical: "InstrumentPhysical" }[patch.instrument];
 }
 export function takeNative(type: NativePatch["instrument"]) {
   const result = pending?.instrument === type ? pending : undefined;
