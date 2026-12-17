@@ -228,3 +228,19 @@ a rendered A/B-ready asset to the shared workspace, while native patches
 store parameters and remain editable at different pitches. Ring modulation,
 pulse-width modulation and the broader destination comparisons in #14
 remain open.
+
+## Drum Workbench · #16
+
+A pitch sweep and a loudness envelope answer different questions. Raising
+the kick's tuning moves the whole pitch curve upward, while shortening
+decay leaves that curve in place and cuts off the audible portion. Set the
+snare's noise balance to 1 and compare its filter with the oscillator-only
+version. Copy a voice to another pad to hear how much identity can change
+without changing the source.
+
+The percussion renderer integrates the same pitch curve it plots. The
+noise seed belongs to the pad. Each Rack instance caches its own eight
+short mono buffers and schedules them on the shared audio clock. Odd
+sixteenths can move later by a bounded fraction of one step, so the
+next bar starts on time. Each step can contain any subset of the eight
+voices and an accent. Per-step parameter locks remain open in #16.

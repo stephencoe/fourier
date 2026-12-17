@@ -9,7 +9,7 @@ let pendingApply: ((patch: NativePatch) => void) | undefined;
 export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => void) {
   pendingApply = apply;
   pending = structuredClone(patch);
-  location.hash = patch.instrument === "synth" ? "InstrumentSynth" : patch.instrument === "fm" ? "InstrumentFM" : "InstrumentAcid";
+  location.hash = patch.instrument === "synth" ? "InstrumentSynth" : patch.instrument === "drums" ? "InstrumentDrums" : patch.instrument === "fm" ? "InstrumentFM" : "InstrumentAcid";
 }
 export function takeNative(type: NativePatch["instrument"]) {
   const result = pending?.instrument === type ? pending : undefined;
@@ -24,7 +24,7 @@ export const nativeActions = `<div class="row">
   <p id="native-status" role="status"></p>
   <details><summary>Manage patch</summary><button id="native-export">Export settings</button></details>`;
 
-export function bindNativeActions(name: string, make: (id: string, name: string) => NativePatch, id: string = crypto.randomUUID()) {
+export function bindNativeActions(name: string, make: (id: string, name: string) => NativePatch, id: string = crypto.randomUUID(), arrangement?: () => { pattern: string; bpm: number }) {
   const field = $<HTMLInputElement>("native-name");
   field.value = name;
   const current = () => make(id, field.value.trim() || name);
@@ -44,7 +44,10 @@ export function bindNativeActions(name: string, make: (id: string, name: string)
     finally { save.disabled = false; }
   };
   $("native-rack").onclick = () => {
-    try { addPatchToRack(current()); }
+    try {
+      const settings = arrangement?.();
+      addPatchToRack(current(), settings?.pattern, settings?.bpm);
+    }
     catch (error) { message.textContent = (error as Error).message; }
   };
   $("native-export").onclick = () => downloadJSON(current().name, current());

@@ -19,8 +19,8 @@ export function fitsRackAudio(tracks: readonly InstrumentState[], patch: SampleP
 }
 
 export function trackFromPatch(patch: EditablePatch, id: number) {
-  if (patch.instrument === "fm") {
-    const track = instrumentState("fm", id);
+  if (patch.instrument === "fm" || patch.instrument === "drums") {
+    const track = instrumentState(patch.instrument, id);
     track.native = structuredClone(patch);
     return track;
   }

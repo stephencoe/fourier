@@ -1,3 +1,4 @@
+import { defaultDrumKit } from "./drum-kit.js";
 import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
@@ -31,17 +32,17 @@ export function openArrangement(config: ReturnType<typeof newRack>) {
 }
 
 let resetRack: ReturnType<typeof newRack> | undefined;
-let pendingPatch: EditablePatch | undefined;
+let pendingPatch: { patch: EditablePatch; pattern?: string; bpm?: number } | undefined;
 let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; scroll: number } | undefined;
 
-export function addPatchToRack(patch: EditablePatch) {
+export function addPatchToRack(patch: EditablePatch, pattern?: string, bpm?: number) {
   const tracks = savedRack?.tracks ?? newRack().tracks;
   if (!canAddInstrument(tracks, patch.instrument === "sample" ? "sample-patch" : patch.instrument)) throw new Error("Rack is full. Remove a track to make room.");
   const snapshot = patch.instrument !== "sample" ? structuredClone(patch) : tracks.map(track => track.patch).find(item => item && item.id === patch.id &&
     item.name === patch.name && item.root === patch.root && item.sound.id === patch.sound.id &&
     item.original.id === patch.original.id && JSON.stringify(item.shape) === JSON.stringify(patch.shape)) ?? patch;
   if (snapshot.instrument === "sample" && !fitsRackAudio(tracks, snapshot)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
-  pendingPatch = snapshot;
+  pendingPatch = { patch: snapshot, pattern, bpm };
   location.hash = "Rack";
 }
 
@@ -147,7 +148,13 @@ export function rackWorkbench() {
     return nextId++;
   }
   if (pendingPatch) {
-    const track = trackFromPatch(pendingPatch, allocateTrackId());
+    const { patch, pattern, bpm } = pendingPatch;
+    const track = trackFromPatch(patch, allocateTrackId());
+    if (pattern !== undefined) {
+      parseRackPattern(track.type, pattern);
+      track.pattern = pattern;
+    }
+    if (!savedRack && bpm !== undefined) config.bpm = bpm;
     config.tracks.push(track);
     selected = track.id;
     message.textContent = "Patch added. Press Play to hear it in the arrangement.";
@@ -328,7 +335,7 @@ export function rackWorkbench() {
       <details>
         <summary>Patch</summary>
         ${track.patch ? '<button name="source">Open sample in Instruments</button>' : ""}
-        ${track.type === "synth" || track.type === "acid" || track.type === "fm" ? '<button name="workbench">Open in Instruments</button>' : ""}
+        ${track.type === "synth" || track.type === "acid" || track.type === "fm" || track.type === "drums" ? '<button name="workbench">Open in Instruments</button>' : ""}
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
           const current = track.parameters[parameter.id];
           if ("choices" in parameter) return `<label>${parameter.label}<select data-param="${parameter.id}">
@@ -340,7 +347,7 @@ export function rackWorkbench() {
         }).join("")}</div>
       </details><details><summary>Pattern</summary>
         <div data-pattern-editor></div><details><summary>Precise pattern text</summary>
-        <label>${definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
+        <label>${track.type === "drums" ? "Drum masks (00–FF), append ! for Accent" : definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
           <textarea name="pattern" rows="2" maxlength="512"></textarea></label>
         ${track.type === "acid" ? "<small>Append ! for accent or ~ for slide.</small>" : ""}
         <small>16 steps per bar. Separate bars with |.</small>
@@ -390,7 +397,9 @@ export function rackWorkbench() {
       const metadata = { version: 2 as const, id: crypto.randomUUID(), name: track.native?.name ?? definition.name };
       const patch: NativePatch = track.type === "acid"
         ? { ...metadata, instrument: "acid", settings: acidParameters(track.parameters) }
-        : track.type === "fm"
+        : track.type === "drums"
+          ? { ...metadata, instrument: "drums", settings: track.native?.instrument === "drums" ? track.native.settings : defaultDrumKit }
+          : track.type === "fm"
           ? { ...metadata, instrument: "fm", settings: track.native?.instrument === "fm" ? track.native.settings : fmDefault }
           : { ...metadata, instrument: "synth", settings: synthParameters(track.parameters,
             track.native?.instrument === "synth" ? track.native.settings : undefined) };

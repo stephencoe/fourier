@@ -1,3 +1,4 @@
+import { drumFilters, drumNames, drumRanges, drumWaves, type DrumKit } from "./drum-kit.js";
 import { type FMPatch } from "./fm.js";
 import { acidPatch, type AcidPatch } from "./acid.js";
 import { filterModes, type SynthPatch } from "./synth.js";
@@ -5,7 +6,7 @@ import { waveforms } from "./synth-voice.js";
 
 export type NativePatch = {
   version: 2; id: string; name: string;
-} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch });
+} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch } | { instrument: "drums"; settings: DrumKit });
 
 export function readNativePatch(input: Record<string, unknown>, id: string, name: string): NativePatch {
   function object(value: unknown) {
@@ -27,6 +28,19 @@ export function readNativePatch(input: Record<string, unknown>, id: string, name
     return match;
   }
   const p = object(input.settings);
+  if (input.instrument === "drums") {
+    if (!Array.isArray(p.voices) || p.voices.length !== drumNames.length) throw Error("Expected eight drum voices.");
+    return { version: 2, id, name, instrument: "drums", settings: {
+      swing: number(p.swing, 0, .45),
+      voices: p.voices.map(value => {
+        const voice = object(value);
+        const [tuning, decay, brightness, sweep, noise, drive] = drumRanges.map(([key, , min, max]) =>
+          number(voice[key], min, max));
+        return { tuning, decay, brightness, sweep, noise, drive, wave: choice(voice.wave, drumWaves),
+          filter: choice(voice.filter, drumFilters), bursts: flag(voice.bursts) };
+      }),
+    } };
+  }
   if (input.instrument === "fm") {
     const envelope = (value: unknown) => {
       const e = object(value);

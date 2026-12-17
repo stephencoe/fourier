@@ -603,3 +603,5 @@ html { scroll-padding-top: 5rem; }
 .pattern-grid button[aria-pressed="true"] { background: #3a2520; color: #fff2df; }
 
 #envelope-curve, #filter-curve { width: 100%; max-width: 640px; height: auto; }
+
+.drum-pattern-grid { grid-template-columns: 6rem repeat(16, minmax(44px, 1fr)); }
