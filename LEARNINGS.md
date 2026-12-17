@@ -211,6 +211,15 @@ and mobile landscape captures measured no document overflow at 1440 × 900,
 390 × 844 and 844 × 390. Physical microphone and listening checks, Safari
 and real touch interaction still need human review.
 
+## Bass Laboratory · #19
+
+Reese at A1 has upper oscillators at 110 and about 112.05 Hz.
+Chromium offline renders of 18 combinations (three sounds, three layer
+choices, two channel modes) peaked between .004 and .129. Sub-only
+peaks were .044 in both modes. The stereo comparison delays the right
+upper layer by 6 ms. Rack receives the two centred layers with drive.
+Check small-speaker audibility and perceived level by ear in #83.
+
 ## Synth 02 · Frequency modulation · #14
 
 At a constant modulation index, doubling both oscillator frequencies
@@ -255,12 +264,3 @@ simply successive powers of the feedback control. Disconnecting
 the old graph before restarting cleared the scheduled repeats.
 A/B compares the same source window using bounded RMS compensation.
 The comparison does not estimate perceived loudness.
-
-## Bass Laboratory · #19
-
-Reese at A1 has upper oscillators at 110 and about 112.05 Hz.
-Chromium offline renders of 18 combinations (three sounds, three layer
-choices, two channel modes) peaked between .004 and .129. Sub-only
-peaks were .044 in both modes. The stereo comparison delays the right
-upper layer by 6 ms. Rack receives the two centred layers with drive.
-Check small-speaker audibility and perceived level by ear in #83.
