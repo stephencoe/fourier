@@ -1,5 +1,8 @@
 import { createAcid } from "./acid.js";
 import { arrangements } from "./arrangements.js";
+import { createPhysical } from "./physical.js";
+import { createFM } from "./fm.js";
+import { room } from "./room.js";
 import { connectEffect, defaultDelay } from "./effects.js";
 import { openNative } from "./native-patch-ui.js";
 import { guideMarkup, performanceGuide } from "./performance.js";
@@ -7,12 +10,13 @@ import { instruments, parseRackPattern } from "./rack-instruments.js";
 import { openArrangement } from "./rack-ui.js";
 import { candidate, production, studies, type Study } from "./studies.js";
 import { createSynth } from "./synth.js";
-import { $, value } from "./ui.js";
+import { $, labels, slider, value } from "./ui.js";
 
 export function study(id:Study) {
   const item = studies[id];
-  let step = 4;
-  let alternate = true;
+  const dream = id === "dream";
+  let step = dream ? 3 : 4;
+  let alternate = !dream;
   const layers = [...arrangements[id].stages,"Effects"];
   $("content").innerHTML = `
     <h1>${item.title}</h1>
@@ -20,18 +24,26 @@ export function study(id:Study) {
     <h2>Reference &amp; target</h2>
     <p><a href="${item.url}" target="_blank" rel="noopener">${item.reference} (Spotify)</a> · ${item.target}</p>
     <p>Original phrase · synthesis hypotheses awaiting listening review.</p>
+    ${dream ? `<details><summary>Reference notes and listening checkpoints</summary>
+      <p>Spotify lists this mix as 7:07 and estimates 137 BPM. The session instrument, patch and effect chain are unverified. Fourier compares a model of hammer and strings with a two-oscillator FM piano. The room and repeats are arrangement choices.</p>
+      <ol><li>Start at the exposed piano near the opening. Compare the attack on soft and hard notes, then the decay in different registers.</li>
+      <li>Compare the dry candidates. Add the delay and reverb stage and listen for stereo width and how long each note remains distinct.</li>
+      <li>When the kick and bass enter on the reference, compare their space beneath the piano. Record your preferred patch, reference passage and differences in #83.</li></ol></details>` : ""}
     <h2>Build the sound</h2>
     <div class="row"><button id="back-stage">Previous stage</button>
     <label>Sound stage<select id="stage">${item.stages.map((s,i)=>`<option>${i+1} · ${s}</option>`).join("")}</select></label>
     <button id="next-stage">Next stage</button></div>
     <p id="hint"></p>
-    <div class="row"><button id="a">A · Study solo</button><button id="b">B · Candidate solo</button>
-    <button id="edit">Edit dry patch</button></div>
+    <div class="row"><button id="a">${dream ? "A · Hammer and strings" : "A · Study solo"}</button>
+    <button id="b">${dream ? "B · Glass FM piano" : "B · Candidate solo"}</button>
+    <button id="edit">Edit dry patch</button>${dream ? '<button id="study-reset">Reset</button>' : ""}</div>
     <h2>Guided performance</h2>${guideMarkup}
+    ${dream ? `<div class="row">${slider("dream-force","Playing force",.1,1,.75,.01)}
+      <a href="#MIDI/dream">Practise your own local MIDI with either piano</a></div>` : ""}
     <h2>Build the arrangement</h2>
     <div class="row"><label>Layers<select id="layers">${layers.map((s,i)=>`<option>${i+1} · ${s}</option>`).join("")}</select></label>
     <button id="mix">Hear layers</button><button id="send">Open in Rack</button></div>
-    <p>Each column is a bar. Stripes show attacks. Mixer changes apply on replay.</p>
+    <p>Each column is a bar. Stripes show attacks. Mixer changes apply on replay.${dream ? " The original four-bar phrase loops until you press Stop." : ""}</p>
     <label><input id="detail" type="checkbox"> Show MIDI notes and rests</label>
     <div style="overflow:auto"><table id="score" class="compact"></table></div>
     <h2>Explore further</h2><div class="row">
@@ -40,7 +52,8 @@ export function study(id:Study) {
   const stage = $<HTMLSelectElement>("stage");
   const layer = $<HTMLSelectElement>("layers");
   const band = $<HTMLInputElement>("band");
-  layer.selectedIndex = 4;
+  layer.selectedIndex = dream ? 0 : 4;
+  if (dream) band.checked = false;
   $<HTMLInputElement>("pace").value = String(item.bpm);
   const initial = production(id,step,alternate,item.bpm);
   const phrase = parseRackPattern(initial.tracks[item.lead].type,initial.tracks[item.lead].pattern).map(e=>e.note);
@@ -82,9 +95,25 @@ export function study(id:Study) {
     const p = patch();
     const out = audio.createGain();
     out.gain.value=.23;
-    const fx=connectEffect(audio,out,audio.destination,step===4 && id!=="acid"?defaultDelay:undefined);
+    const fx=connectEffect(audio,out,audio.destination,step===4 && id!=="acid" ? (dream ? room : defaultDelay) : undefined);
     fx.tempo(audio.currentTime,15/bpm);
     const close=()=>{fx.dispose();out.disconnect();};
+    if (p.instrument==="physical") {
+      const instrument = createPhysical(audio, out);
+      return {
+        noteOn(token:string,note:number) { instrument.noteOn(token,note,p.settings,value("dream-force")); },
+        noteOff: instrument.noteOff,
+        dispose() { instrument.dispose(); close(); },
+      };
+    }
+    if (p.instrument==="fm") {
+      const instrument = createFM(audio, out);
+      return {
+        noteOn(token:string,note:number) { instrument.noteOn(token,note,p.settings,value("dream-force")); },
+        noteOff: instrument.noteOff,
+        dispose() { instrument.dispose(); close(); },
+      };
+    }
     if (p.instrument==="synth") {
       const synth=createSynth(audio,p.settings,out,false);
       return {...synth,dispose(){synth.dispose();close();}};
@@ -110,6 +139,15 @@ export function study(id:Study) {
     $<HTMLButtonElement>("back-stage").disabled=!step;
     $<HTMLButtonElement>("next-stage").disabled=step===4;
     $("hint").textContent=item.hints[step];
+    if (dream) {
+      const name = patch().name;
+      const leadRow = rows[item.lead];
+      leadRow.querySelector("th")!.textContent = `1 · ${name}`;
+      const [mute, solo] = leadRow.querySelectorAll("input");
+      mute.setAttribute("aria-label", `Mute ${name}`);
+      solo.setAttribute("aria-label", `Solo ${name}`);
+      labels();
+    }
     $("a").setAttribute("aria-pressed",String(!alternate));
     $("b").setAttribute("aria-pressed",String(alternate));
     rows.forEach((row,i)=>row.style.opacity=initial.tracks[i].layer>layer.selectedIndex+1?".5":"1");
@@ -124,5 +162,17 @@ export function study(id:Study) {
   $("mix").onclick=()=>play(true);
   $("send").onclick=()=>openArrangement(config());
   $("edit").onclick=()=>openNative(patch());
+  if (dream) {
+    $("dream-force").oninput = labels;
+    $("study-reset").onclick = () => {
+      alternate = false;
+      layer.selectedIndex = 0;
+      band.checked = false;
+      $<HTMLInputElement>("pace").value = String(item.bpm);
+      $<HTMLInputElement>("dream-force").value = ".75";
+      rows.forEach(row => row.querySelectorAll("input").forEach(field => { field.checked = false; }));
+      select(3);
+    };
+  }
   select(step);
 }

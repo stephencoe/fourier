@@ -22,6 +22,13 @@ export const paths: {name:string; steps:Step[]}[] = [
     ["InstrumentSynth","Tune the tail","Tap a key with short then long release. Choose where the next attack stays clear.","Add patch to Rack","native-rack"],
     ["Rack","Give the pluck a reply","Compare the lead dry and with Delay. The repeats fall between the written notes.","Explore Rack"],
   ]},
+  {name:"From physics to instrument",steps:[
+    ["InstrumentPhysical","Excite a virtual object","Play Nylon pluck, then move the pluck towards the end. Listen for changes to the higher notes within the sound.","Send the rendered note through circuits","physical-circuit"],
+    ["CircuitLab","Shape the voltage","Compare the filter and diode stages. Select Full chain output when you are ready to carry the sound forward.","Inspect the circuit output","circuit-inspect"],
+    ["Microscope","Change one band","Draw a region over the upper frequencies. Compare dry and processed playback, then make the processed audio playable.","Make the processed instrument","spectral-patch"],
+    ["Instruments","Save and play","Set Original pitch to the note you printed. Save the patch, play it across the keyboard, then add it to Rack.","Add your instrument to Rack","rack-draft-patch"],
+    ["Rack","Make it part of a track","Put the sample in a pattern with a bass or drum lane. Solo it to hear the processing, then hear it in the mix.","Finish"],
+  ]},
 ];
 
 const key="fourier.path";

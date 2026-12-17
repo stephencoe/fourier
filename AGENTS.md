@@ -47,3 +47,9 @@ For circuit comparisons, document component units, ideal-model assumptions
 and the sample rate of the audible approximation. Preserve the shared
 sound's source and processing history. Keep physical measurements separate
 from simulated or analytical results.
+
+For DSP expansion, keep physical model PCM, virtual circuit voltages
+and spectral edits measurable independently of device playback. Test
+bounded voices, samples and render concurrency. Preserve native patch
+settings separately from printed audio and keep human reference listening
+in #83.

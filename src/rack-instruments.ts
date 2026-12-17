@@ -178,7 +178,8 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
         const note = events[step].note;
         if (note === null) return;
         const patch = state.native?.instrument === "fm" ? state.native.settings : fmDefault;
-        voice.scheduleNote(note, patch, time, duration * .82);
+        const velocity = patch.velocityIndex ? (events[step].accent ? .94 : .62) : 1;
+        voice.scheduleNote(note, patch, time, duration * .82, velocity);
       };
       dispose = voice.dispose;
       break;

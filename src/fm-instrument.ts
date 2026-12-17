@@ -20,16 +20,17 @@ const frequencies = [
   ["ratio", "Modulator/carrier ratio", .125, 8, .001],
   ["modulator", "Fixed modulator (Hz)", .1, 1000, .1],
   ["index", "Modulation index", 0, 8, .01],
+  ["velocityIndex", "Velocity to brightness", 0, 1, .01],
 ] as const;
 const waves = ["carrierWave", "modulatorWave"] as const;
 const select = (id: string) => $<HTMLSelectElement>(id);
 
-async function render(patch: FMPatch, note: number, traces = false) {
+async function render(patch: FMPatch, note: number, traces = false, force = 1) {
   const gate = .8;
   const audio = new OfflineAudioContext(traces ? 3 : 1, Math.ceil(rate * (gate + patch.amplitude.release)), rate);
   const merge = audio.createChannelMerger(traces ? 3 : 1);
   merge.connect(audio.destination);
-  createFM(audio, merge).scheduleNote(note, patch, 0, gate);
+  createFM(audio, merge).scheduleNote(note, patch, 0, gate, force);
   if (traces) {
     const tuning = fmTuning(patch, note);
     for (const [index, key] of (["carrier", "modulator"] as const).entries()) {
@@ -56,11 +57,13 @@ export function fmInstrument() {
       <label>Octave <select id="fm-octave">${[2, 3, 4, 5].map(n => `<option ${n === 4 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label>Preset <select id="fm-preset"><option value="">Custom</option>${fmPresets.map((item,i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
       ${slider("index", frequencies[3][1], 0, 8, patch.index, .01)}
+      ${slider("fm-force", "Playing force", .1, 1, 1, .01)}
     </div>
     <details><summary>Source and modulator</summary><div class="synth-controls">
       ${waves.map((id,i) => `<label>${i ? "Modulator" : "Carrier"} waveform <select id="${id}">${waveforms.map(wave => `<option>${wave}</option>`).join("")}</select></label>`).join("")}
       <label>Modulator tuning <select id="mode"><option value="ratio">Follow carrier</option><option value="fixed">Fixed frequency</option></select></label>
-      ${frequencies.slice(0,3).map(([id,title,min,max,step]) => slider(id,title,min,max,patch[id],step)).join("")}
+      ${frequencies.slice(0,3).map(([id,title,min,max,step]) => slider(id,title,min,max,patch[id] ?? 0,step)).join("")}
+      ${slider("velocityIndex", "Velocity to brightness", 0, 1, patch.velocityIndex ?? 0, .01)}
     </div></details>
     ${envelopes.map(key => `<details><summary>${key === "amplitude" ? "Amplitude" : "Modulation depth"} envelope</summary>
       <div class="synth-controls">${envelopeFields.map(([id,label,min,max]) => slider(`${key}-${id}`,label,min,max,patch[key][id],.001)).join("")}</div></details>`).join("")}
@@ -99,7 +102,7 @@ export function fmInstrument() {
     $("fm-tuning").textContent = `Carrier ${tuning.carrier.toFixed(2)} Hz · Modulator ${tuning.modulator.toFixed(2)} Hz`;
     enqueuePreview(async current => {
       try {
-        const result = await render(patch, note, true);
+        const result = await render(patch, note, true, value("fm-force"));
         if (!current()) return;
         preview = result;
         const samples = result.getChannelData(0);
@@ -123,7 +126,7 @@ export function fmInstrument() {
       demoTimer = 0;
       engine.noteOff("preview");
     }
-    engine.noteOn(token, midi, patch);
+    engine.noteOn(token, midi, patch, value("fm-force"));
     $("status").textContent = "Playing";
     if (note !== midi) { note = midi; queuePreview(); }
   }
@@ -141,7 +144,7 @@ export function fmInstrument() {
   onRouteExit(clear);
 
   function sync() {
-    for (const [id] of frequencies) $<HTMLInputElement>(id).value = String(patch[id]);
+    for (const [id] of frequencies) $<HTMLInputElement>(id).value = String(patch[id] ?? 0);
     for (const id of waves) select(id).value = patch[id];
     select("mode").value = patch.mode;
     $<HTMLInputElement>("ratio").disabled = patch.mode !== "ratio";
@@ -161,6 +164,7 @@ export function fmInstrument() {
   select("mode").onchange = () => edit(() => { patch = { ...patch, mode: select("mode").value as FMPatch["mode"] }; });
   for (const key of envelopes) for (const [id] of envelopeFields)
     $(`${key}-${id}`).oninput = () => edit(() => { patch = { ...patch, [key]: { ...patch[key], [id]: value(`${key}-${id}`) } }; });
+  $("fm-force").oninput = () => { labels(); queuePreview(); };
   select("fm-preset").value = recalled ? "" : "1";
   select("fm-preset").onchange = () => {
     const option = select("fm-preset").value;

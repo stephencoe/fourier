@@ -9,6 +9,7 @@ export interface FMPatch {
   ratio: number;
   modulator: number;
   index: number;
+  velocityIndex?: number;
   amplitude: FMEnvelope;
   modulation: FMEnvelope;
 }
@@ -89,7 +90,7 @@ export function createFM(audio: BaseAudioContext, destination: AudioNode) {
     modulator.connect(deviation).connect(carrier.frequency);
     carrier.connect(amplitude).connect(destination);
     const releaseAmplitude = shape(amplitude.gain, voiceGain * velocity, patch.amplitude, time);
-    const releaseModulation = shape(deviation.gain, patch.index * tuning.modulator, patch.modulation, time);
+    const releaseModulation = shape(deviation.gain, patch.index * tuning.modulator * (1 - (patch.velocityIndex ?? 0) * (1 - velocity)), patch.modulation, time);
     carrier.start(time);
     modulator.start(time);
     let stopAt = Infinity;
@@ -135,13 +136,13 @@ export function createFM(audio: BaseAudioContext, destination: AudioNode) {
   }
 
   return {
-    noteOn(token: string, note: number, patch: FMPatch) {
+    noteOn(token: string, note: number, patch: FMPatch, velocity = 1) {
       if (voices.some(voice => voice.token === token)) return;
       const time = audio.currentTime;
       const voice = selectVoice(voices, time);
       const occupied = voice.until > time;
       if (occupied) stop(voice, time, true);
-      start(voice, note, patch, time + (occupied ? fade : 0), token);
+      start(voice, note, patch, time + (occupied ? fade : 0), token, velocity);
     },
     noteOff(token: string) {
       const voice = voices.find(candidate => candidate.token === token);

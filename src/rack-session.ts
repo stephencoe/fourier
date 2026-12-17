@@ -10,6 +10,7 @@ import { stepClock } from "./step-clock.js";
 
 export const rackLimit = 8;
 export const synthLimit = 3;
+export const physicalTrackLimit = 3;
 export const rackAudioLimit = 12 * 1024 * 1024;
 export const rackFileLimit = 80 * 1024 * 1024;
 
@@ -56,7 +57,8 @@ export function trackFromPatch(patch: EditablePatch, id: number) {
 
 export function canAddInstrument(tracks: readonly InstrumentState[], type: InstrumentState["type"]) {
   return tracks.length < rackLimit &&
-    (type !== "synth" || tracks.filter(track => track.type === "synth").length < synthLimit);
+    (type !== "synth" || tracks.filter(track => track.type === "synth").length < synthLimit) &&
+    (type !== "physical" || tracks.filter(track => track.type === "physical").length < physicalTrackLimit);
 }
 
 export function audibleTracks(tracks: readonly InstrumentState[], stage = 5) {

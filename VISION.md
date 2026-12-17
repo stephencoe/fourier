@@ -9,7 +9,7 @@ Fourier is a musical instrument you can immediately play, an interactive science
 | Reconstructions | Rebuild an interesting musical sound, one audible change at a time | Acid bass, a dance pluck and a jungle arrangement with optional keyboard practice |
 | Playground | Make a sound, change it, make something with it | Remix a voice, build a beat, shape a tone |
 | Laboratory | Explore a question with repeatable comparisons and visible signals | Science of sound, Sound Factory, Synthesiser, Rhythm, Effects |
-| Circuit Lab | Connect audible changes to component behaviour | First ideal RC comparison in Laboratory, with broader circuit work deferred |
+| Circuit Lab | Connect audible changes to component behaviour | Analytical RC, clipping, amplification, envelopes and timer experiments |
 | Workshop | Reproduce a virtual experiment on a physical instrument | Future low-voltage builds and measured comparisons |
 
 Start new work with a musical sound and a question about how it was made. Identify the oscillator, articulation and processing needed to recreate its character, then extend the shared instruments only where the reconstruction needs it. Each entry links to a licensed reference and uses independently synthesized audio and an original sequence. Keep the patch, sequence and effects reproducible. Let listeners compare stages, bypass them, and rebuild the sound from a basic oscillator. Label the limits of the model and include a human listening checkpoint alongside engineering tests.
@@ -22,7 +22,7 @@ Rack is where instruments come together. Its shared transport lets learners hear
 
 The longer-term workbench follows **digital instrument → component model → virtual circuit → physical build → measure and compare**. Software synthesis, a circuit solver and a real instrument can address the same musical question with different signal types, operating limits and results. Start with a passive RC low-pass and compare the predicted digital and ideal circuit responses with a properly measured breadboard circuit. See the [hybrid instrument decision](docs/HYBRID-INSTRUMENTS.md).
 
-Keep native Web Audio, TypeScript, local processing and static hosting. The design review covers proposals and a small browser prototype. Incremental rollout and shared state depend on human review. Circuit Lab and Workshop are future destinations.
+Keep native Web Audio, TypeScript, local processing and static hosting. The design review covers proposals and a small browser prototype. Incremental rollout and shared state depend on human review. Circuit Lab uses the Laboratory until a separate destination is warranted. Workshop remains a future destination.
 
 - [Experience audit, design framework and journeys](docs/review/DESIGN.md)
 - [Backlog map and sequencing](docs/review/BACKLOG.md)
