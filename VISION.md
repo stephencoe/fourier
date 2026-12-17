@@ -50,3 +50,9 @@ keyboard-accessible graph or precise field. Reveal technical and management
 details as needed. Use the same controls and coral, ivory and near-black
 palette across destinations. Keep keyboard access and touch targets usable
 in portrait and landscape.
+
+## Optional paths
+Use one practical question per step. A path points into the same workbench
+as a direct link. Its forward action uses the tool's normal sound or patch
+handoff. Leaving the guide keeps the instrument mounted. A local bookmark
+stores only route and step. Save patches and export arrangements separately.

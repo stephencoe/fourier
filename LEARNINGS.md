@@ -347,3 +347,6 @@ frequency response near Nyquist. Comparing both with the same-cutoff
 biquad shows how filter order also changes the roll-off.
 The comparison uses ideal component assumptions. Physical bench
 measurements, interface calibration and component variation remain open.
+
+## Connected paths · #106
+A step bookmark cannot reconstruct an unsaved sound. Try entering from the middle and check that a missing patch is explained before moving on.
