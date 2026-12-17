@@ -272,6 +272,16 @@ sixteenths can move later by a bounded fraction of one step, so the
 next bar starts on time. Each step can contain any subset of the eight
 voices and an accent. Per-step parameter locks remain open in #16.
 
+## Dynamics · #15
+
+Rack uses a feed-forward key from Kick lanes before inserts and mute,
+so a muted kick can still duck another lane. The detector averages
+rectified signal and a second pole smooths attenuation. Attack and
+recovery therefore depend on both time constants. Chromium measured
+5.8 dB peak reduction on the clap and 13.8 dB for the kick key in
+the bass example. Gating, transient shaping, a limiter study, a dB
+transfer plot and independent attack/recovery calibration remain open.
+
 ## Room insert · #18
 
 Three reflections precede a deterministic diffuse tail starting at

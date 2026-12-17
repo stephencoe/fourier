@@ -1,7 +1,8 @@
+import { compressor, duck } from "./dynamics.js";
 import { room } from "./room.js";
 import { connectEffect, defaultDelay, defaultSaturation, delayReturn, type EffectSettings } from "./effects.js";
 
-export const inserts = ["Off", "Saturation", "Delay", "Reverb"] as const;
+export const inserts = ["Off", "Saturation", "Delay", "Reverb", "Compression", "Sidechain"] as const;
 export type Insert = typeof inserts[number];
 
 export function rackEcho(audio: BaseAudioContext, input: AudioNode, output: AudioNode, wet = 0.3) {
@@ -22,17 +23,17 @@ export function rackEcho(audio: BaseAudioContext, input: AudioNode, output: Audi
   };
 }
 
-export function rackInsert(audio: BaseAudioContext, input: AudioNode, output: AudioNode) {
+export function rackInsert(audio: BaseAudioContext, input: AudioNode, output: AudioNode, key?: AudioNode) {
   let effect: EffectSettings | undefined;
   let duration = .11;
   let graph = connectEffect(audio, input, output);
   return {
     update(insert: Insert, configured?: EffectSettings) {
       const next = insert === configured?.kind ? configured :
-        insert === "Reverb" ? room : insert === "Delay" ? defaultDelay : insert === "Saturation" ? defaultSaturation : undefined;
+        insert === "Compression" ? compressor : insert === "Sidechain" ? duck : insert === "Reverb" ? room : insert === "Delay" ? defaultDelay : insert === "Saturation" ? defaultSaturation : undefined;
       if (next === effect) return;
       graph.dispose();
-      graph = connectEffect(audio, input, output, next);
+      graph = connectEffect(audio, input, output, next, key);
       graph.tempo(audio.currentTime, duration);
       effect = next;
     },

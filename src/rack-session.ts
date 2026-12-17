@@ -192,6 +192,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
   const output = audio.createGain();
   output.gain.value = 0.75;
   bus.connect(ceiling).connect(output).connect(audio.destination);
+  const key = audio.createGain();
   const sendBus = audio.createGain();
   const shared = rackEcho(audio, sendBus, bus);
   const active = new Map<number, ReturnType<typeof createChannel>>();
@@ -201,7 +202,8 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     const instrument = createInstrument(audio, state, Math.max(start, audio.currentTime));
     const gain = audio.createGain();
     gain.gain.value = 0;
-    const insert = rackInsert(audio, instrument.output, gain);
+    if (state.type === "kick") instrument.output.connect(key);
+    const insert = rackInsert(audio, instrument.output, gain, key);
     insert.tempo(audio.currentTime, duration);
     const send = audio.createGain();
     send.gain.value = 0;
@@ -290,7 +292,8 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
       for (const channel of active.values()) remove(channel);
       active.clear();
       setTimeout(() => {
-        shared.dispose();
+        key.disconnect();
+      shared.dispose();
         bus.disconnect();
         ceiling.disconnect();
         output.disconnect();
