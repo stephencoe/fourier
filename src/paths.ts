@@ -76,7 +76,7 @@ export function guide(route:string) {
     if (!path.steps[j+1]) return leave();
     if (!action) { location.hash=link(j+1); return; }
     const target=$(action) ?? (route==="Night" ? $("shape") : null);
-    if (!target || target.matches(":disabled")) {
+    if (!target || target.matches(":disabled") || target.closest("[hidden]")) {
       panel.querySelector("p")!.textContent="Choose or create a patch in this tool first.";
       return;
     }
