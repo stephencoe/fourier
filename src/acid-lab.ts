@@ -42,7 +42,7 @@ export function acidLab(mode: "acid" | "reconstruction" | "workbench" = "acid") 
   let mixer: RackSettings = { ...initialMixer };
   $("content").innerHTML = `
     <h1>${reconstruction ? acidBass.title : mode === "workbench" ? "Acid instrument" : "Acid Laboratory"}</h1>
-    ${reconstruction ? `<p>${acidBass.reference.artist} · <a href="${acidBass.reference.url}" target="_blank" rel="noopener">${acidBass.reference.title} ↗</a></p>
+    ${reconstruction ? `<p><a href="#Night">002 · Dance pluck and guided keyboard →</a></p><p>${acidBass.reference.artist} · <a href="${acidBass.reference.url}" target="_blank" rel="noopener">${acidBass.reference.title} ↗</a></p>
       <p>Hear how a bright saw becomes a sliding, squelching bass on an original phrase.</p>
       ${transport}
       <div class="listening">

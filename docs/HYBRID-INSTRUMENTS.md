@@ -45,3 +45,12 @@ Start an eventual inventory from parts users already own. Record nominal value a
 - **Circuit simulation.** An analytical RC model is small, testable, and adequate for the first teaching comparison. Evaluate CircuitJS for interactive schematic exploration and ngspice or a SPICE-derived WebAssembly build for offline verification of models and sweeps. Check licence obligations for the exact build and model library, accuracy against known cases, numerical stability, bundle size and runtime cost. Test nonlinear cases offline before considering any real-time use. [CircuitJS](https://github.com/sharpie7/circuitjs1) · [ngspice](https://ngspice.sourceforge.io/)
 
 Promote Circuit Lab work after the analytical RC experiment and comparison have a clear audience and acceptance test. Promote Workshop work after a protected, repeatable physical protocol and measured reference are available.
+
+## Guided performance
+
+A guide consumes one octave of MIDI notes and rests on a repeating
+sixteenth grid. Rack schedules the example and backing. The UI queues
+its timestamps until the audio clock reaches each cue, so scheduler
+lookahead does not advance the highlight. A separate live voice receives
+keyboard tokens. Practice can advance on pitch alone, without grading.
+The initial guide assumes the Synth 01 Rack gate of 0.7 steps.

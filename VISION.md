@@ -6,7 +6,7 @@ Fourier is a musical instrument you can immediately play, an interactive science
 | --- | --- | --- |
 | Instruments | Build and play a sound as an editable instrument | Sample patches, Synth 01 and Acid |
 | Rack | Combine instruments and hear how layers, automation and effects shape an arrangement | Independent acid, Synth 01, percussion and sample lanes |
-| Reconstructions | Rebuild an interesting musical sound, one audible change at a time | Acid bass from an original sequence and a resonant mono voice |
+| Reconstructions | Rebuild an interesting musical sound, one audible change at a time | Acid bass and a dance pluck with optional keyboard practice |
 | Playground | Make a sound, change it, make something with it | Remix a voice, build a beat, shape a tone |
 | Laboratory | Explore a question with repeatable comparisons and visible signals | Science of sound, Sound Factory, Synthesiser, Rhythm, Effects |
 | Circuit Lab | Connect audible changes to component behaviour | Future virtual RC response and audible comparison |
