@@ -702,3 +702,7 @@ html { scroll-padding-top: 5rem; }
   background: rgb(255 117 100 / .24);
 }
 #spectral-editor[hidden] { display: none; }
+
+@media (min-width: 740px) {
+  #spectral-signals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

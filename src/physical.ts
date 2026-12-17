@@ -31,7 +31,7 @@ const base: PhysicalPatch = {
 export const physicalPresets: { name: string; settings: PhysicalPatch }[] = [
   { name: "Nylon pluck", settings: base },
   { name: "Bright wire", settings: { ...base, excitation: "noise", position: .11, decay: 3.6, brightness: .85, hardness: .84 } },
-  { name: "Open pipe", settings: { ...base, model: "pipe", length: .39, decay: .95 } },
+  { name: "Open pipe", settings: { ...base, model: "pipe", length: .4, decay: .95 } },
   { name: "Closed pipe", settings: { ...base, model: "pipe", length: .2, boundary: "closed", decay: 1.3 } },
   { name: "Wood block", settings: { ...base, model: "object" } },
   { name: "Metal plate", settings: { ...base, model: "object", hardness: .74,
@@ -198,27 +198,39 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
   const ceiling = audio.createWaveShaper();
   ceiling.curve = Float32Array.from({ length: 2049 }, (_, i) => .23 * Math.tanh(2.5 * (i / 1024 - 1)));
   output.connect(ceiling).connect(target);
-  const voices = new Map<string, { source: AudioBufferSourceNode; gain: GainNode }>();
+  type Voice = { source: AudioBufferSourceNode; gain: GainNode; end: number };
+  const voices = new Map<string, Voice>();
+  const connected = new Set<Voice>();
   const cache = new Map<string, AudioBuffer>();
   let serial = 0;
   let disposed = false;
-  function release(token: string, time: number, immediate = false) {
+  function disconnect(voice: Voice) {
+    connected.delete(voice);
+    voice.source.disconnect();
+    voice.gain.disconnect();
+  }
+  function release(token: string, time: number) {
+    const voice = voices.get(token);
+    if (!voice || voice.end <= time + .14) return;
+    voice.gain.gain.cancelScheduledValues(time);
+    voice.gain.gain.setTargetAtTime(0, time, .023);
+    voice.end = time + .14;
+    voice.source.stop(voice.end);
+  }
+  function steal(token: string, time: number) {
     const voice = voices.get(token);
     if (!voice) return;
-    if (immediate) {
-      voices.delete(token);
-      voice.source.disconnect();
-      voice.gain.disconnect();
-    } else {
-      voice.gain.gain.cancelScheduledValues(time);
-      voice.gain.gain.setTargetAtTime(0, time, .023);
-    }
-    voice.source.stop(time + (immediate ? 0 : .14));
+    voices.delete(token);
+    voice.source.stop(time);
+    if (time <= audio.currentTime) disconnect(voice);
   }
   function on(token: string, note: number, patch: PhysicalPatch, velocity: number, time: number) {
     if (disposed) return;
-    release(token, time, true);
-    if (voices.size >= physicalVoices) release(voices.keys().next().value!, time, true);
+    // Successive lookahead and offline events can advance beyond nodes that
+    // are still connected. Retire their slots without truncating those notes.
+    for (const [id, voice] of voices) if (voice.end <= time) voices.delete(id);
+    steal(token, time);
+    if (voices.size >= physicalVoices) steal(voices.keys().next().value!, time);
     velocity = Math.round(limit(velocity, 0, 1) * 32) / 32;
     const key = JSON.stringify([note, velocity, patch]);
     let buffer = cache.get(key);
@@ -235,12 +247,12 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
     const gain = audio.createGain();
     source.buffer = buffer;
     source.connect(gain).connect(output);
-    const voice = { source, gain };
+    const voice = { source, gain, end: time + buffer.duration };
     voices.set(token, voice);
+    connected.add(voice);
     source.onended = () => {
       if (voices.get(token) === voice) voices.delete(token);
-      source.disconnect();
-      gain.disconnect();
+      disconnect(voice);
     };
     source.start(time);
   }
@@ -256,7 +268,11 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
     },
     dispose(time = audio.currentTime) {
       disposed = true;
-      for (const token of voices.keys()) release(token, time, true);
+      for (const voice of connected) {
+        voice.source.stop(Math.min(voice.end, time));
+        disconnect(voice);
+      }
+      voices.clear();
       cache.clear();
       output.disconnect();
       ceiling.disconnect();
