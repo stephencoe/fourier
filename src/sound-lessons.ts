@@ -34,6 +34,9 @@ export const filterLesson = `
     <p>Low-pass can sound like music through a wall. High-pass can make a sound thin like a small speaker.
     Band-pass can give it an old telephone sound. Resonance makes a band near the cutoff stand out.
     These are listening analogies. The digital filter models a frequency response.</p>
+    <p>In <a href="#CircuitRC">Circuit 01</a>, a resistor slows the flow of charge into a capacitor.
+    Increasing either value makes the output slower to follow fast changes and lowers the cutoff.
+    Compare that gentle roll-off with the steeper Synth 01 filter.</p>
     <canvas id="filter-curve" width="640" height="180" role="img" aria-label="Filter frequency response"></canvas>
     <p id="filter-legend"></p>
     <div class="row"><button data-filter="dry">A · Original</button><button data-filter="current">B · My filter</button>
