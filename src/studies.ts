@@ -1,3 +1,8 @@
+import acidScore from "./music/acid.json" with { type: "json" };
+import nightScore from "./music/night.json" with { type: "json" };
+import canopyScore from "./music/canopy.json" with { type: "json" };
+import dreamScore from "./music/dream.json" with { type: "json" };
+import { readScore } from "./music-score.js";
 import { dreamBpm, dreamCandidate, dreamPiano } from "./dream.js";
 import { canopy } from "./canopy.js";
 import { acidBass, comparison, comparisons } from "./reconstruction.js";
@@ -39,6 +44,11 @@ export const studies = {
       "Add the repeat and room tail. Listen through the beat to see whether the next piano note stays clear."],
   },
 };
+export const studyScores = {
+  acid: readScore(acidScore), night: readScore(nightScore),
+  canopy: readScore(canopyScore), dream: readScore(dreamScore),
+};
+
 export type Study = keyof typeof studies;
 
 export function candidate(id:Study, step:number, alternate:boolean): NativePatch {

@@ -795,3 +795,11 @@ html { scroll-padding-top: 5rem; }
 }
 .score-editor .score-note[aria-pressed="true"] { background: var(--trace-accent); outline: 2px solid white; z-index: 3; }
 .rack-events .rack-score-note { background: var(--trace); }
+
+.study-stages button { min-height: 44px; }
+.study-stages button[aria-pressed="true"], #study-candidates button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -4px; }
+.study-timeline { overflow: auto; }
+.study-timeline th, .study-timeline td { min-width: 3rem; padding: .3rem; text-align: left; }
+.study-timeline td input { display: block; min-width: 1.6rem; min-height: 1.6rem; margin: auto; }
+.study-timeline tbody .inactive { opacity: .58; }
+.study-timeline .current { background: var(--trace-accent); color: var(--scope); }

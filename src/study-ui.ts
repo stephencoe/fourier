@@ -1,178 +1,327 @@
-import { createAcid } from "./acid.js";
-import { arrangements } from "./arrangements.js";
-import { createPhysical } from "./physical.js";
-import { createFM } from "./fm.js";
-import { room } from "./room.js";
-import { connectEffect, defaultDelay } from "./effects.js";
+import { arrangement, arrangements } from "./arrangements.js";
+import { defaultDelay, defaultSaturation, type EffectSettings } from "./effects.js";
+import { pitchName, scoreGrid, scorePhrase, upperBound } from "./music-score.js";
 import { openNative } from "./native-patch-ui.js";
-import { guideMarkup, performanceGuide } from "./performance.js";
+import type { NativePatch } from "./native-patch.js";
+import { previewQueue } from "./preview-queue.js";
 import { instruments, parseRackPattern } from "./rack-instruments.js";
+import { rackScoreClock } from "./rack-score.js";
 import { openArrangement } from "./rack-ui.js";
-import { candidate, production, studies, type Study } from "./studies.js";
-import { createSynth } from "./synth.js";
-import { $, labels, slider, value } from "./ui.js";
+import { trackFromPatch, type RackConfig } from "./rack-session.js";
+import { room } from "./room.js";
+import { scoreAuditionPatches, scoreEditor } from "./score-editor.js";
+import { playScore, scoreRack, type ScoreSelection } from "./score-player.js";
+import { scorePractice } from "./score-practice.js";
+import { dryRms, matchGain } from "./study-audition.js";
+import { candidate, studies, studyScores, type Study } from "./studies.js";
+import { $, context, routeSignal } from "./ui.js";
 
-export function study(id:Study) {
+const checkpoints = ["Reference", "Score", "Timbre", "Performance", "Production", "Arrangement"] as const;
+type Checkpoint = typeof checkpoints[number];
+const sessions = new Map<Study, { score: ScoreSelection; patches: NativePatch[]; chosen: number }>();
+
+function signalPath(patch: NativePatch) {
+  switch (patch.instrument) {
+    case "acid": {
+      const p = patch.settings;
+      return `${p.wave} → low-pass · ${p.cutoff} Hz · resonance ${p.resonance} dB · envelope ${p.depth} cents · decay ${Math.round(p.decay * 1000)} ms · glide ${Math.round(p.glide * 1000)} ms · drive ${p.drive}`;
+    }
+    case "synth": {
+      const p = patch.settings;
+      return `${p.oscillators[0].wave} + ${p.oscillators[1].wave} → ${p.filter.mode} ${p.filter.cutoff} Hz · attack ${Math.round(p.envelope.attack * 1000)} ms · decay ${Math.round(p.envelope.decay * 1000)} ms · release ${Math.round(p.envelope.release * 1000)} ms`;
+    }
+    case "physical": {
+      const p = patch.settings;
+      return `Hammer and ${p.strings.filter(Boolean).length} strings → body · hardness ${p.hardness} · brightness ${p.brightness} · decay ${p.decay} s · detune ${p.detune} cents`;
+    }
+    case "fm": {
+      const p = patch.settings;
+      return `${p.modulatorWave} modulator → ${p.carrierWave} carrier · ratio ${p.ratio} · index ${p.index} · modulation decay ${Math.round(p.modulation.decay * 1000)} ms · amplitude decay ${Math.round(p.amplitude.decay * 1000)} ms`;
+    }
+    default: return "Percussion";
+  }
+}
+
+export function study(id: Study) {
   const item = studies[id];
-  const dream = id === "dream";
-  let step = dream ? 3 : 4;
-  let alternate = !dream;
-  const layers = [...arrangements[id].stages,"Effects"];
+  const initial = studyScores[id];
+  const state = sessions.get(id) ?? { score: { document: structuredClone(initial), phrase: initial.phrases[0].id },
+    patches: [candidate(id, 4, false), candidate(id, 4, true)], chosen: 0 };
+  sessions.set(id, state);
+  const title = item.title;
+  const signal = routeSignal();
+  const compare = previewQueue(signal, 0);
+  const linked = location.hash.split("/")[1];
+  let stage: Checkpoint = checkpoints.find(name => name.toLowerCase() === linked?.toLowerCase()) ?? "Timbre";
+  let listening: ReturnType<typeof playScore> | undefined;
+  let editor: ReturnType<typeof scoreEditor> | undefined;
+  let guide: AbortController | undefined;
+  let arrangementPlay: RackConfig | undefined;
+  let request = 0;
+  let levels: number[] | undefined;
+  const patch = () => state.patches[state.chosen];
+  const tell = (message: string) => { $("study-status").textContent = message; };
+
   $("content").innerHTML = `
-    <h1>${item.title}</h1>
-    <div class="row">${Object.values(studies).map(s=>`<a href="#${s.route}">${s.title}</a>`).join("")}</div>
-    <h2>Reference &amp; target</h2>
-    <p><a href="${item.url}" target="_blank" rel="noopener">${item.reference} (Spotify)</a> · ${item.target}</p>
-    <p>Original phrase · synthesis hypotheses awaiting listening review.</p>
-    ${dream ? `<details><summary>Reference notes and listening checkpoints</summary>
-      <p>Spotify lists this mix as 7:07 and estimates 137 BPM. The session instrument, patch and effect chain are unverified. Fourier compares a model of hammer and strings with a two-oscillator FM piano. The room and repeats are arrangement choices.</p>
-      <ol><li>Start at the exposed piano near the opening. Compare the attack on soft and hard notes, then the decay in different registers.</li>
-      <li>Compare the dry candidates. Add the delay and reverb stage and listen for stereo width and how long each note remains distinct.</li>
-      <li>When the kick and bass enter on the reference, compare their space beneath the piano. Record your preferred patch, reference passage and differences in #83.</li></ol></details>` : ""}
-    <h2>Build the sound</h2>
-    <div class="row"><button id="back-stage">Previous stage</button>
-    <label>Sound stage<select id="stage">${item.stages.map((s,i)=>`<option>${i+1} · ${s}</option>`).join("")}</select></label>
-    <button id="next-stage">Next stage</button></div>
-    <p id="hint"></p>
-    <div class="row"><button id="a">${dream ? "A · Hammer and strings" : "A · Study solo"}</button>
-    <button id="b">${dream ? "B · Glass FM piano" : "B · Candidate solo"}</button>
-    <button id="edit">Edit dry patch</button>${dream ? '<button id="study-reset">Reset</button>' : ""}</div>
-    <h2>Guided performance</h2>${guideMarkup}
-    ${dream ? `<div class="row">${slider("dream-force","Playing force",.1,1,.75,.01)}
-      <a href="#MIDI/dream">Practise your own local MIDI with either piano</a></div>` : ""}
-    <h2>Build the arrangement</h2>
-    <div class="row"><label>Layers<select id="layers">${layers.map((s,i)=>`<option>${i+1} · ${s}</option>`).join("")}</select></label>
-    <button id="mix">Hear layers</button><button id="send">Open in Rack</button></div>
-    <p>Each column is a bar. Stripes show attacks. Mixer changes apply on replay.${dream ? " The original four-bar phrase loops until you press Stop." : ""}</p>
-    <label><input id="detail" type="checkbox"> Show MIDI notes and rests</label>
-    <div style="overflow:auto"><table id="score" class="compact"></table></div>
-    <h2>Explore further</h2><div class="row">
-    ${id==="acid"?'<a href="#AcidStudy">Original spectrum study &amp; WAV export</a>':id==="canopy"?'<a href="#Breaks">Slice the break</a><a href="#Bass">Shape the sub</a>':'<a href="#Effects">Explore echoes</a>'}
-    <a href="#Instruments">Saved patches</a></div>`;
-  const stage = $<HTMLSelectElement>("stage");
-  const layer = $<HTMLSelectElement>("layers");
-  const band = $<HTMLInputElement>("band");
-  layer.selectedIndex = dream ? 0 : 4;
-  if (dream) band.checked = false;
-  $<HTMLInputElement>("pace").value = String(item.bpm);
-  const initial = production(id,step,alternate,item.bpm);
-  const phrase = parseRackPattern(initial.tracks[item.lead].type,initial.tracks[item.lead].pattern).map(e=>e.note);
-  const score = $("score");
-  $<HTMLInputElement>("detail").onchange=()=>score.classList.toggle("compact");
-  score.innerHTML = "<thead><tr><th>Entry</th><th>Mute</th><th>Solo</th>"+[1,2,3,4].map(i=>`<th aria-label="Bar ${i}">${i}</th>`).join("")+"</tr></thead>";
-  const rows = initial.tracks.map((t,i)=>{
-    const row = document.createElement("tr");
-    const name = t.type==="sample" && t.parameters.sample===1 ? "Clap" : t.native?.name ?? t.patch?.name ?? instruments[t.type].name;
-    const events = parseRackPattern(t.type,t.pattern);
-    row.innerHTML = `<th>${t.layer} · ${name}</th><td><input aria-label="Mute ${name}" type="checkbox"></td><td><input aria-label="Solo ${name}" type="checkbox"></td>`+
-      [0,1,2,3].map(bar=>`<td style="white-space:nowrap;font-family:monospace">${Array.from({length:16},(_,i)=>{
-        const n = events[(bar*16+i)%events.length].note;
-        return `<span class="${n===null?"rest":"hit"}">${n===null?"·":n||"×"}</span>`;
-      }).join(" ")}</td>`).join("");
-    score.append(row);
-    return row;
-  });
-  const patch = () => candidate(id,step,alternate);
-  function config() {
-    const rack = production(id,step,alternate,value("pace"));
-    rack.stage = layer.selectedIndex+1;
-    rack.tracks.forEach((t,i)=>{
-      const [mute,solo] = rows[i].querySelectorAll("input");
-      t.mute = mute.checked;
-      t.solo = solo.checked;
+    <h1>${title}</h1>
+    <p>Original production study · human reference review pending</p>
+    <nav class="row study-links" aria-label="Production studies">${Object.values(studies).map(s =>
+      `<a href="#${s.route}">${s.title}</a>`).join("")}</nav>
+    <div class="row transport" role="group" aria-label="Study playback">
+      <button id="study-stop">Stop</button><button id="edit">Edit lead patch</button>
+      <span id="study-status" role="status"></span>
+    </div>
+    <nav class="row study-stages" aria-label="Reconstruction stages">${checkpoints.map(name =>
+      `<button data-checkpoint="${name}" type="button">${name}</button>`).join("")}</nav>
+    <section id="study-panel" aria-live="off"></section>
+    <details><summary>Original study and connected tools</summary>
+      <div class="row"><button id="original-study">Open original in Rack</button>
+      ${id === "acid" ? '<a href="#AcidStudy">Acid spectrum study and WAV</a>' : ""}
+      ${id === "canopy" ? '<a href="#Breaks">Slice the break</a><a href="#Bass">Shape the sub</a>' : ""}
+      <a href="#Effects">Effects Workbench</a><a href="#MIDI${id === "dream" ? "/dream" : ""}">Import a local MIDI part</a>
+      <a href="#Instruments">Saved patches</a></div>
+    </details>`;
+  const panel = $("study-panel");
+
+  function stop() {
+    request++;
+    listening?.dispose();
+    listening = undefined;
+    arrangementPlay = undefined;
+    if (stage === "Arrangement" && $("study-position")) {
+      $("study-position").textContent = "Stopped";
+      panel.querySelectorAll(".current").forEach(cell => cell.classList.remove("current"));
+    }
+    tell("");
+  }
+  function release() {
+    stop();
+    editor?.dispose();
+    editor = undefined;
+    guide?.abort();
+    guide = undefined;
+  }
+  signal.addEventListener("abort", release, { once: true });
+  for (const name of ["pagehide", "blur"]) window.addEventListener(name, stop, { signal });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });
+  $("study-stop").onclick = () => { stop(); $("quiet")?.click(); };
+  $("edit").onclick = () => {
+    const index = state.chosen;
+    openNative(patch(), next => { state.patches[index] = next; }, `${item.route}/Timbre`, "Apply to listening candidate");
+  };
+  $("original-study").onclick = () => openArrangement(arrangement(id));
+
+  function audition(uniform = false, effect?: EffectSettings) {
+    stop();
+    $("quiet")?.click();
+    const rack = scoreRack({ ...state.score, uniform }, patch());
+    if (effect) Object.assign(rack.tracks[0], { insert: effect.kind, effect });
+    listening = playScore(rack, () => {});
+    tell(effect ? `Playing with ${effect.kind.toLowerCase()}` : uniform ? "Playing with uniform velocity" : "Playing phrase");
+  }
+
+  function showReference() {
+    panel.innerHTML = `<h2>Reference</h2>
+      <p>${item.target}</p>
+      <p><a href="${item.url}" rel="noopener" target="_blank">${item.reference} · licensed player</a></p>
+      <dl>
+        <dt>Documented</dt><dd>The linked catalogue entry identifies the recording and mix.</dd>
+        <dt>Listening hypothesis</dt><dd>${item.hints.at(-1)}</dd>
+        <dt>Unverified</dt><dd>Original session equipment, settings, and note-level transcription.</dd>
+      </dl>`;
+  }
+
+  function showScore() {
+    panel.innerHTML = '<h2>Score</h2><p>Use the original practice phrase or open your own local MIDI or score.</p><div id="study-editor"></div>';
+    editor = scoreEditor($("study-editor"), {
+      score: state.score.document, phrase: state.score.phrase,
+      instruments: [...scoreAuditionPatches(), ...state.patches],
+      change(selection) { state.score = selection; levels = undefined; },
+      apply(selection, instrument, effect) {
+        const rack = scoreRack(selection, instrument);
+        if (effect) Object.assign(rack.tracks[0], { insert: effect.kind, effect });
+        openArrangement(rack);
+      },
+      applyLabel: "Open phrase in Rack",
     });
-    return rack;
   }
-  const clear = performanceGuide(phrase,4,(_,listen,backing)=>{
-    const rack = config();
-    if (!backing) rack.stage = 5;
-    rack.tracks.forEach((t,i)=>{
-      if (!backing) { t.solo=false; t.mute=true; }
-      if (i===item.lead) t.mute = !listen || (backing && t.mute);
+
+  function showTimbre() {
+    panel.innerHTML = `<h2>Timbre</h2>
+      <p>Compare the candidates with the same phrase and written note lengths. Level matching uses the first six seconds of dry audio.</p>
+      <div class="row" id="study-candidates"></div>
+      <details><summary>Synthesis parameters</summary><p id="study-path"></p></details>`;
+    const buttons = state.patches.map((item, i) => {
+      const button = document.createElement("button");
+      button.textContent = `${String.fromCharCode(65 + i)} · ${item.name}`;
+      button.setAttribute("aria-pressed", String(state.chosen === i));
+      button.onclick = () => {
+        stop();
+        void context().resume().catch(() => {});
+        state.chosen = i;
+        buttons.forEach((b, index) => b.setAttribute("aria-pressed", String(index === i)));
+        $("study-path").textContent = signalPath(patch());
+        const ticket = request;
+        const selected = state.score;
+        function play(values: number[]) {
+          const rack = scoreRack(selected, patch());
+          matchGain(rack, values[i], Math.min(...values));
+          listening = playScore(rack, () => {});
+          tell(`Playing ${String.fromCharCode(65 + i)} · dry`);
+        }
+        if (levels) { play(levels); return; }
+        tell("Matching candidate levels…");
+        compare(async current => {
+          try {
+            const values: number[] = [];
+            for (const voice of state.patches) {
+              if (ticket !== request || !current()) return;
+              values.push(await dryRms(selected, voice));
+            }
+            if (ticket !== request || !current()) return;
+            levels = values;
+            play(values);
+          } catch (error) { if (ticket === request && current()) tell((error as Error).message); }
+        });
+      };
+      return button;
     });
-    return rack;
-  },(audio,bpm)=>{
-    const p = patch();
-    const out = audio.createGain();
-    out.gain.value=.23;
-    const fx=connectEffect(audio,out,audio.destination,step===4 && id!=="acid" ? (dream ? room : defaultDelay) : undefined);
-    fx.tempo(audio.currentTime,15/bpm);
-    const close=()=>{fx.dispose();out.disconnect();};
-    if (p.instrument==="physical") {
-      const instrument = createPhysical(audio, out);
-      return {
-        noteOn(token:string,note:number) { instrument.noteOn(token,note,p.settings,value("dream-force")); },
-        noteOff: instrument.noteOff,
-        dispose() { instrument.dispose(); close(); },
-      };
-    }
-    if (p.instrument==="fm") {
-      const instrument = createFM(audio, out);
-      return {
-        noteOn(token:string,note:number) { instrument.noteOn(token,note,p.settings,value("dream-force")); },
-        noteOff: instrument.noteOff,
-        dispose() { instrument.dispose(); close(); },
-      };
-    }
-    if (p.instrument==="synth") {
-      const synth=createSynth(audio,p.settings,out,false);
-      return {...synth,dispose(){synth.dispose();close();}};
-    }
-    if (p.instrument!=="acid") throw Error("Expected lead patch");
-    const acid=createAcid(audio,out,p.settings,audio.currentTime);
-    return {
-      noteOn(_:string,note:number){acid.schedule([{note,accent:false,slide:false}],0,p.settings,audio.currentTime,15/bpm);},
-      noteOff(){},dispose(){acid.dispose(audio.currentTime);close();}
-    };
-  },position=>rows.forEach(row=>{
-    const previous=row.querySelector("mark");
-    if (previous) previous.replaceWith(...previous.childNodes);
-    if (position<0) return;
-    const cell=row.querySelectorAll("span")[position];
-    const mark=document.createElement("mark");
-    cell.replaceWith(mark);
-    mark.append(cell);
-  }));
-  function select(index:number) {
-    clear();
-    stage.selectedIndex=step=index;
-    $<HTMLButtonElement>("back-stage").disabled=!step;
-    $<HTMLButtonElement>("next-stage").disabled=step===4;
-    $("hint").textContent=item.hints[step];
-    if (dream) {
-      const name = patch().name;
-      const leadRow = rows[item.lead];
-      leadRow.querySelector("th")!.textContent = `1 · ${name}`;
-      const [mute, solo] = leadRow.querySelectorAll("input");
-      mute.setAttribute("aria-label", `Mute ${name}`);
-      solo.setAttribute("aria-label", `Solo ${name}`);
-      labels();
-    }
-    $("a").setAttribute("aria-pressed",String(!alternate));
-    $("b").setAttribute("aria-pressed",String(alternate));
-    rows.forEach((row,i)=>row.style.opacity=initial.tracks[i].layer>layer.selectedIndex+1?".5":"1");
+    $("study-candidates").append(...buttons);
+    $("study-path").textContent = signalPath(patch());
   }
-  stage.onchange=()=>select(stage.selectedIndex);
-  layer.onchange=()=>select(step);
-  $("back-stage").onclick=()=>select(step-1);
-  $("next-stage").onclick=()=>select(step+1);
-  function play(backing:boolean) { band.checked=backing; $("hear").click(); }
-  $("a").onclick=()=>{alternate=false;select(step);play(false);};
-  $("b").onclick=()=>{alternate=true;select(step);play(false);};
-  $("mix").onclick=()=>play(true);
-  $("send").onclick=()=>openArrangement(config());
-  $("edit").onclick=()=>openNative(patch());
-  if (dream) {
-    $("dream-force").oninput = labels;
-    $("study-reset").onclick = () => {
-      alternate = false;
-      layer.selectedIndex = 0;
-      band.checked = false;
-      $<HTMLInputElement>("pace").value = String(item.bpm);
-      $<HTMLInputElement>("dream-force").value = ".75";
-      rows.forEach(row => row.querySelectorAll("input").forEach(field => { field.checked = false; }));
-      select(3);
-    };
+
+  function showPerformance() {
+    panel.innerHTML = `<h2>Performance</h2>
+      <p>Compare the written velocity, sustain and articulation with equal-velocity playback on the selected candidate.</p>
+      <div class="row"><button id="study-uniform">Hear uniform phrase</button><button id="study-expressive">Hear written expression</button></div>
+      <div id="study-guided"></div>`;
+    guide = new AbortController();
+    scorePractice($("study-guided"), state.score, patch(), guide.signal);
+    for (const id of ["hear", "perform"]) {
+      const button = $(id);
+      if (button) button.addEventListener("click", stop, { capture: true, signal: guide.signal });
+    }
+    $("study-uniform").onclick = () => audition(true);
+    $("study-expressive").onclick = () => audition();
   }
-  select(step);
+
+  function showProduction() {
+    const effects = id === "acid" ? [defaultSaturation, defaultDelay] : [room, defaultDelay];
+    panel.innerHTML = `<h2>Production</h2>
+      <div class="row"><label>One insert <select id="study-effects">${effects.map(effect => `<option>${effect.kind}</option>`).join("")}</select></label>
+      <button id="study-dry">Hear dry</button><button id="study-wet">Hear with insert</button></div>
+      <p id="study-effect-info"></p><a href="#Effects">Inspect processing in Effects Workbench</a>`;
+    const control = $<HTMLSelectElement>("study-effects");
+    const chosen = () => effects[control.selectedIndex];
+    function effectInfo() {
+      const effect = chosen();
+      $("study-effect-info").textContent = effect.kind === "Reverb" ?
+        `Room · ${effect.decay} s decay · ${Math.round(effect.mix * 100)}% wet` : effect.kind === "Delay" ?
+        `Delay · ${effect.steps} sixteenths · ${Math.round(effect.feedback * 100)}% feedback` : `Saturation · drive ${effect.drive}`;
+    }
+    control.onchange = () => { stop(); effectInfo(); };
+    $("study-dry").onclick = () => audition();
+    $("study-wet").onclick = () => audition(false, chosen());
+    effectInfo();
+  }
+
+  function showArrangement() {
+    const legacy = arrangement(id);
+    const layer = legacy.tracks[item.lead];
+    const voice = trackFromPatch(patch(), layer.id);
+    const selected = state.score.document.sections.length && state.score.phrase === initial.phrases[0].id ?
+      { document: state.score.document } : state.score;
+    legacy.scoreClock = rackScoreClock(selected);
+    Object.assign(layer, { type: voice.type, native: voice.native, parameters: voice.parameters, pattern: voice.pattern,
+      score: selected, automation: layer.type === voice.type ? layer.automation : {} });
+    panel.innerHTML = `<h2>Arrangement</h2>
+      <div class="row"><label>Build-up <select id="layers">${[...arrangements[id].stages, "Effects"].map((name, i) =>
+        `<option value="${i + 1}">${name}</option>`).join("")}</select></label>
+      <button id="mix">Play layers</button><button id="send">Open in Rack</button></div>
+      <p id="study-position">Stopped</p>
+      <div class="study-timeline"><table id="study-timeline"></table></div>`;
+    const clock = legacy.scoreClock;
+    const marks = scoreGrid(clock, clock.to);
+    const bars = marks.filter(mark => mark.beat === 1).slice(0, 16);
+    const table = $<HTMLTableElement>("study-timeline");
+    table.innerHTML = "<thead><tr><th>Layer</th><th>Mute</th><th>Solo</th>" +
+      bars.map(bar => `<th scope="col">Bar ${bar.bar}</th>`).join("") + "</tr></thead>";
+    const body = table.createTBody();
+    const part = scorePhrase(selected.document, selected.phrase);
+    const rows = legacy.tracks.map((track, i) => {
+      const row = body.insertRow();
+      const name = i === item.lead ? patch().name : track.native?.name ?? track.patch?.name ?? instruments[track.type].name;
+      const heading = document.createElement("th");
+      heading.scope = "row";
+      heading.textContent = name;
+      row.append(heading);
+      const controls = ["Mute", "Solo"].map(label => {
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.setAttribute("aria-label", `${label} ${name}`);
+        row.insertCell().append(checkbox);
+        return checkbox;
+      });
+      const grid = i === item.lead ? [] : parseRackPattern(track.type, track.pattern);
+      bars.forEach((bar, index) => {
+        const end = bars[index + 1]?.tick ?? (marks.find(m => m.bar > bar.bar)?.tick ?? clock.to);
+        const attacks = i === item.lead ? part.notes.filter(note => note.tick >= bar.tick && note.tick < end).map(n => pitchName(n.pitch)) :
+          Array.from({ length: Math.ceil((end - bar.tick) * 4 / clock.ppq) }, (_, n) =>
+            grid[(Math.ceil(bar.tick * 4 / clock.ppq) + n) % grid.length]).filter(e => e?.note !== null).map(() => "●");
+        const cell = row.insertCell();
+        cell.textContent = attacks.slice(0, 16).join(" ") || "·";
+        cell.title = `${attacks.length} attacks`;
+      });
+      return { row, controls };
+    });
+    const layers = $<HTMLSelectElement>("layers");
+    layers.selectedIndex = 0;
+    function update() {
+      legacy.stage = +layers.value;
+      legacy.tracks.forEach((track, i) => {
+        track.mute = rows[i].controls[0].checked;
+        track.solo = rows[i].controls[1].checked;
+        rows[i].row.classList.toggle("inactive", track.mute || track.layer > legacy.stage);
+      });
+      if (arrangementPlay) listening?.sync();
+    }
+    layers.onchange = update;
+    rows.forEach(({ controls }) => controls.forEach(control => { control.onchange = update; }));
+    $("mix").onclick = () => {
+      stop();
+      arrangementPlay = legacy;
+      let previous = -1;
+      listening = playScore(legacy, tick => {
+        const mark = marks[upperBound(marks, tick, item => item.tick) - 1];
+        if (!mark) return;
+        $("study-position").textContent = `Bar ${mark.bar} · Beat ${mark.beat}`;
+        if (mark.bar === previous) return;
+        for (const row of table.rows) {
+          if (previous > 0) row.cells[previous + 2]?.classList.remove("current");
+          row.cells[mark.bar + 2]?.classList.add("current");
+        }
+        previous = mark.bar;
+      });
+    };
+    $("send").onclick = () => openArrangement(legacy);
+    update();
+  }
+
+  function show(next: Checkpoint) {
+    release();
+    stage = next;
+    for (const button of $("content").querySelectorAll<HTMLButtonElement>("[data-checkpoint]"))
+      button.setAttribute("aria-pressed", String(button.dataset.checkpoint === stage));
+    switch (stage) {
+      case "Reference": showReference(); break;
+      case "Score": showScore(); break;
+      case "Timbre": showTimbre(); break;
+      case "Performance": showPerformance(); break;
+      case "Production": showProduction(); break;
+      case "Arrangement": showArrangement();
+    }
+  }
+  for (const button of $("content").querySelectorAll<HTMLButtonElement>("[data-checkpoint]"))
+    button.onclick = () => show(button.dataset.checkpoint as Checkpoint);
+  show(stage);
 }
