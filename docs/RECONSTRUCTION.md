@@ -25,7 +25,7 @@ Browser emulation does not replace phone or microphone review. Physical Android 
 
 ## Layered acid arrangement in Rack
 
-Choose **Build up the arrangement in Rack** to take the current reconstruction patch into a staged arrangement. **Load evolving acid arrangement** in Rack gives a fixed four-bar example with an original two-bar bass phrase, kick, hats, clap and sparse Synth 01 responses. Compare kick → percussion → acid → synth → effects. Stages gate the layer and effects contributions while playback continues on the same grid. The acid cutoff and envelope depth rise across the arrangement, with a resonance change at bar three. The final bar brings the cutoff back toward the initial setting.
+Choose **Build up the arrangement in Rack** to take the current reconstruction patch into a staged arrangement. **Library → Acid → Load arrangement** in Rack gives a fixed four-bar example with an original two-bar bass phrase, kick, hats, clap and sparse Synth 01 responses. Compare kick → percussion → acid → synth → effects. Stages gate the layer and effects contributions while playback continues on the same grid. The acid cutoff and envelope depth rise across the arrangement, with a resonance change at bar three. The final bar brings the cutoff back toward the initial setting.
 
 ### Musical review checkpoint
 
@@ -52,3 +52,32 @@ and 96 kHz. The highest peak among those six cases was 0.192 and
 each render returned exact silence after disposal cleared the graph.
 These measurements cover the programmed response. Human listening,
 reference comparison and physical-device checks remain in #83.
+
+## Three listening studies · #104
+
+studies.ts separates the licensed listening links, independently programmed
+patches and original phrases. study-ui.ts uses the same performance guide,
+native patch editor and arrangement factories as Instruments and Rack.
+The original Acid spectrum view is at #AcidStudy. The library keeps its
+evolving bass automation. The comparison uses a fixed patch and phrase
+to avoid changing cutoff under the listener.
+
+Compare A and B solo at matched listening volume, then with layers.
+For Tweekin Acid Funk, follow the rising line and rate the bite on tied
+steps. Roland's linked TB-03 guide describes the control family only.
+For the linked Insomnia recording, compare the exposed post-vocal riff:
+does the unison square produce the right hollow centre or obscure the attack?
+For The Lighter compare the piano before the drums: does the saw transient
+read as a hammer or a buzzy oscillator? Try reducing envelope depth before
+switching back to triangle. Record player mix, passage time, headphones,
+preferred candidate and remaining differences in #83.
+
+Spotify catalogue lookup verified all three linked track IDs. Use Higher
+State of Consciousness (Tweekin Acid Funk), 6m18s, Insomnia, 3m34s and
+The Lighter, 4m23s. The latter two have no further mix suffix in the
+catalogue. The practice defaults round catalogue tempo estimates to
+126, 127 and 170 BPM respectively. The original studies retain their own
+tempos. No session settings, sample origins or specific hardware are
+confirmed here. External production sources were unavailable during this
+pass. The piano lacks separate hammer noise and coupled string resonances.
+All settings are hypotheses pending owner listening.

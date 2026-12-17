@@ -350,3 +350,6 @@ measurements, interface calibration and component variation remain open.
 
 ## Arrangement library · #105
 Compare Canopy bars one and two at stage three. Both break lanes are enabled but their rests determine when each actually sounds.
+
+## Listening candidates · #104
+Hold phrase and tempo fixed when changing patch. Compare attacks solo before adding echoes. Stage and patch round trips say nothing about resemblance.
