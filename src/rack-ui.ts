@@ -1,3 +1,4 @@
+import { defaultDelay, defaultSaturation, type EffectSettings } from "./effects.js";
 import { defaultDrumKit } from "./drum-kit.js";
 import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
@@ -28,6 +29,33 @@ export function openArrangement(config: ReturnType<typeof newRack>) {
   savedRack = config;
   resetRack = undefined;
   view = undefined;
+  location.hash = "Rack";
+}
+
+let editingEffect: { id: number; settings: EffectSettings; bypass: boolean; bpm: number } | undefined;
+
+export function takeRackEffect() {
+  const edit = editingEffect;
+  editingEffect = undefined;
+  return edit;
+}
+
+export function rackEffectTargets() {
+  return (savedRack ?? newRack()).tracks.map(track => ({
+    id: track.id, name: `${track.patch?.name ?? track.native?.name ?? instruments[track.type].name} ${track.id}`,
+  }));
+}
+
+export function applyRackEffect(id: number, settings: EffectSettings, bypass: boolean) {
+  const config = savedRack ?? newRack();
+  const track = config.tracks.find(track => track.id === id);
+  if (!track) throw Error("Rack track is unavailable.");
+  track.effect = { ...settings };
+  track.insert = settings.kind;
+  track.bypass = bypass;
+  savedRack = config;
+  view ??= { zoom: 1, curves: false, follow: false, scroll: 0 };
+  view.selected = id;
   location.hash = "Rack";
 }
 
@@ -358,6 +386,8 @@ export function rackWorkbench() {
         <div class="row rack-tools">
           <label>Insert <select name="insert">${inserts.map(insert =>
             `<option ${insert === track.insert ? "selected" : ""}>${insert}</option>`).join("")}</select></label>
+          ${track.effect ? `<small>${track.effect.kind === "Delay" ? `${track.effect.steps} sixteenths · ${track.effect.feedback.toFixed(2)} feedback` : `Drive ${track.effect.drive.toFixed(2)}`}</small>` : ""}
+          <button name="edit-effect">Edit in Effects Workbench</button>
           <label><input name="bypass" type="checkbox" ${track.bypass ? "checked" : ""}> Bypass insert</label>
           ${slider(`rack-send-${track.id}`, "Shared delay send", 0, 1, track.send, 0.01)}
         </div>
@@ -408,6 +438,11 @@ export function rackWorkbench() {
         track.native = replacement.native;
         track.parameters = replacement.parameters;
       });
+    };
+    card.querySelector<HTMLButtonElement>("[name=edit-effect]")!.onclick = () => {
+      const settings = track.effect ?? (track.insert === "Saturation" ? defaultSaturation : defaultDelay);
+      editingEffect = { id: track.id, settings: { ...settings }, bypass: track.bypass, bpm: config.bpm };
+      location.hash = "Effects";
     };
     const pattern = card.querySelector("textarea")!;
     const error = card.querySelector(".rack-error")!;
@@ -462,6 +497,7 @@ export function rackWorkbench() {
         player?.patch(track.id);
       } else if (input instanceof HTMLSelectElement && input.name === "insert") {
         track.insert = inserts[input.selectedIndex];
+        if (track.effect?.kind !== track.insert) delete track.effect;
       } else if (input instanceof HTMLInputElement && input.name === "bypass") {
         track.bypass = input.checked;
       } else if (input instanceof HTMLInputElement && input.id.startsWith("rack-send-")) {

@@ -1,3 +1,4 @@
+import type { EffectSettings } from "./effects.js";
 import { createDrums, defaultDrumKit, drumPatterns } from "./drum-kit.js";
 import { createFM, fmDefault } from "./fm.js";
 import { sampleEnvelope, sampleFilters } from "./sample-shape.js";
@@ -31,6 +32,7 @@ export interface InstrumentState {
   layer: number;
   automation: Automation;
   insert: Insert;
+  effect?: EffectSettings;
   bypass: boolean;
   send: number;
 }
