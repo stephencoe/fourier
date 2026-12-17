@@ -610,3 +610,4 @@ html { scroll-padding-top: 5rem; }
 .synth-keys button.cue { box-shadow: inset 0 0 0 5px var(--coral); background: var(--mint); color: var(--ink); }
 .synth-keys button.cue.pressed { background: var(--sage); }
 #cue { font-variant-numeric: tabular-nums; min-height: 2.8em; }
+#pulse { width:100%; height:.55rem; accent-color:var(--ink); }

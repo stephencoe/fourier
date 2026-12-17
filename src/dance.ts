@@ -5,6 +5,7 @@ export const spark = [62,null,null,69,null,null,65,null,64,null,67,null,null,62,
 
 export function glass(stage: number, id: string) {
   const settings = startingPatch();
+  settings.volume = .92;
   const [a,b] = settings.oscillators;
   a.wave = "sawtooth";
   a.level = .62;
@@ -24,12 +25,13 @@ export function nightRack(stage: number, bpm: number) {
   const [bass,kick,hat,clap] = rack.tracks;
   bass.pattern = ". . 38 . . . 38 . . . 33 . 36 . 38 . | . . 34 . . . 34 . . . 36 . . 36 . .";
   bass.parameters.cutoff = 270;
-  bass.gain = .32;
-  kick.gain = .4;
+  bass.gain = .18;
+  kick.gain = .045;
   hat.pattern = "0010001000100010 | 0010001000110011";
-  hat.gain = .24;
-  clap.gain = .3;
+  hat.gain = .085;
+  clap.gain = .09;
   const lead = trackFromPatch(glass(stage, "night-glass"), 5);
+  lead.gain = 1;
   lead.pattern = spark.map(n => n ?? ".").join(" ");
   if (stage >= 4) lead.insert = "Delay";
   rack.tracks.push(lead);

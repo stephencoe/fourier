@@ -29,7 +29,7 @@ export function night() {
     return rack;
   }, (audio,tempo) => {
     const input = audio.createGain();
-    input.gain.value = .6;
+    input.gain.value = .23;
     const fx = connectEffect(audio,input,audio.destination,stage() === 4 ? defaultDelay : undefined);
     fx.tempo(audio.currentTime,15/tempo);
     const synth = createSynth(audio,glass(stage(),"live").settings,input,false);

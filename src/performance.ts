@@ -9,6 +9,7 @@ export const guideMarkup = `
     <label><input type="checkbox" id="band" checked> Rack backing</label>
   </div>
   <p id="cue"></p>
+  <progress id="pulse" aria-label="Position in phrase" hidden></progress>
   <div class="synth-keys" id="practice" role="group" aria-label="Practice keyboard">${keyboardMarkup()}</div>
   <div class="row">
     <button id="previous">Previous note</button><button id="advance">Next note</button>
@@ -23,6 +24,8 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
   backing: (tempo:number, listen:boolean, band:boolean) => RackConfig,
   voice: (audio:AudioContext, tempo:number) => Voice) {
   const keys = $("practice");
+  const pulse = $<HTMLProgressElement>("pulse");
+  pulse.max = phrase.length;
   const notes = phrase.flatMap((note,step) => note === null ? [] : [{note,step}]);
   const tempo = () => value("pace");
   let index = 0;
@@ -42,6 +45,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     $("paceOut").textContent = String(tempo());
   }
   function stop() {
+    pulse.hidden = true;
     cancelAnimationFrame(frame);
     queue.length = 0;
     session?.dispose();
@@ -64,12 +68,16 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     show(0,"Ready");
     const config = backing(tempo(),listen,$<HTMLInputElement>("band").checked);
     session = startRack(audio,config,(step,at) => queue.push({step:step%phrase.length,at}));
+    pulse.hidden = false;
+    let origin = audio.currentTime;
     function draw() {
       while (queue.length && queue[0].at <= audio.currentTime) {
-        const {step} = queue.shift()!;
+        const {step,at} = queue.shift()!;
+        if (step === 0) origin = at;
         const i = notes.findIndex(n => n.step >= step);
         show(i < 0 ? 0 : i, phrase[step] === null ? "Next" : "Now");
       }
+      pulse.value = Math.max(0,(audio.currentTime-origin)*tempo()/15);
       frame = requestAnimationFrame(draw);
     }
     draw();
