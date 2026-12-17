@@ -81,3 +81,13 @@ tempos. No session settings, sample origins or specific hardware are
 confirmed here. External production sources were unavailable during this
 pass. The piano lacks separate hammer noise and coupled string resonances.
 All settings are hypotheses pending owner listening.
+
+## 004 · After the Rain
+
+The reference is Robert Miles’s [Children – Dream Version](https://open.spotify.com/track/7cEkyAXkwXCxTR3IKE0XHu). Spotify identifies this version as 7:07 and estimates 137.08 BPM. The 7:33 Full Length version on Dance Vault Mixes is a different catalogue entry. The retrieved catalogue metadata identifies the track and artist. Published session equipment and settings could not be verified in this environment. The hammer model, FM parameters and processing order are reconstruction hypotheses. Fourier includes an independently composed four-bar phrase and no reference audio or MIDI.
+
+On the shared reconstruction page, listen to A (Hammer and strings) and B (Glass FM piano) through Body and stereo before enabling the effects. On A, compare the centre string with all three, and compare the low and high register. Turn up Playing force for a brighter transient. On B, the same force control raises the peak modulation index, creating stronger sidebands that fall away quickly. Observe whether A’s detuning or B’s stable, centred tail leaves more room for the gaps between notes. Adjust each candidate in its own instrument editor and save the native patch.
+
+On the linked mix, find the exposed piano near the opening and listen for attack, the way individual notes ring, and how soft and accented notes differ. When kick and bass enter, note whether the piano stays distinct. Use the same listening level for both Fourier candidates, then compare the four-bar phrase with the room and echo stage on. Record the passage, listening conditions and differences in #83. Fidelity is a human listening decision.
+
+After the Rain starts with the piano and adds two overlapping atmospheric pad voices, offbeat bass and a straight dance rhythm. The final stage brings in the piano and pad room inserts and a shared dotted-eighth delay. The original lead accents are shared by the Rack and reconstruction phrase. Guided performance can play the phrase, cue keys at a selected tempo, or wait for correct keys while stopped. The local MIDI link opens the existing Standard MIDI File importer with both candidate voices. The original MIDI file is retained on the learner’s device.

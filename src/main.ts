@@ -43,6 +43,7 @@ const labs = {
   Firefly: journeyWorkbench,
   Night: () => study("night"),
   Canopy: () => study("canopy"),
+  Dream: () => study("dream"),
   Reconstructions: () => study("acid"),
   AcidStudy: () => acidLab("reconstruction"),
   Oscillators: oscillators,
@@ -69,7 +70,7 @@ function render() {
   $("instruments-link").removeAttribute("aria-current");
   $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
-  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy") ? "reconstructions-link" :
+  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy" || route === "Dream") ? "reconstructions-link" :
     route.startsWith("Instrument") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 

@@ -117,3 +117,13 @@ Stage five enables processing. The optional arrangement key restores display
 labels only. Imported patterns and layer numbers remain authoritative.
 Blank starts with zero lanes. Export before replacing your session.
 Canopy and Firefly samples play at fixed rates after transfer.
+
+## Physical voices and After the Rain
+
+Physical Modelling lanes retain the full native model and its component
+settings. Rack supports up to three physical lanes with eight voice
+slots each. Pitched accents change excitation strength and brightness.
+The After the Rain library entry shares its four-bar phrase, instrument
+patches and layer stages with Reconstruction 004. MIDI practice retains
+file velocities and note durations. Rack playback uses its usual
+sixteenth-note grid and accent flags.

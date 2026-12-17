@@ -423,3 +423,34 @@ or audition the final waveform. Spectral magnitude edits and capture
 settings travel with the resulting sound. A playable sample keeps the
 original and operation history. The history describes how to repeat the
 edit; it does not restore a saved multi-stage editor session.
+
+## Reconstruction 004 · #113
+
+Start at Body and stereo with the backing off. Hammer and strings
+synthesizes a short impact and independently detuned, damped strings.
+Glass FM piano starts with a bright modulation pulse, then keeps a
+simpler tail. A notebook audition should compare soft and firm strikes,
+stereo spread and the gap left by the last note of each bar. Open the
+dry patch to change the instrument, then add the room and dotted-eighth
+echo. The source recording is linked for listening only. Spotify
+identifies the Dream Version as 7:07 and estimates 137.08 BPM.
+
+After the Rain is an original four-bar loop in the shared Rack
+catalogue. The full arrangement builds piano → overlapping pads →
+offbeat bass → kick, hats and clap → effects. Printed timing and
+velocity in a local MIDI file are heard in practice. Rack quantises
+the file to its existing sixteenth-note grid and two accent levels.
+
+## From physics to instrument
+
+The Playground path follows a native physical patch, explicit mono
+note render, circuit stage output, spectral edit, sample patch and
+Rack lane. The original capture and bounded operation history travel
+with a saved sample. Keep the native patch to edit the excitation,
+strings or modes. The circuit and spectral controls remain adjustable
+on their own routes while mounted. Reopening a sample restores PCM,
+root pitch and instrument shaping, without reconstructing the earlier
+experiment settings. The single-slot workspace and descriptive
+history are the current boundary. A future tightening can evaluate
+typed, versioned process settings and selective recipe restoration
+using the existing asset contracts.

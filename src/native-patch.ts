@@ -72,6 +72,7 @@ export function readNativePatch(input: Record<string, unknown>, id: string, name
       modulatorWave: choice(p.modulatorWave, waveforms), mode: choice(p.mode, ["ratio", "fixed"] as const),
       ratio: number(p.ratio, .125, 8), modulator: number(p.modulator, .1, 1000), index: number(p.index, 0, 8),
       amplitude: envelope(p.amplitude), modulation: envelope(p.modulation),
+      ...(p.velocityIndex !== undefined && { velocityIndex: number(p.velocityIndex, 0, 1) }),
     } };
   }
   if (input.instrument === "acid") {

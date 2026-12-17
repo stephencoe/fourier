@@ -1,3 +1,4 @@
+import { dreamBpm, dreamCandidate, dreamPiano } from "./dream.js";
 import { canopy } from "./canopy.js";
 import { acidBass, comparison, comparisons } from "./reconstruction.js";
 import { glass } from "./dance.js";
@@ -20,6 +21,16 @@ export const studies = {
     stages:["Saw","Square","Pluck","Filter","Echo"],
     hints:["Hear the continuous buzz.","Two slightly detuned tones beat together.","A short decay separates taps.","The highs fall away first.","The delay answers between taps."],
   },
+  dream: {
+    route:"Dream", title:"004 · After the Rain", lead:0, bpm:dreamBpm,
+    reference:"Robert Miles · Children – Dream Version (7:07)", url:"https://open.spotify.com/track/7cEkyAXkwXCxTR3IKE0XHu",
+    target:"Listen to the exposed piano near the opening for the hammer edge and ringing tail. When the groove arrives, pick out how the piano sits above the kick, offbeat bass and pads.",
+    stages:["Single tone","String colour","Hammer and decay","Body and stereo","Delay and reverb"],
+    hints:["Compare the dry centre string with the brief FM transient.","A adds beating from three strings. B adds harmonics through FM.",
+      "Try a soft note, then a firm one. Compare the brighter attack and how the high notes decay.",
+      "Compare A’s soundboard and stereo width with B’s centred FM tone. Listen dry before adding space.",
+      "Add the repeat and room tail. Listen through the beat to see whether the next piano note stays clear."],
+  },
   canopy: {
     route:"Canopy", title:"003 · Canopy", lead:0, bpm:170,
     reference:"DJ SS · The Lighter (explicit)", url:"https://open.spotify.com/track/6tkNpYnAeGfANgcpLC8x8r",
@@ -31,6 +42,7 @@ export const studies = {
 export type Study = keyof typeof studies;
 
 export function candidate(id:Study, step:number, alternate:boolean): NativePatch {
+  if (id === "dream") return dreamCandidate(step, alternate);
   if (id === "acid") {
     const patch = {...acidBass.patch};
     if (alternate) Object.assign(patch,{resonance:17, drive:5, decay:.17, depth:3550});
@@ -60,6 +72,10 @@ export function candidate(id:Study, step:number, alternate:boolean): NativePatch
 export function production(id:Study, step:number, alternate:boolean, bpm:number) {
   const rack = arrangement(id, id === "canopy" ? canopy(bpm) : undefined);
   rack.bpm = bpm;
+  if (id === "dream") {
+    rack.tracks[0] = { ...dreamPiano(step, alternate), layer: 1 };
+    return rack;
+  }
   const lane = rack.tracks[studies[id].lead];
   const voice = trackFromPatch(candidate(id,step,alternate),lane.id);
   Object.assign(lane,{native:voice.native,parameters:voice.parameters,automation:{}});
