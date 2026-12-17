@@ -272,6 +272,13 @@ sixteenths can move later by a bounded fraction of one step, so the
 next bar starts on time. Each step can contain any subset of the eight
 voices and an accent. Per-step parameter locks remain open in #16.
 
+## Room insert · #18
+
+Three reflections precede a deterministic diffuse tail starting at
+22 ms. Over the second half of that diffuse interval the energy is
+below .002 for the tested 0.2, 1 and 3 second responses. The finite
+response cannot recirculate. Compare a clap with a sustained source.
+
 ## Effects Workbench · #18 and #15
 
 At 120 BPM, three sixteenths is 375 ms. An offline Chromium impulse

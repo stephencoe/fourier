@@ -1,3 +1,4 @@
+import { room, roomFields } from "./room.js";
 import { sixteenth } from "./acid.js";
 import { spectrum } from "./dsp.js";
 import { defaultDrumKit, drumPatterns, drumRate, renderDrum } from "./drum-kit.js";
@@ -32,7 +33,7 @@ function demonstration(index: number) {
 }
 
 async function render(data: Float32Array, sourceRate: number, effect: EffectSettings | undefined, bpm: number) {
-  const tail = effect?.kind === "Delay" ? effectTail : .04;
+  const tail = effect?.kind === "Reverb" ? effect.decay : effect?.kind === "Delay" ? effectTail : .04;
   const offline = new OfflineAudioContext(1, Math.ceil(rate * (data.length / sourceRate + tail)), rate);
   const buffer = offline.createBuffer(1, data.length, sourceRate);
   buffer.getChannelData(0).set(data);
@@ -58,7 +59,7 @@ function alignLevel(dry: Float32Array, wet: Float32Array, frames: number) {
 }
 
 export function effectsWorkbench() {
-  const cases = [defaultDelay, defaultSaturation];
+  const cases = [defaultDelay, defaultSaturation, room];
   const editing = takeRackEffect();
   let effect: EffectSettings = editing?.settings ?? { ...defaultDelay };
   let tempo = editing?.bpm ?? 120;
@@ -70,7 +71,7 @@ export function effectsWorkbench() {
     <div class="row">
       <button id="effect-clear">Clear tail</button>
       <label><input id="effect-bypass" type="checkbox"> Bypass · hear dry</label>
-      <label>Effect <select id="effect-kind"><option>Delay</option><option>Saturation</option></select></label>
+      <label>Effect <select id="effect-kind"><option>Delay</option><option>Saturation</option><option>Reverb</option></select></label>
     </div>
     <label>Demonstration <select id="effect-demo"><option value="">Choose a source</option>
       ${demoNames.map((name,i) => `<option value="${i}">${name}</option>`).join("")}</select></label>
@@ -83,9 +84,9 @@ export function effectsWorkbench() {
       <label>Rack track <select id="effect-track"></select></label>
       <button id="effect-rack">Apply to Rack track</button>
     </div>
-    <details open><summary>Intuition</summary><p>Turn one clap into a rhythm. Move the delay to three sixteenths and add feedback. Compare the echoes with Bypass. With Saturation, try a sustained bass and listen for the bright edge as you raise Drive.</p></details>
-    <details><summary>Science</summary><p>Feedback sends part of each echo back into the delay. Damping removes high frequencies on every trip. Moving the delay read position changes the spacing of adjacent samples, which bends the pitch. Saturation rounds off peaks and creates extra harmonics.</p></details>
-    <details><summary>Engineering</summary><p>The tempo clock sets the base delay in sixteenths. Web Audio performs the fractional delay. The impulse plot is an offline render of the same graph used in Rack. Repeat levels and spacing are measured from that render. Saturation uses a tanh transfer curve. The comparison matches RMS over the source window with bounded gain, and the wet playback render extends up to four seconds beyond the source. Source previews use the first six seconds.</p></details>`;
+    <details open><summary>Intuition</summary><p>Try Reverb on a clap. Can you hear the room grow behind it? Turn one clap into a rhythm. Move the delay to three sixteenths and add feedback. Compare the echoes with Bypass. With Saturation, try a sustained bass and listen for the bright edge as you raise Drive.</p></details>
+    <details><summary>Science</summary><p>Reverb spreads three early reflections into a dense fading tail. Feedback sends part of each echo back into the delay. Damping removes high frequencies on every trip. Moving the delay read position changes the spacing of adjacent samples, which bends the pitch. Saturation rounds off peaks and creates extra harmonics.</p></details>
+    <details><summary>Engineering</summary><p>A finite convolution uses seeded noise falling 60 dB over the chosen decay. The tempo clock sets the base delay in sixteenths. Web Audio performs the fractional delay. The impulse plot is an offline render of the same graph used in Rack. Repeat levels and spacing are measured from that render. Saturation uses a tanh transfer curve. The comparison matches RMS over the source window with bounded gain, and the wet playback render extends up to four seconds beyond the source. Source previews use the first six seconds.</p></details>`;
   const signal = routeSignal();
   const target = $<HTMLSelectElement>("effect-track");
   target.replaceChildren(...targets.map(({ id, name }) => new Option(name, String(id))));
@@ -137,11 +138,14 @@ export function effectsWorkbench() {
       try {
         const [original, processed, impulse] = await Promise.all([
           render(source, sound.rate, undefined, bpm), render(source, sound.rate, selected, bpm),
-          selected.kind === "Delay" ? render(Float32Array.of(.8), rate, selected, bpm) : undefined,
+          selected.kind === "Delay" || selected.kind === "Reverb" ? render(Float32Array.of(.8), rate, selected, bpm) : undefined,
         ]);
         if (signal.aborted || revision !== generation) return;
         ({ dry, wet } = alignLevel(original, processed, Math.round(source.length * rate / sound.rate)));
-        if (selected.kind === "Delay" && impulse) {
+        if (selected.kind === "Reverb" && impulse) {
+          plot("effect-impulse", impulse.map(x=>Math.min(1,Math.abs(x)*28)), true);
+          $("effect-reading").textContent = `Room impulse · ${selected.decay} seconds · magnitude ×28, clipped for display`;
+        } else if (selected.kind === "Delay" && impulse) {
           const seconds = delaySeconds(selected, sixteenth(bpm));
           const peaks = [];
           for (let repeat = 1; repeat <= 4; repeat++) {
@@ -176,6 +180,15 @@ export function effectsWorkbench() {
     }, 85);
   }
   function updateControls() {
+    if (effect.kind === "Reverb") {
+      const settings = effect;
+      $("effect-params").innerHTML = roomFields.map(([key,title,min,max,step]) =>
+        slider("effect-"+key,title,min,max,settings[key],step)).join("");
+      $("effect-plots").innerHTML = chart("effect-impulse","Early reflections and decay");
+      labels();
+      queue();
+      return;
+    }
     const delay = effect.kind === "Delay";
     $("effect-params").innerHTML = delay
       ? slider("effect-bpm", "Tempo (BPM)", 60, 180, tempo) + delayFields.map(([key,title,min,max,step]) =>

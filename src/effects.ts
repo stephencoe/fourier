@@ -1,3 +1,4 @@
+import { roomFields, roomImpulse, type RoomSettings } from "./room.js";
 import { driveCurve } from "./acid.js";
 
 export interface DelaySettings {
@@ -16,7 +17,7 @@ export interface SaturationSettings {
   mix: number;
 }
 
-export type EffectSettings = DelaySettings | SaturationSettings;
+export type EffectSettings = DelaySettings | SaturationSettings | RoomSettings;
 
 export const defaultDelay: DelaySettings = {
   kind: "Delay", steps: 3, feedback: .27, damping: 3400, mix: .32, modulation: 0, rate: .65,
@@ -40,7 +41,7 @@ export const saturationFields = [
 export function readEffect(value: unknown): EffectSettings {
   if (!value || typeof value !== "object") throw Error("Invalid effect settings.");
   const item = value as Record<string, unknown>;
-  const fields = item.kind === "Delay" ? delayFields : item.kind === "Saturation" ? saturationFields : undefined;
+  const fields = item.kind === "Reverb" ? roomFields : item.kind === "Delay" ? delayFields : item.kind === "Saturation" ? saturationFields : undefined;
   if (!fields) throw Error("Unknown effect.");
   const result: Record<string, unknown> = { kind: item.kind };
   for (const [key, , min, max, step] of fields) {
@@ -106,6 +107,18 @@ export function connectEffect(audio: BaseAudioContext, input: AudioNode, output:
   dry.gain.value = !settings || settings.kind === "Delay" ? 1 : 1 - settings.mix;
   input.connect(dry).connect(output);
   const echo = settings?.kind === "Delay" ? delayReturn(audio, input, output, settings) : undefined;
+  const room = settings?.kind === "Reverb" ? audio.createConvolver() : undefined;
+  const returnGain = room && audio.createGain();
+  if (settings?.kind === "Reverb" && room && returnGain) {
+    const impulse = roomImpulse(audio.sampleRate, settings.decay);
+    room.normalize = false;
+    const buffer = audio.createBuffer(1, impulse.length, audio.sampleRate);
+    buffer.getChannelData(0).set(impulse);
+    // ConvolverNode acquires the PCM when the buffer is assigned.
+    room.buffer = buffer;
+    returnGain.gain.value = settings.mix;
+    input.connect(room).connect(returnGain).connect(output);
+  }
   const distortion = settings?.kind === "Saturation" ? audio.createWaveShaper() : undefined;
   const wet = distortion ? audio.createGain() : undefined;
   if (settings?.kind === "Saturation" && distortion && wet) {
@@ -117,6 +130,7 @@ export function connectEffect(audio: BaseAudioContext, input: AudioNode, output:
     tempo(time: number, step: number) { echo?.tempo(time, step); },
     dispose() {
       echo?.dispose();
+      if (room) { input.disconnect(room); room.disconnect(); returnGain?.disconnect(); }
       input.disconnect(dry);
       dry.disconnect();
       if (distortion) { input.disconnect(distortion); distortion.disconnect(); }

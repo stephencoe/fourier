@@ -1,3 +1,4 @@
+import { room } from "./room.js";
 import { defaultDelay, defaultSaturation, type EffectSettings } from "./effects.js";
 import { defaultDrumKit } from "./drum-kit.js";
 import { fmDefault } from "./fm.js";
@@ -386,7 +387,7 @@ export function rackWorkbench() {
         <div class="row rack-tools">
           <label>Insert <select name="insert">${inserts.map(insert =>
             `<option ${insert === track.insert ? "selected" : ""}>${insert}</option>`).join("")}</select></label>
-          ${track.effect ? `<small>${track.effect.kind === "Delay" ? `${track.effect.steps} sixteenths · ${track.effect.feedback.toFixed(2)} feedback` : `Drive ${track.effect.drive.toFixed(2)}`}</small>` : ""}
+          ${track.effect ? `<small>${track.effect.kind === "Reverb" ? `Room ${track.effect.decay} s` : track.effect.kind === "Delay" ? `${track.effect.steps} sixteenths · ${track.effect.feedback.toFixed(2)} feedback` : `Drive ${track.effect.drive.toFixed(2)}`}</small>` : ""}
           <button name="edit-effect">Edit in Effects Workbench</button>
           <label><input name="bypass" type="checkbox" ${track.bypass ? "checked" : ""}> Bypass insert</label>
           ${slider(`rack-send-${track.id}`, "Shared delay send", 0, 1, track.send, 0.01)}
@@ -440,7 +441,7 @@ export function rackWorkbench() {
       });
     };
     card.querySelector<HTMLButtonElement>("[name=edit-effect]")!.onclick = () => {
-      const settings = track.effect ?? (track.insert === "Saturation" ? defaultSaturation : defaultDelay);
+      const settings = track.effect ?? (track.insert === "Reverb" ? room : track.insert === "Saturation" ? defaultSaturation : defaultDelay);
       editingEffect = { id: track.id, settings: { ...settings }, bypass: track.bypass, bpm: config.bpm };
       location.hash = "Effects";
     };
