@@ -47,6 +47,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
   }
   function stop() {
     pulse.hidden = true;
+    position?.(-1);
     cancelAnimationFrame(frame);
     queue.length = 0;
     session?.dispose();
