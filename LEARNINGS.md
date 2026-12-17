@@ -262,3 +262,13 @@ Three reflections precede a deterministic diffuse tail starting at
 22 ms. Over the second half of that diffuse interval the energy is
 below .002 for the tested 0.2, 1 and 3 second responses. The finite
 response cannot recirculate. Compare a clap with a sustained source.
+
+## Dynamics · #15
+
+Rack uses a feed-forward key from Kick lanes before inserts and mute,
+so a muted kick can still duck another lane. The detector averages
+rectified signal and a second pole smooths attenuation. Attack and
+recovery therefore depend on both time constants. Chromium measured
+5.8 dB peak reduction on the clap and 13.8 dB for the kick key in
+the bass example. Gating, transient shaping, a limiter study, a dB
+transfer plot and independent attack/recovery calibration remain open.
