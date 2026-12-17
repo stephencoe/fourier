@@ -667,3 +667,8 @@ html { scroll-padding-top: 5rem; }
   .top nav { grid-row: 2; grid-column: 1 / -1; }
   #headphones { grid-row: 1; grid-column: 2; flex-direction: row; gap: .3rem; padding-inline: .5rem; }
 }
+
+.path { padding: 1rem; border-inline-start: .35rem solid var(--primary); margin-block: 1rem; }
+.path p { margin-block: .45rem; }
+.path .row a { display: inline-flex; align-items: center; min-height: 44px; }
+.landing .invitations a { white-space: normal; max-width: 100%; }

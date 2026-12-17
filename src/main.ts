@@ -1,3 +1,4 @@
+import { guide, invitations } from "./paths.js";
 import { rcWorkbench } from "./rc-workbench.js";
 import { bindHeadphones } from "./listening.js";
 import { effectsWorkbench } from "./effects-workbench.js";
@@ -54,7 +55,7 @@ function render() {
   releaseRoute();
   main.className = "";
   main.oninput = null;
-  const route = location.hash.slice(1);
+  const route = location.hash.slice(1).split("/")[0];
   const lab = Object.hasOwn(labs, route) ? labs[route as keyof typeof labs] : undefined;
   const playground = !lab && route !== "Laboratory";
   $("playground-link").removeAttribute("aria-current");
@@ -92,27 +93,27 @@ function render() {
       if (!(element instanceof HTMLDetailsElement)) instrument.append(element);
     }
     main.prepend(instrument);
+    guide(route);
   } else if (playground) {
     main.innerHTML = `
       <section class="workbench landing">
         <h1>Play with sound.</h1>
-        <p>Pick a sound and press Play.</p>
+        <div class="invitations">
+          <a class="primary" href="#Factory">Make a sound</a>
+          <a href="#Oscillators/0/0">Learn synthesis</a>
+          <a href="#Rack">Build a track</a>
+          <a href="#Reconstructions">Reconstruct a classic</a>
+        </div>
+        <div class="row"><a href="#Laboratory">Laboratory</a><a href="#Instruments">Instruments</a><a href="#Rack">Rack</a></div>
+        <h2>Try a sound</h2>
         ${soundPicker}
         <details><summary>Use this sound</summary><div class="row">
         <button id="library-handoff">Make a kit</button>
         <button id="library-instrument">Make a playable patch</button>
         <button id="library-inspect">Inspect sound</button></div></details>
-        <div class="invitations">
-          <a class="primary" href="#Factory">Sound Factory</a>
-          <a href="#Firefly">Make a Firefly beat</a>
-          <a href="#Synth">Play Synth 01</a>
-          <a href="#Instruments">Instrument library</a>
-          <a href="#Genres">Play five grooves</a>
-          <a href="#Rack">Combine instruments in Rack</a>
-          <a href="#Reconstructions">Rebuild an acid bass</a>
-          <a href="#Night">Play a dance pluck</a>
-          <a href="#Canopy">Build a jungle track</a>
-        </div>
+        <h2>Follow a path</h2>
+        <div class="invitations">${invitations()}</div>
+        <p>Jump out at any step. Resume remembers the step only. Save sounds and patches separately.</p>
       </section>
       <section class="reading">
         <h2>Follow the sound</h2>
