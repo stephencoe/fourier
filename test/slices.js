@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { boundaries, cleanPad, jungle, renderCuts, streetBreak, variation } from "../dist/slices.js";
+import { samplePatch } from "../dist/patch-library.js";
+import { newRack, packRack, readRack, trackFromPatch } from "../dist/rack-session.js";
+import { soundAsset } from "../dist/workspace.js";
+
+const sound = streetBreak();
+const cuts = boundaries(sound);
+assert.deepEqual(cuts,Array.from({length:9},(_,i)=>12000*i));
+assert.deepEqual(boundaries(sound,true),[0,12000,18000,24000,36000,48000,54000,60000,72000,84000,90000,96000]);
+assert.deepEqual(variation(11,8),variation(11,8));
+assert.notDeepEqual(variation(11,8),variation(12,8));
+const pads=cuts.slice(1).map(cleanPad);
+pads[2]={pitch:12,reverse:true,repeats:2};
+const {data,at}=renderCuts(sound,cuts,pads,jungle,168,.32);
+assert.equal(data.length,Math.round(48000*240/168));
+for(const frame of at.slice(0,-1)) assert.equal(Math.abs(data[frame]),0);
+assert.ok(data.every(n=>Math.abs(n)<1));
+const loop=samplePatch("loop",soundAsset("loop",data,48000,"experiment",sound),sound);
+const config=newRack();
+config.tracks.push(trackFromPatch(loop,5));
+const copy=readRack(JSON.stringify(packRack(config))).tracks[4].patch;
+assert.ok(copy.sound.data.every((x,i)=>x===data[i]));
+assert.ok(copy.original.data.every((x,i)=>x===sound.data[i]));
