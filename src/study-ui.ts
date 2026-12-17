@@ -18,7 +18,7 @@ export function study(id:Study) {
     <h1>${item.title}</h1>
     <div class="row">${Object.values(studies).map(s=>`<a href="#${s.route}">${s.title}</a>`).join("")}</div>
     <h2>Reference &amp; target</h2>
-    <p><a href="${item.url}" target="_blank" rel="noopener">${item.reference} ↗</a> · ${item.target}</p>
+    <p><a href="${item.url}" target="_blank" rel="noopener">${item.reference} (Spotify)</a> · ${item.target}</p>
     <p>Original phrase · synthesis hypotheses awaiting listening review.</p>
     <h2>Build the sound</h2>
     <div class="row"><button id="back-stage">Previous stage</button>
@@ -49,7 +49,7 @@ export function study(id:Study) {
   score.innerHTML = "<thead><tr><th>Entry</th><th>Mute</th><th>Solo</th>"+[1,2,3,4].map(i=>`<th aria-label="Bar ${i}">${i}</th>`).join("")+"</tr></thead>";
   const rows = initial.tracks.map((t,i)=>{
     const row = document.createElement("tr");
-    const name = id==="night" && i===3 ? "Clap" : t.native?.name ?? t.patch?.name ?? instruments[t.type].name;
+    const name = t.type==="sample" && t.parameters.sample===1 ? "Clap" : t.native?.name ?? t.patch?.name ?? instruments[t.type].name;
     const events = parseRackPattern(t.type,t.pattern);
     row.innerHTML = `<th>${t.layer} · ${name}</th><td><input aria-label="Mute ${name}" type="checkbox"></td><td><input aria-label="Solo ${name}" type="checkbox"></td>`+
       [0,1,2,3].map(bar=>`<td style="white-space:nowrap;font-family:monospace">${Array.from({length:16},(_,i)=>{

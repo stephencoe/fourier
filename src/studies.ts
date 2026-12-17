@@ -11,7 +11,7 @@ export const studies = {
     route:"Reconstructions", title:"001 · Acid bass", lead:0, bpm:126,
     reference:"Josh Wink · Higher State of Consciousness (Tweekin Acid Funk)", url:acidBass.reference.url,
     target:"Follow the rising resonant line. Does the bite persist across slides? B pushes resonance and drive with a longer sweep.",
-    stages: comparisons, hints:acidBass.learning,
+    stages: comparisons, hints:["Start with a steady saw and listen for the buzz.","Resonance picks out a narrow band of harmonics.","The envelope sweeps that band down after each attack.","Accents push harder. Slides connect pitches across steps.","Drive adds upper harmonics. Compare the sustained edge of A and B."],
   },
   night: {
     route:"Night", title:"002 · Night Glass", lead:4, bpm:127,
