@@ -1,3 +1,4 @@
+import { fmInstrument } from "./fm-instrument.js";
 import { journeyWorkbench } from "./journey-ui.js";
 import { makeInstrument, patchWorkbench } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
@@ -16,6 +17,7 @@ import { exportSound, forgetSound, handoff, workspace } from "./workspace.js";
 
 const labs = {
   Synth: () => synthInstrument(),
+  InstrumentFM: fmInstrument,
   InstrumentSynth: () => synthInstrument(true),
   InstrumentAcid: () => acidLab("workbench"),
   Acid: () => acidLab(),
@@ -112,7 +114,7 @@ function render() {
         <div><dt>Sound Factory</dt><dd><a href="#Factory">Record, remix and sequence</a></dd></div>
         <div><dt>Sound to track</dt><dd><a href="#Firefly">Firefly beat</a></dd></div>
         <div><dt>Saved creations</dt><dd><a href="#Instruments">Instrument library</a></dd></div>
-        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
+        <div><dt>Synthesiser</dt><dd><a href="#Synth">Synth 01</a><a href="#InstrumentFM">Synth 02 · FM</a><a href="#Acid">Acid Laboratory</a><a href="#Oscillators">Oscillators and harmonics</a></dd></div>
         <div><dt>Rhythm</dt><dd><a href="#Anatomy">Anatomy of a song</a><a href="#Genres">The Genre Machine</a></dd></div>
         <div><dt>Effects</dt><dd><a href="#Granular">Granular resampling</a></dd></div>
       </dl>`;

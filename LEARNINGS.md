@@ -210,3 +210,21 @@ sound count and PCM budgets rejected excess entries. Desktop, mobile portrait
 and mobile landscape captures measured no document overflow at 1440 × 900,
 390 × 844 and 844 × 390. Physical microphone and listening checks, Safari
 and real touch interaction still need human review.
+
+## Synth 02 · Frequency modulation · #14
+
+At a constant modulation index, doubling both oscillator frequencies
+preserves the frequency ratio and doubles the sideband spacing. Fixed
+modulator tuning keeps vibrato speed independent of the key. With two sine
+waves and depth zero, the rendered output contains the carrier alone.
+For a 512 Hz carrier and a 128 Hz modulator, the first sidebands are
+384 Hz and 640 Hz. A short plot can show the waveform changing while the
+longer FFT window resolves individual sidebands. Non-sine modulators,
+high indexes and high pitches can introduce audible aliases.
+
+Each note snapshots its two envelopes at onset. Rack voice pools belong to
+individual instances. The preview uses the same graph at 48 kHz and passes
+a rendered A/B-ready asset to the shared workspace, while native patches
+store parameters and remain editable at different pitches. Ring modulation,
+pulse-width modulation and the broader destination comparisons in #14
+remain open.
