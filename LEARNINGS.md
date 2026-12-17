@@ -262,6 +262,19 @@ peaks were .044 in both modes. The stereo comparison delays the right
 upper layer by 6 ms. Rack receives the two centred layers with drive.
 Check small-speaker audibility and perceived level by ear in #83.
 
+### Bass Lab on a phone · #19
+
+A phone listener reported very low volume even at maximum. Raising
+the lab monitor gain from 3.6 to 12 before the same soft ceiling
+raised the three mono riff renders by 9.3–9.8 dB RMS. Two cascaded
+200 Hz high-pass biquads simulated low-frequency loss. With that
+filter the garage riff measured −62.0 dBFS RMS originally, −50.3
+after the gain adjustment and −29.5 with Small speaker enabled.
+That option raises the upper oscillators an octave, strengthens the
+garage layer and removes the stereo delay when monitoring in mono.
+The sub, stored patches and Rack are unchanged. This simple filter
+cannot predict a specific phone's response. Check by ear in #83.
+
 ## Synth 02 · Frequency modulation · #14
 
 At a constant modulation index, doubling both oscillator frequencies
