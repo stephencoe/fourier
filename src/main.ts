@@ -5,6 +5,7 @@ import { fmInstrument } from "./fm-instrument.js";
 import { journeyWorkbench } from "./journey-ui.js";
 import { makeInstrument, patchWorkbench } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
+import { jungleLab } from "./jungle.js";
 import { night } from "./night.js";
 import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
@@ -33,6 +34,7 @@ const labs = {
   Instruments: patchWorkbench,
   Firefly: journeyWorkbench,
   Night: night,
+  Canopy: jungleLab,
   Reconstructions: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
@@ -56,7 +58,7 @@ function render() {
   $("instruments-link").removeAttribute("aria-current");
   $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
-  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night") ? "reconstructions-link" :
+  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy") ? "reconstructions-link" :
     route.startsWith("Instrument") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 
@@ -105,6 +107,7 @@ function render() {
           <a href="#Rack">Combine instruments in Rack</a>
           <a href="#Reconstructions">Rebuild an acid bass</a>
           <a href="#Night">Play a dance pluck</a>
+          <a href="#Canopy">Build a jungle track</a>
         </div>
       </section>
       <section class="reading">

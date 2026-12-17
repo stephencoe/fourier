@@ -14,7 +14,7 @@ export const guideMarkup = `
   <div class="row">
     <button id="previous">Previous note</button><button id="advance">Next note</button>
     <label><input type="checkbox" id="wait" checked> Wait for the right key</label>
-    ${slider("pace","Tempo (BPM)",60,160,96)}
+    ${slider("pace","Tempo (BPM)",60,180,96)}
   </div>
   <p>Tap the marked key or type its letter. Take your time while stopped. Play along follows the beat even if you skip a note.</p>`;
 

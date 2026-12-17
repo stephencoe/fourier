@@ -122,6 +122,30 @@ Compare the stationary resonance with the same filter under envelope control. St
 
 The same sequence exposes different parts of the sound when played as a dry oscillator, filtered voice, accented and sliding line, then through drive and master saturation. The preset keeps percussion and delay off for that comparison. The reference link identifies a specific mix. The exact production chain remains unverified. Offline renders support the listening checkpoint, which still requires a human reviewer.
 
+## Listening handoff · #83
+
+In a four-bar 24 kHz offline render, the initial Night glass kick
+peaked at .06794 versus .00303 for the lead. After adjusting the
+backing these were .00764 and .00844. Full mixes peaked at .01821
+for Night glass and .02343 for Canopy. Peak balance cannot establish
+perceived loudness, musical likeness or small-speaker performance.
+
+A unit impulse caught an important Web Audio detail. A convolver
+acquires PCM when its buffer is assigned. Populating the buffer
+afterward gave no reflections. With PCM populated first, Chromium
+measured the default 12 ms reflection at .136 and silence after
+disconnect. A .5 sidechain key reduced a steady .2 input to .00976,
+recovering to .2 after the key stopped.
+
+## Canopy · #90
+
+At 168 BPM a sixteenth lasts 89 ms. Rack gates a synth note for
+about 63 ms, too short for the stock pad to reach its 700 ms attack.
+Mist shortens the attack to 45 ms and relies on a long release.
+The guide regenerates the two break samples when tempo changes.
+After transfer these are fixed-rate sample patches. Compare the
+original and chopped lanes in isolation before changing the mix.
+
 ## Night glass · #89
 
 Synth 01 already supports the short bright attack. Its native reader
