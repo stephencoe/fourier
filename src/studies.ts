@@ -8,20 +8,20 @@ import type { NativePatch } from "./native-patch.js";
 
 export const studies = {
   acid: {
-    route:"Reconstructions", title:"001 · Acid bass", lead:0, bpm:138,
+    route:"Reconstructions", title:"001 · Acid bass", lead:0, bpm:126,
     reference:"Josh Wink · Higher State of Consciousness (Tweekin Acid Funk)", url:acidBass.reference.url,
     target:"Follow the rising resonant line. Does the bite persist across slides? B pushes resonance and drive with a longer sweep.",
     stages: comparisons, hints:acidBass.learning,
   },
   night: {
-    route:"Night", title:"002 · Night Glass", lead:4, bpm:126,
+    route:"Night", title:"002 · Night Glass", lead:4, bpm:127,
     reference:"Faithless · Insomnia", url:"https://open.spotify.com/track/3XTefle3zvDkjgS1Fiq14A",
     target:"At the exposed riff after the vocal, compare the hollow attack and space between repeats. B brings the square down an octave and tightens the tail.",
     stages:["Saw","Square","Pluck","Filter","Echo"],
     hints:["Hear the continuous buzz.","Two slightly detuned tones beat together.","A short decay separates taps.","The highs fall away first.","The delay answers between taps."],
   },
   canopy: {
-    route:"Canopy", title:"003 · Canopy", lead:0, bpm:168,
+    route:"Canopy", title:"003 · Canopy", lead:0, bpm:170,
     reference:"DJ SS · The Lighter (explicit)", url:"https://open.spotify.com/track/6tkNpYnAeGfANgcpLC8x8r",
     target:"Compare the opening piano before the break. Listen for hammer brightness and how long the body rings. B uses a filtered saw and removes tremolo.",
     stages:["Body","Overtone","Decay","Filter","Echo"],
