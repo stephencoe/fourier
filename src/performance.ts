@@ -22,7 +22,7 @@ type Voice = { noteOn(token:string, note:number):void; noteOff(token:string):voi
 
 export function performanceGuide(phrase: (number|null)[], octave: number,
   backing: (tempo:number, listen:boolean, band:boolean) => RackConfig,
-  voice: (audio:AudioContext, tempo:number) => Voice) {
+  voice: (audio:AudioContext, tempo:number) => Voice, position?: (step:number) => void) {
   const keys = $("practice");
   const pulse = $<HTMLProgressElement>("pulse");
   pulse.max = phrase.length;
@@ -36,6 +36,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
   function show(i:number, prefix = "Try") {
     index = (i + notes.length) % notes.length;
     const {note} = notes[index];
+    if (note < 12*(octave+1) || note > 12*(octave+2)) octave = Math.floor(note/12)-1;
     const key = note - 12 * (octave + 1);
     keys.querySelector(".cue")?.classList.remove("cue");
     const target = keys.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
@@ -67,12 +68,14 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
     void audio.resume();
     show(0,"Ready");
     const config = backing(tempo(),listen,$<HTMLInputElement>("band").checked);
-    session = startRack(audio,config,(step,at) => queue.push({step:step%phrase.length,at}));
+    session = startRack(audio,config,(step,at) => queue.push({step,at}));
     pulse.hidden = false;
     let origin = audio.currentTime;
     function draw() {
       while (queue.length && queue[0].at <= audio.currentTime) {
-        const {step,at} = queue.shift()!;
+        const event = queue.shift()!;
+        position?.(event.step);
+        const step = event.step % phrase.length, at = event.at;
         if (step === 0) origin = at;
         const i = notes.findIndex(n => n.step >= step);
         show(i < 0 ? 0 : i, phrase[step] === null ? "Next" : "Now");

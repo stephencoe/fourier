@@ -7,8 +7,7 @@ import { fmInstrument } from "./fm-instrument.js";
 import { journeyWorkbench } from "./journey-ui.js";
 import { makeInstrument, patchWorkbench } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
-import { jungleLab } from "./jungle.js";
-import { night } from "./night.js";
+import { study } from "./study-ui.js";
 import { acidLab } from "./acid-lab.js";
 import { synthInstrument } from "./synth-instrument.js";
 import { genres } from "./genres.js";
@@ -36,9 +35,10 @@ const labs = {
   Rack: rackWorkbench,
   Instruments: patchWorkbench,
   Firefly: journeyWorkbench,
-  Night: night,
-  Canopy: jungleLab,
-  Reconstructions: () => acidLab("reconstruction"),
+  Night: () => study("night"),
+  Canopy: () => study("canopy"),
+  Reconstructions: () => study("acid"),
+  AcidStudy: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
   Granular: granular,
