@@ -41,6 +41,33 @@
         {"tick": 7200, "pitch": 73, "velocity": 79, "duration": 288},
         {"tick": 7440, "pitch": 76, "velocity": 79, "duration": 240}
       ]
+    },
+    {
+      "id": "piano-touch",
+      "name": "Piano phrase · touch and pedal",
+      "length": 3840,
+      "notes": [
+        {"tick": 0, "pitch": 74, "velocity": 70, "duration": 390, "accent": true, "articulation": "legato"},
+        {"tick": 360, "pitch": 81, "velocity": 93, "duration": 300},
+        {"tick": 720, "pitch": 77, "velocity": 76, "duration": 330},
+        {"tick": 1200, "pitch": 76, "velocity": 62, "duration": 180, "articulation": "staccato"},
+        {"tick": 1440, "pitch": 72, "velocity": 70, "duration": 360},
+        {"tick": 2160, "pitch": 77, "velocity": 82, "duration": 360, "articulation": "legato"},
+        {"tick": 2520, "pitch": 84, "velocity": 106, "duration": 390, "accent": true},
+        {"tick": 3000, "pitch": 81, "velocity": 82, "duration": 240},
+        {"tick": 3360, "pitch": 76, "velocity": 66, "duration": 240}
+      ],
+      "pedal": [
+        { "tick": 100, "down": true },
+        { "tick": 905, "down": false },
+        { "tick": 2200, "down": true },
+        { "tick": 3240, "down": false }
+      ],
+      "expression": [
+        { "tick": 0, "value": 108 },
+        { "tick": 2160, "value": 127 },
+        { "tick": 3320, "value": 104 }
+      ]
     }
   ],
   "sections": []

@@ -62,6 +62,16 @@ test("interprets overlapping notes, repeated sections, pedal and clipped loop ed
   ]);
 });
 
+test("a new phrase's initial pedal cannot hold a note from the preceding section", () => {
+  const score = fixture();
+  const phrase = score.phrases[0];
+  phrase.pedal = [{ tick: 0, down: true }];
+  phrase.notes = [{ tick: 0, duration: phrase.length, pitch: 60, velocity: 52 }];
+  score.sections = [{ name: "Repeat", phrase: phrase.id, repeat: 2 }];
+  const flat = scorePhrase(readScore(score));
+  assert.deepEqual(soundingNotes(flat).map(n => [n.tick, n.duration]), [[0, 1920], [1920, 1920]]);
+});
+
 test("tempo changes affect both edges, independent of the Rack instrument, and persist", () => {
   const document = readScore(fixture());
   const selection = { document, phrase: "opening" };

@@ -178,7 +178,9 @@ export function scoreGrid(timing: ScoreTiming, length: number) {
   return marks;
 }
 
-export function scorePhrase(score: MusicScore, id?: string): ScorePhrase {
+type ExpandedPhrase = ScorePhrase & { boundaries?: number[] };
+
+export function scorePhrase(score: MusicScore, id?: string): ExpandedPhrase {
   if (id !== undefined) {
     const phrase = score.phrases.find(p => p.id === id);
     if (!phrase) throw Error("The score phrase is missing.");
@@ -186,7 +188,7 @@ export function scorePhrase(score: MusicScore, id?: string): ScorePhrase {
   }
   if (!score.sections.length) return score.phrases[0];
   const byId = new Map(score.phrases.map(p => [p.id, p]));
-  const result: Required<ScorePhrase> = { id: "", name: score.title, length: 0, notes: [], pedal: [], expression: [] };
+  const result: Required<ExpandedPhrase> = { id: "", name: score.title, length: 0, notes: [], pedal: [], expression: [], boundaries: [] };
   for (const section of score.sections) {
     const phrase = byId.get(section.phrase)!;
     for (let i = 0; i < section.repeat; i++) {
@@ -197,12 +199,13 @@ export function scorePhrase(score: MusicScore, id?: string): ScorePhrase {
       for (const event of [{ tick: 0, value: 127 }, ...phrase.expression ?? []])
         result.expression.push({ ...event, tick: event.tick + offset });
       result.length += phrase.length;
+      result.boundaries.push(result.length);
     }
   }
   return result;
 }
 
-export function soundingNotes(phrase: ScorePhrase, from = 0, to = phrase.length, uniform = false) {
+export function soundingNotes(phrase: ExpandedPhrase, from = 0, to = phrase.length, uniform = false) {
   const pedal = uniform ? [] : phrase.pedal ?? [];
   const releases = pedal.filter(event => !event.down);
   return phrase.notes.flatMap(note => {
@@ -210,7 +213,9 @@ export function soundingNotes(phrase: ScorePhrase, from = 0, to = phrase.length,
     const keyUp = !uniform && note.articulation === "staccato" ? note.tick + note.duration / 2 : writtenEnd;
     // At a shared boundary the pedal change takes effect before key-up.
     const state = pedal[upperBound(pedal, keyUp, event => event.tick) - 1];
-    const end = state?.down ? releases[upperBound(releases, keyUp, e => e.tick)]?.tick ?? phrase.length : keyUp;
+    const boundaries = phrase.boundaries ?? [];
+    const boundary = boundaries[upperBound(boundaries, note.tick, x => x)] ?? phrase.length;
+    const end = state?.down ? Math.min(boundary, releases[upperBound(releases, keyUp, e => e.tick)]?.tick ?? phrase.length) : keyUp;
     const tick = Math.max(from, note.tick);
     const duration = Math.min(end, to) - tick;
     return duration > 0 && note.tick < to ? [{

@@ -206,8 +206,9 @@ export function readRack(text: string): RackConfig {
   return { arrangement: typeof value.arrangement === "string" ? value.arrangement : undefined, version: 2, bpm: value.bpm, bars, scoreClock, stage, buildUp, echo, tracks };
 }
 
-export function createRackSession(audio: BaseAudioContext, config: RackConfig, start: number) {
+export function createRackSession(audio: BaseAudioContext, config: RackConfig, start: number, monitor = 1) {
   const bus = audio.createGain();
+  bus.gain.value = Math.max(.03, Math.min(12, monitor));
   const ceiling = audio.createWaveShaper();
   ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.max(-0.22, Math.min(0.22, i / 512 - 1)));
   const output = audio.createGain();
@@ -353,9 +354,9 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
 }
 
 
-export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true) {
+export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true, monitor = 1) {
   const start = audio.currentTime + 0.05;
-  const session = createRackSession(audio, config, start);
+  const session = createRackSession(audio, config, start, monitor);
   const stop = stepClock(audio, start, session.stepCount, session.stepDuration, (step, at, length) => {
     onStep(step, at);
     session.schedule(step, at, length);

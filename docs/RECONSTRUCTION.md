@@ -14,9 +14,9 @@ available under **Original study and connected tools**.
   the remaining checkpoints during the tab session. Save the score
   explicitly to recall it later.
 - **Timbre** auditions isolated dry candidates on one score. Rack renders
-  up to six seconds at 24 kHz to estimate stereo RMS and attenuates louder
-  candidates toward the quietest. RMS controls a level cue and does not
-  measure perceived loudness. Open the parameter disclosure or edit the
+  up to six seconds from the first note at 24 kHz to estimate stereo RMS and peak. The
+  audition applies per-candidate gain toward one quiet target with peak
+  headroom. Perceived loudness still needs listening review. Open the parameter disclosure or edit the
   candidate in its native instrument and apply it back to the study.
 - **Performance** compares score expression with equal velocity, pedal
   up and articulation flags cleared. The keyboard guide uses the same
@@ -33,6 +33,8 @@ available under **Original study and connected tools**.
 Authored lead phrases are readable JSON in `src/music/`. After the Rain's
 backing patterns live separately. The legacy catalogue keeps its original
 patches and gate behavior. See [the score decision](MUSIC-SCORE.md).
+
+See the [reference audit](REFERENCE-AUDIT.md) for recording details, hypotheses and comparisons.
 
 ## Earlier technical and listening notes
 

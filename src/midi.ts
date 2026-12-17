@@ -161,6 +161,7 @@ function midiDelta(value: number) {
 export function writeMidi(score: MusicScore, phraseId?: string) {
   const phrase = scorePhrase(score, phraseId);
   if (!phrase.notes.length) throw Error("Add a note before exporting MIDI.");
+  if (scoreTime(score).at(phrase.length) > 600) throw Error("Export a MIDI phrase up to ten minutes.");
   const events: { tick: number; order: number; bytes: number[] }[] = [];
   const put = (tick: number, order: number, ...bytes: number[]) => {
     if (tick <= phrase.length) events.push({ tick, order, bytes });

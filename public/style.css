@@ -803,3 +803,6 @@ html { scroll-padding-top: 5rem; }
 .study-timeline td input { display: block; min-width: 1.6rem; min-height: 1.6rem; margin: auto; }
 .study-timeline tbody .inactive { opacity: .58; }
 .study-timeline .current { background: var(--trace-accent); color: var(--scope); }
+.rack-score-timeline .rack-events { background: var(--scope); }
+.rack-score-beat { position: absolute; inset-block: 0; border-left: 1px solid #fff4; pointer-events: none; }
+.rack-score-beat.bar { border-color: var(--trace-accent); }

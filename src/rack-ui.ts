@@ -1,3 +1,4 @@
+import { rackScoreClock } from "./rack-score.js";
 import { openScore } from "./score-workbench.js";
 import { scoreRack, type ScoreSelection } from "./score-player.js";
 import { pitchName, scoreGrid, scorePhrase, upperBound } from "./music-score.js";
@@ -252,12 +253,14 @@ export function rackWorkbench() {
     };
   }
 
+  let scoreGridView: ReturnType<typeof arrangementGrid>;
+
   function paintPlayhead() {
     if (currentStep < 0) {
       timeline.style.removeProperty("--rack-playhead");
       position.textContent = "Stopped";
     } else {
-      const grid = arrangementGrid();
+      const grid = scoreGridView;
       const visualSteps = grid ? 4 * grid.ticks / grid.ppq : 16 * config.bars;
       timeline.style.setProperty("--rack-playhead", String(currentStep * 16 * config.bars / visualSteps));
       if ($<HTMLInputElement>("follow").checked) {
@@ -285,7 +288,8 @@ export function rackWorkbench() {
     const level = zoom.selectedIndex;
     timeline.style.setProperty("--measure", ["0px","12rem","max(22rem, 75vw)","52rem"][level]);
     const active = new Set(audibleTracks(config.tracks, config.stage).filter(track => track.gain > 0));
-    const grid = arrangementGrid();
+    const grid = scoreGridView = arrangementGrid();
+    timeline.classList.toggle("rack-score-timeline", !!grid);
     timeline.style.setProperty("--rack-bars", String(config.bars));
     timeline.innerHTML = `
       <div class="rack-lane">
@@ -328,11 +332,24 @@ export function rackWorkbench() {
         const visible = notes.filter(note => note.tick < from + length && note.tick + note.duration > from).slice(0, 1024);
         const low = Math.min(...visible.map(note => note.pitch));
         const span = Math.max(1, Math.max(...visible.map(note => note.pitch)) - low);
+        if (grid) {
+          const marks = grid.marks;
+          const stride = Math.max(1, Math.ceil(marks.length / 128));
+          for (let i = 0; i < marks.length; i += stride) {
+            const mark = marks[i];
+            const line = document.createElement("span");
+            line.className = "rack-score-beat";
+            line.classList.toggle("bar", mark.beat === 1);
+            line.style.left = `${100 * (mark.tick - from) / length}%`;
+            cells.append(line);
+          }
+        }
         for (const note of visible) {
           const left = Math.max(0, note.tick - from);
           const right = Math.min(length, note.tick + note.duration - from);
           const cell = document.createElement("span");
           cell.className = "rack-event rack-score-note";
+          cell.dataset.step = String(Math.floor(left * 4 / ppq));
           cell.style.left = `${100 * left / length}%`;
           cell.style.width = `${100 * (right - left) / length}%`;
           cell.style.top = `${(1 - (note.pitch - low) / span) * 65}%`;
@@ -486,7 +503,7 @@ export function rackWorkbench() {
       card.querySelector<HTMLButtonElement>("[name=score-editor]")!.onclick = () => {
         openScore(track.score!, track.native, score => {
           track.score = score;
-          if (config.scoreClock && config.tracks.length === 1) config.scoreClock = scoreRack(score, track.native!).scoreClock;
+          if (config.scoreClock && config.tracks.length === 1) config.scoreClock = rackScoreClock(score);
         });
       };
     }
@@ -626,9 +643,15 @@ export function rackWorkbench() {
     $<HTMLInputElement>("rack-tempo").value = String(config.bpm);
     updateAdd();
     loopLength.value = String(config.bars);
-    loopLength.disabled = !!config.scoreClock;
-    $<HTMLInputElement>("rack-tempo").disabled = !!config.scoreClock;
-    $("rack-score-clock").hidden = !config.scoreClock;
+    const clock = config.scoreClock;
+    loopLength.closest("label")!.hidden = !!clock;
+    $("rack-tempo").closest("label")!.hidden = !!clock;
+    $("rack-score-clock").hidden = !clock;
+    if (clock) {
+      const meter = clock.meters[upperBound(clock.meters, clock.from, change => change.tick) - 1];
+      const tempo = clock.tempos[upperBound(clock.tempos, clock.from, change => change.tick) - 1];
+      $("rack-score-clock").textContent = `Score clock · ${(60e6 / tempo.us).toFixed(1)} BPM at loop start · ${meter.beats}/${meter.unit}`;
+    }
     const entry = config.arrangement && Object.hasOwn(arrangements,config.arrangement) ? arrangements[config.arrangement] : undefined;
     $("rack-arrangement-title").textContent = entry?.name ?? "Arrangement";
     stage.replaceChildren(...[...(entry?.stages ?? ["Layer 1","Layer 2","Layer 3","Layer 4"]), "Effects"].map((name,i) => new Option(name,String(i+1))));

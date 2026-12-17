@@ -88,7 +88,7 @@ export function performanceGuide(phrase: (number|null)[], octave: number,
         while (cue < backing.events.length && backing.events[cue].tick <= tick) show(cue++, "Now");
         pulse.value = tick;
         position?.(tick);
-      }, false, clear);
+      }, { loop: false, onEnd: clear });
       return;
     }
     const config = backing(tempo(),listen,$<HTMLInputElement>("band").checked);

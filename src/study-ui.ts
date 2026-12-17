@@ -5,15 +5,15 @@ import { openNative } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { previewQueue } from "./preview-queue.js";
 import { instruments, parseRackPattern } from "./rack-instruments.js";
-import { rackScoreClock } from "./rack-score.js";
 import { openArrangement } from "./rack-ui.js";
-import { trackFromPatch, type RackConfig } from "./rack-session.js";
+import type { RackConfig } from "./rack-session.js";
 import { room } from "./room.js";
 import { scoreAuditionPatches, scoreEditor } from "./score-editor.js";
 import { playScore, scoreRack, type ScoreSelection } from "./score-player.js";
 import { scorePractice } from "./score-practice.js";
-import { dryRms, matchGain } from "./study-audition.js";
-import { candidate, studies, studyScores, type Study } from "./studies.js";
+import { dryMetrics, matchedMonitor } from "./study-audition.js";
+import { listeningCandidates, studies, studyArrangement, studyScores, type Study } from "./studies.js";
+import { referenceNotes } from "./study-references.js";
 import { $, context, routeSignal } from "./ui.js";
 
 const checkpoints = ["Reference", "Score", "Timbre", "Performance", "Production", "Arrangement"] as const;
@@ -46,7 +46,7 @@ export function study(id: Study) {
   const item = studies[id];
   const initial = studyScores[id];
   const state = sessions.get(id) ?? { score: { document: structuredClone(initial), phrase: initial.phrases[0].id },
-    patches: [candidate(id, 4, false), candidate(id, 4, true)], chosen: 0 };
+    patches: listeningCandidates(id), chosen: 0 };
   sessions.set(id, state);
   const title = item.title;
   const signal = routeSignal();
@@ -58,7 +58,8 @@ export function study(id: Study) {
   let guide: AbortController | undefined;
   let arrangementPlay: RackConfig | undefined;
   let request = 0;
-  let levels: number[] | undefined;
+  type DryLevel = Awaited<ReturnType<typeof dryMetrics>>;
+  let levels: DryLevel[] | undefined;
   const patch = () => state.patches[state.chosen];
   const tell = (message: string) => { $("study-status").textContent = message; };
 
@@ -121,14 +122,18 @@ export function study(id: Study) {
   }
 
   function showReference() {
+    const notes = referenceNotes[id];
     panel.innerHTML = `<h2>Reference</h2>
-      <p>${item.target}</p>
+      <p>${notes.passage}</p>
       <p><a href="${item.url}" rel="noopener" target="_blank">${item.reference} · licensed player</a></p>
       <dl>
-        <dt>Documented</dt><dd>The linked catalogue entry identifies the recording and mix.</dd>
-        <dt>Listening hypothesis</dt><dd>${item.hints.at(-1)}</dd>
-        <dt>Unverified</dt><dd>Original session equipment, settings, and note-level transcription.</dd>
-      </dl>`;
+        <dt>Documented</dt><dd>${notes.documented}${notes.evidence ?
+          ` <a href="${notes.evidence.url}" rel="noopener" target="_blank">${notes.evidence.label}</a>` : ""}</dd>
+        <dt>Listening hypothesis</dt><dd>${notes.hypothesis}</dd>
+        <dt>Original study</dt><dd>${notes.difference}</dd>
+        <dt>Unverified</dt><dd>${notes.uncertainty}</dd>
+      </dl>
+      <p>${notes.cue}</p>`;
   }
 
   function showScore() {
@@ -163,20 +168,19 @@ export function study(id: Study) {
         $("study-path").textContent = signalPath(patch());
         const ticket = request;
         const selected = state.score;
-        function play(values: number[]) {
+        function play(values: DryLevel[]) {
           const rack = scoreRack(selected, patch());
-          matchGain(rack, values[i], Math.min(...values));
-          listening = playScore(rack, () => {});
+          listening = playScore(rack, () => {}, { monitor: matchedMonitor(values, i) });
           tell(`Playing ${String.fromCharCode(65 + i)} · dry`);
         }
         if (levels) { play(levels); return; }
         tell("Matching candidate levels…");
         compare(async current => {
           try {
-            const values: number[] = [];
+            const values: DryLevel[] = [];
             for (const voice of state.patches) {
               if (ticket !== request || !current()) return;
-              values.push(await dryRms(selected, voice));
+              values.push(await dryMetrics(selected, voice));
             }
             if (ticket !== request || !current()) return;
             levels = values;
@@ -226,21 +230,27 @@ export function study(id: Study) {
   }
 
   function showArrangement() {
-    const legacy = arrangement(id);
-    const layer = legacy.tracks[item.lead];
-    const voice = trackFromPatch(patch(), layer.id);
-    const selected = state.score.document.sections.length && state.score.phrase === initial.phrases[0].id ?
-      { document: state.score.document } : state.score;
-    legacy.scoreClock = rackScoreClock(selected);
-    Object.assign(layer, { type: voice.type, native: voice.native, parameters: voice.parameters, pattern: voice.pattern,
-      score: selected, automation: layer.type === voice.type ? layer.automation : {} });
+    let legacy: RackConfig;
+    let backingPatch = patch();
+    let fallback = false;
+    try { legacy = studyArrangement(id, state.score, backingPatch); }
+    catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      backingPatch = state.patches[0];
+      legacy = studyArrangement(id, state.score, backingPatch);
+      fallback = true;
+    }
+    const selected = legacy.tracks[item.lead].score!;
     panel.innerHTML = `<h2>Arrangement</h2>
+      <p id="study-backing-note" ${fallback ? "" : "hidden"}></p>
       <div class="row"><label>Build-up <select id="layers">${[...arrangements[id].stages, "Effects"].map((name, i) =>
         `<option value="${i + 1}">${name}</option>`).join("")}</select></label>
       <button id="mix">Play layers</button><button id="send">Open in Rack</button></div>
       <p id="study-position">Stopped</p>
       <div class="study-timeline"><table id="study-timeline"></table></div>`;
-    const clock = legacy.scoreClock;
+    if (fallback) $("study-backing-note").textContent =
+      `${backingPatch.name} plays this arrangement. The backing already uses all Rack lanes for ${patch().name}.`;
+    const clock = legacy.scoreClock!;
     const marks = scoreGrid(clock, clock.to);
     const bars = marks.filter(mark => mark.beat === 1).slice(0, 16);
     const table = $<HTMLTableElement>("study-timeline");
@@ -250,7 +260,7 @@ export function study(id: Study) {
     const part = scorePhrase(selected.document, selected.phrase);
     const rows = legacy.tracks.map((track, i) => {
       const row = body.insertRow();
-      const name = i === item.lead ? patch().name : track.native?.name ?? track.patch?.name ?? instruments[track.type].name;
+      const name = i === item.lead ? backingPatch.name : track.native?.name ?? track.patch?.name ?? instruments[track.type].name;
       const heading = document.createElement("th");
       heading.scope = "row";
       heading.textContent = name;

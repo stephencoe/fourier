@@ -30,5 +30,5 @@
       ]
     }
   ],
-  "sections": []
+  "sections": [{ "name": "Canopy build", "phrase": "phrase", "repeat": 4 }]
 }

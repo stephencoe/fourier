@@ -143,9 +143,7 @@ export function createAcid(audio: BaseAudioContext, destination: AudioNode, init
     scheduleNote(pitch: number, patch: AcidPatch, time: number, duration: number, velocity: number, accent: boolean, glide: boolean) {
       // A newer onset owns this monophonic gate, including its release.
       gate.gain.cancelScheduledValues(time);
-      if (patch.slides && glide) {
-        for (const osc of [saw, square]) osc.frequency.cancelScheduledValues(time);
-      }
+      for (const osc of [saw, square]) osc.frequency.cancelScheduledValues(time);
       const accented = patch.accents && accent;
       note(pitch, patch, time, duration, duration, patch.slides && glide, accented, (accented ? .68 : .38) * velocity);
     },
