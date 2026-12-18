@@ -5,6 +5,7 @@ import type { NativePatch } from "./native-patch.js";
 import { guideMarkup, performanceGuide } from "./performance.js";
 import { createPhysical } from "./physical.js";
 import { scoreRack, type ScoreSelection } from "./score-player.js";
+import { createSampler } from "./sampler.js";
 import { createSynth } from "./synth.js";
 import { $ } from "./ui.js";
 
@@ -27,6 +28,11 @@ export function scorePractice(root: HTMLElement, score: ScoreSelection, patch: N
     bus.gain.value = .25;
     bus.connect(audio.destination);
     const close = () => bus.disconnect();
+    if (patch.instrument === "sampler") {
+      const engine = createSampler(audio, bus, patch.settings);
+      return { noteOn: (token: string, note: number) => engine.noteOn(token, note),
+        noteOff: engine.noteOff, dispose() { engine.dispose(); close(); } };
+    }
     if (patch.instrument === "physical") {
       const engine = createPhysical(audio, bus);
       return { noteOn: (token: string, note: number) => engine.noteOn(token, note, patch.settings),

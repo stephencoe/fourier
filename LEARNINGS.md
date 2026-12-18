@@ -544,3 +544,13 @@ Compare the theme with the exact DJ SS passage to establish its register,
 rhythm and edits before evaluating patches. The score editor can audition
 a local practice phrase through both dry pianos. The precise recording
 source and whether it was sampled or replayed remain open.
+
+## Sampler 01 · #127
+
+A pitch zone transposes an actual attack and its tails together. The same
+voice engine receives note velocity from Score and MIDI and a velocity control
+from the shared keyboard. The physical and FM pianos can play the same phrase
+for a dry source comparison. Round-robin position belongs to the voice engine
+instance, while saved patches store mapping order. This permits predictable
+repeats and independent Rack audition. Human listening should check where
+pitch stretching, velocity boundaries and loop joins become audible.

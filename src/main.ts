@@ -1,3 +1,4 @@
+import { samplerInstrument } from "./sampler-instrument.js";
 import { scoreWorkbench } from "./score-workbench.js";
 import { guide, invitations } from "./paths.js";
 import { circuitLab } from "./circuit-lab.js";
@@ -32,6 +33,7 @@ const labs = {
   CircuitRC: rcWorkbench,
   CircuitLab: circuitLab,
   Effects: effectsWorkbench,
+  InstrumentSampler: samplerInstrument,
   InstrumentDrums: drumWorkbench,
   InstrumentFM: fmInstrument,
   InstrumentPhysical: physicalInstrument,
