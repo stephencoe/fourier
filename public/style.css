@@ -585,7 +585,7 @@ html { scroll-padding-top: 5rem; }
   border-radius: 8px;
   background: #ff9178;
 }
-#region-end { top: 62%; }
+.waveform-handles button:last-child { top: 62%; }
 .sound-picker select, .sound-picker input { max-width: 100%; }
 
 .pattern-scroll { max-width: 100%; overflow: auto; }

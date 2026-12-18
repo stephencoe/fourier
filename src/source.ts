@@ -39,6 +39,6 @@ export function source(
   $("patch-selection").onclick = () => makeInstrument(selection(), asset);
   $("shape-selection").hidden = plucks;
   $("shape-selection").onclick = () => handoff(selection(), "Granular", asset);
-  return { ...region, ...selector, preset: (sweep: boolean) => selector.load(generatedSound(sweep)),
+  return { ...region, ...selector, selection, preset: (sweep: boolean) => selector.load(generatedSound(sweep)),
     library: (index: number) => selector.load(builtinSound(index)) };
 }

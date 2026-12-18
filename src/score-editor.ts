@@ -1,3 +1,5 @@
+import { renderScoreCandidate } from "./score-render.js";
+import { handoff } from "./workspace.js";
 import { midiLimit, readMidi, scoreFromMidi, writeMidi } from "./midi.js";
 import { emptyScore, pitchName, readScore, scoreGrid, scoreLimit, scorePhrase, type MusicScore, type ScoreNote } from "./music-score.js";
 import type { NativePatch } from "./native-patch.js";
@@ -139,6 +141,7 @@ export function scoreEditor(root: HTMLElement, options: ScoreEditorOptions = {})
     </details>
     <div class="row score-actions">
       <button data-score="practice">Guided performance</button>
+      <button data-score="compare">Render phrase for comparison</button>
       ${options.apply ? '<button data-score="rack"></button>' : ''}
     </div>
     <div data-score="guide" hidden></div>`;
@@ -441,6 +444,22 @@ export function scoreEditor(root: HTMLElement, options: ScoreEditorOptions = {})
     get("play").setAttribute("aria-pressed", "true");
   }
   get("play").onclick = () => error(play);
+  const compare = get<HTMLButtonElement>("compare");
+  compare.onclick = async () => {
+    silence();
+    compare.disabled = true;
+    say("Rendering phrase…");
+    try {
+      const voice = patch();
+      const rack = scoreRack(selection(), voice, start, end, +select("speed").value);
+      const insert = effect();
+      if (insert) Object.assign(rack.tracks[0], { insert: insert.kind, effect: insert });
+      const sound = await renderScoreCandidate(rack, voice.name + " · " + phrase().name);
+      if (!signal.aborted) handoff(sound, "Microscope/Compare");
+    } catch (problem) {
+      if (!signal.aborted) say((problem as Error).message);
+    } finally { compare.disabled = false; }
+  };
   get("stop").onclick = silence;
   for (const key of ["instrument", "effect", "speed"]) select(key).onchange = () => error(() => {
     if (player) play(); else closeGuide();

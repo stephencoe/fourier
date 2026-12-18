@@ -544,3 +544,13 @@ Compare the theme with the exact DJ SS passage to establish its register,
 rhythm and edits before evaluating patches. The score editor can audition
 a local practice phrase through both dry pianos. The precise recording
 source and whether it was sampled or replayed remain open.
+
+## Local reference comparison · #129
+
+RMS, envelope and periodicity answer different questions when comparing a
+voice, struck object or instrument. A/B uses the same onset clock, with a
+gap when a selection ends early. Preserve and hear the unprocessed source
+before interpreting measurements from a mixed recording. The same workspace
+handoff supports an editable instrument render and a processed local clip.
+The reference-comparison notes describe storage and lineage work for future
+mathematical models and found-sound arrangements.

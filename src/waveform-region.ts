@@ -1,25 +1,29 @@
 import { $, chart, plot } from "./ui.js";
 import type { SoundAsset } from "./workspace.js";
 
-export const waveformRegion = `<div class="waveform-region">
-  ${chart("source", "Source waveform")}
-  <div class="waveform-handles" id="waveform-handles">
-    <span id="waveform-highlight"></span>
-    <button id="region-start" aria-label="Drag selection start" tabindex="-1"></button>
-    <button id="region-end" aria-label="Drag selection end" tabindex="-1"></button>
+export function waveformRegionMarkup(prefix = "") {
+  return `<div class="waveform-region">
+  ${chart(prefix + "source", "Source waveform")}
+  <div class="waveform-handles" id="${prefix}waveform-handles">
+    <span id="${prefix}waveform-highlight"></span>
+    <button id="${prefix}region-start" aria-label="Drag selection start" tabindex="-1"></button>
+    <button id="${prefix}region-end" aria-label="Drag selection end" tabindex="-1"></button>
   </div>
 </div>
 <div class="row">
-  <label>Start · seconds <input id="from" type="number" min="0" step="any"></label>
-  <label>End · seconds <input id="to" type="number" min="0" step="any"></label>
+  <label>Start · seconds <input id="${prefix}from" type="number" min="0" step="any"></label>
+  <label>End · seconds <input id="${prefix}to" type="number" min="0" step="any"></label>
 </div>`;
+}
 
-export function connectRegion(update: (start: number, end: number) => void) {
-  const start = $<HTMLInputElement>("from");
-  const end = $<HTMLInputElement>("to");
-  const edges = [$("region-start"), $("region-end")];
-  const highlight = $("waveform-highlight");
-  const track = $("waveform-handles");
+export const waveformRegion = waveformRegionMarkup();
+
+export function connectRegion(update: (start: number, end: number) => void, prefix = "") {
+  const start = $<HTMLInputElement>(prefix + "from");
+  const end = $<HTMLInputElement>(prefix + "to");
+  const edges = [$(prefix + "region-start"), $(prefix + "region-end")];
+  const highlight = $(prefix + "waveform-highlight");
+  const track = $(prefix + "waveform-handles");
   let rate: number, length: number;
   let range = [0, 1];
   function set(a: number, b: number) {
@@ -30,7 +34,7 @@ export function connectRegion(update: (start: number, end: number) => void) {
     edges[1].style.left = right + "%";
     highlight.style.left = left + "%";
     highlight.style.width = right - left + "%";
-    $("sourceTitle").textContent = `Source waveform · ${start.value}–${end.value} s`;
+    $(prefix + "sourceTitle").textContent = `Source waveform · ${start.value}–${end.value} s`;
     update(range[0], range[1]);
   }
   [start, end].forEach((input, edge) => {
@@ -62,7 +66,7 @@ export function connectRegion(update: (start: number, end: number) => void) {
       rate = sound.rate;
       length = sound.data.length;
       start.max = end.max = String(sound.duration);
-      plot("source", sound.data);
+      plot(prefix + "source", sound.data);
       set(0, length);
     },
     setFractions(from: number, to: number) {
