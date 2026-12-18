@@ -19,7 +19,7 @@ function serialize(type: InstrumentType, steps: AcidStep[]) {
   return bars.join(" | ");
 }
 
-export function patternEditor(element: HTMLElement, type: InstrumentType, initial: string, change: (text: string) => void, oneBar = false) {
+export function patternEditor(element: HTMLElement, type: InstrumentType, initial: string, change: (text: string) => void, oneBar = false, padRows?: ReadonlyArray<{ note: number; name: string }>) {
   const { pitched } = instruments[type];
   const acid = type === "acid";
   const drums = type === "drums";
@@ -31,14 +31,14 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
   element.innerHTML = `
     <div class="row">
       ${oneBar ? "" : '<label>Pattern length <select data-length><option>1</option><option>2</option><option>3</option><option>4</option></select> bars</label><label>Edit bar <select data-bar></select></label>'}
-      ${pitched ? `<label>Piano roll octave <select data-octave>${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join("")}</select></label>` : ""}
+      ${pitched && !padRows ? `<label>Piano roll octave <select data-octave>${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join("")}</select></label>` : ""}
     </div>
     <div class="pattern-scroll" tabindex="0" aria-label="Pattern grid">
-      <div class="pattern-grid${drums ? " drum-pattern-grid" : ""}" data-grid></div>
+      <div class="pattern-grid${(drums || padRows) ? " drum-pattern-grid" : ""}" data-grid></div>
     </div>
     ${pitched || drums ? `<div class="row">
       <label>Step <select data-step>${Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i + 1}</option>`).join("")}</select></label>
-      ${pitched ? `<label>Note <select data-note><option value="">Rest</option>${Array.from({ length: 61 }, (_, i) => `<option value="${i + 24}">${pitchName(i + 24)}</option>`).join("")}</select></label>` : ""}
+      ${pitched && !padRows ? `<label>Note <select data-note><option value="">Rest</option>${Array.from({ length: 61 }, (_, i) => `<option value="${i + 24}">${pitchName(i + 24)}</option>`).join("")}</select></label>` : ""}
       ${acid || drums ? '<label><input data-accent type="checkbox"> Accent</label>' : ""}
       ${acid ? '<label><input data-slide type="checkbox"> Slide to next step</label>' : ""}
     </div>` : ""}`;
@@ -56,6 +56,15 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
   const row = (label: string, note: number) => `<span aria-hidden="true">${label}</span>` +
     Array.from({ length: 16 }, (_, index) => `<button type="button" data-cell="${index}" data-midi="${note}" aria-label="${pitched || drums ? label + ", " : ""}step ${index + 1}"></button>`).join("");
   function drawGrid() {
+    if (padRows) {
+      grid.innerHTML = padRows.map(({ note }) => row("", note)).join("");
+      grid.querySelectorAll("span").forEach((label, index) => { label.textContent = padRows[index].name; });
+      grid.querySelectorAll("button").forEach(button => {
+        const name = padRows.find(pad => pad.note === Number(button.dataset.midi))!.name;
+        button.setAttribute("aria-label", `${name}, step ${Number(button.dataset.cell) + 1}`);
+      });
+      return;
+    }
     grid.innerHTML = drums ? drumNames.map((name, i) => row(name, 1 << i)).join("") : pitched ? Array.from({ length: octave === 6 ? 1 : 12 }, (_, i) => {
       const note = (octave + 1) * 12 + (octave === 6 ? 0 : 11 - i);
       return row(pitchName(note), note);

@@ -102,9 +102,10 @@ export function samplerInstrument() {
   const select = (key: string) => $<HTMLSelectElement>("sampler-" + key);
   const tell = (message: string) => { $("sampler-status").textContent = message; };
   const button = (key: string) => $<HTMLButtonElement>("sampler-" + key);
+  select("octave").value = String(settings.auditionOctave ?? 4);
   const velocity = () => Math.min(127, Math.max(1, input("velocity").valueAsNumber || 90)) / 127;
   const patch = (id: string, name: string): NativePatch => ({
-    version: 2, id, instrument: "sampler", name, settings: readSampler(settings),
+    version: 2, id, instrument: "sampler", name, settings: readSampler({ ...settings, auditionOctave: +select("octave").value }),
   });
   const named = () => patch(recalled?.id ?? crypto.randomUUID(), $<HTMLInputElement>("native-name").value.trim() || "Sampler 01");
   function stop() {

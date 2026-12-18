@@ -9,6 +9,7 @@ export interface SamplePatch {
   readonly name: string;
   readonly instrument: "sample";
   readonly root: number;
+  readonly auditionOctave?: number;
   readonly shape?: SampleShape;
   readonly sound: SoundAsset;
   readonly original: SoundAsset;
@@ -131,9 +132,12 @@ export function readPatch(value: unknown): EditablePatch {
       typeof root !== "number" || !Number.isInteger(root) || root < 36 || root > 84) {
     throw new Error("Unsupported sample patch.");
   }
+  const octave = item.auditionOctave;
+  if (octave !== undefined && (typeof octave !== "number" || !Number.isInteger(octave) || octave < 2 || octave > 6))
+    throw new Error("Invalid keyboard octave.");
   const sound = unpack(item.sound);
   const original = item.original === null ? sound : unpack(item.original);
   if (sound.originId !== original.id) throw new Error("The patch is missing its original sound.");
   return { version: 1, instrument: "sample", id: string(item.id, 128), name: string(item.name, 80),
-    root, sound, original, ...(item.shape !== undefined && { shape: readSampleShape(item.shape) }) };
+    root, sound, original, ...(octave !== undefined && { auditionOctave: octave }), ...(item.shape !== undefined && { shape: readSampleShape(item.shape) }) };
 }

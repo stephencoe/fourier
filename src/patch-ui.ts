@@ -30,7 +30,7 @@ export function patchWorkbench() {
   const signal = routeSignal();
   const transfer = workspace();
   $("content").innerHTML = `
-    <h1>Instruments</h1><div class="row"><a href="#Score">Edit a musical score</a><a href="#MIDI">Import local MIDI and practise</a></div>
+    <h1>Instruments</h1><p><a class="instrument-builder-link" href="#InstrumentBuilder/new">Build an instrument</a></p><div class="row"><a href="#Score">Edit a musical score</a><a href="#MIDI">Import local MIDI and practise</a></div>
     <p><a href="#InstrumentSynth">Play Synth 01</a> · <a href="#InstrumentAcid">Play Acid</a> · <a href="#InstrumentFM">Play Synth 02</a> · <a href="#InstrumentPhysical">Play physical models</a> · <a href="#InstrumentRiff">Play riff voices</a> · <a href="#InstrumentDrums">Play drums</a> · <a href="#InstrumentSampler">Play Sampler 01</a></p>
     <div class="row">
       <label>Saved patches <select id="patches"></select></label>
@@ -85,6 +85,8 @@ export function patchWorkbench() {
   const name = $<HTMLInputElement>("patch-name");
   const status = $("patch-status");
   const controls = [...editor.querySelectorAll("button"), $("recall-patch"), $("rack-saved-patch")] as HTMLButtonElement[];
+  const octave = $<HTMLSelectElement>("sample-octave");
+  octave.onchange = () => { if (draft) draft = { ...draft, auditionOctave: Number(octave.value) }; };
   const root = $<HTMLSelectElement>("patch-root");
   const pitchNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   for (let note = 36; note <= 84; note++)
@@ -114,6 +116,7 @@ export function patchWorkbench() {
     envelopeDemo.draw();
     filterDemo.draw();
     root.value = String(patch.root);
+    octave.value = String(patch.auditionOctave ?? 4);
     const recipe = grainSettingsForSource(patch.sound, patch.original);
     const reopen = $("replay-grains");
     reopen.hidden = !recipe;

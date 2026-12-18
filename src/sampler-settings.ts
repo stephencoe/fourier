@@ -43,6 +43,8 @@ export interface SamplerSettings {
   filter: { cutoff: number; resonance: number; bypass: boolean };
   polyphony: number;
   credit?: string;
+  auditionOctave?: number;
+  builderView?: "pads" | "keyboard";
 }
 
 export function samplerSettings(): SamplerSettings {
@@ -130,11 +132,23 @@ export function readSampler(value: unknown): SamplerSettings {
     }
     return zone;
   });
+  const builderView = p.builderView;
+  if (builderView !== undefined) {
+    if (builderView !== "pads" && builderView !== "keyboard") throw Error("Invalid instrument presentation.");
+    if (zones.length > 8 ||
+        new Set(zones.map(zone => zone.recording)).size !== zones.length ||
+        new Set(zones.map(zone => zone.low)).size !== zones.length ||
+        zones.some(zone => zone.low !== zone.high || zone.low < 60 || zone.low > 67))
+      throw Error("Invalid drum pad mapping.");
+  }
   const envelope = record(p.envelope);
   const filter = record(p.filter);
   if (typeof filter.bypass !== "boolean") throw Error("Invalid sampler filter.");
   return {
-    recordings, zones, polyphony: integer(p.polyphony, 1, samplerVoices),
+    recordings, zones,
+    ...(builderView !== undefined && { builderView }),
+    ...(p.auditionOctave !== undefined && { auditionOctave: integer(p.auditionOctave, 0, 9) }),
+    polyphony: integer(p.polyphony, 1, samplerVoices),
     envelope: {
       attack: number(envelope.attack, .002, 2), decay: number(envelope.decay, .002, 4),
       sustain: number(envelope.sustain, 0, 1), release: number(envelope.release, .005, 4),

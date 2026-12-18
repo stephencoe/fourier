@@ -1,3 +1,4 @@
+import { builderReturn, instrumentBuilder } from "./instrument-builder.js";
 import { samplerInstrument } from "./sampler-instrument.js";
 import { breatheStudy } from "./breathe-ui.js";
 import { riffInstrument } from "./riff-instrument.js";
@@ -36,6 +37,7 @@ const labs = {
   CircuitLab: circuitLab,
   Effects: effectsWorkbench,
   InstrumentSampler: samplerInstrument,
+  InstrumentBuilder: () => instrumentBuilder(location.hash === "#InstrumentBuilder/new"),
   InstrumentDrums: drumWorkbench,
   InstrumentFM: fmInstrument,
   InstrumentPhysical: physicalInstrument,
@@ -93,6 +95,8 @@ function render() {
     const instrument = document.createElement("section");
     instrument.className = "workbench";
     const heading = main.querySelector("h1")!;
+    const back = builderReturn(route);
+    if (back) heading.after(back);
     const playback = main.querySelector(".transport");
     if (playback) heading.after(playback);
     const panic = main.querySelector("#synth-panic");
