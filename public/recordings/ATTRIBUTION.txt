@@ -1,0 +1,48 @@
+Fourier recorded instruments
+
+Salamander Grand Piano v3 by Alexander Holm, CC BY 3.0 Unported.
+https://creativecommons.org/licenses/by/3.0/
+https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
+Electric Guitar FSBS (direct) by FreePats, CC0 1.0.
+https://github.com/freepats/electric-guitar-FSBS-direct/tree/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3
+Finger Bass YR by Andrea Biasior, edited by Roberto of FreePats, CC0 1.0.
+https://github.com/freepats/electric-bass-YR/tree/8dcb7ea9116f417273ef8c030d15e7b3aa654301
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Fourier selects and maps a subset, downmixes to mono, truncates with a 200 ms fade,
+resamples to 32 kHz and encodes MP3 at 80 kb/s.
+Maximum duration is 2.4 s piano, 2.3 s guitar or 1.8 s bass.
+
+Output | Upstream path | Git blob SHA of the original recording
+bass-A.mp3 | samples/finger/A.flac | ad16fc39c70a45768d7d9d09686be35fb7b0a913
+bass-C.mp3 | samples/finger/C.flac | 46b22703acf9212a1bb07bc5cf38d47123c7aedf
+bass-Ds.mp3 | samples/finger/D#.flac | e7f92a0eeccd6cb98310ec2d1ae29dced502d011
+bass-E.mp3 | samples/finger/E.flac | 403b9e1b056df241e51d62939173a9efea0565cc
+bass-G.mp3 | samples/finger/G.flac | 1a5a2ee0249f3eb14e0c2041cb780ea2060d1e4f
+guitar-B3_s5_01.mp3 | samples/bridge/B3_s5_01.wav | 7134c1a6f931bde89df376f21bc2b1bafa0d88ba
+guitar-B4_s6_01.mp3 | samples/bridge/B4_s6_01.wav | 49cc7d20ed62b7ac6fe15af267d343b7f74dc3cb
+guitar-B4_s6_02.mp3 | samples/bridge/B4_s6_02.wav | 67fd605230bd87c1a7e416e81c2512ff36262fcc
+guitar-D5_s6_01.mp3 | samples/bridge/D5_s6_01.wav | b0a4c2c680fec3572f936460a8248bd68233d595
+guitar-D5_s6_02.mp3 | samples/bridge/D5_s6_02.wav | acfad772883643f74e15f884fc82cc01bdb6f448
+guitar-E2_s1_01.mp3 | samples/bridge/E2_s1_01.wav | 70df123eaff4a564915110445c3a2e876a4cd3f3
+guitar-E3_s3_01.mp3 | samples/bridge/E3_s3_01.wav | 8b93671e3d8ff00d2494aa3706aa04892965972e
+guitar-E4_s6_01.mp3 | samples/bridge/E4_s6_01.wav | 0fb17365b4a2c4deea7b5fe7bdfd5c14c472894e
+guitar-G4_s6_01.mp3 | samples/bridge/G4_s6_01.wav | 2e8f20d5e97971f86d21b5f85f95fb1a1f1164b8
+guitar-G4_s6_02.mp3 | samples/bridge/G4_s6_02.wav | 439b8ac82a713ec3eb15f19b7a09e31214947eb5
+guitar-Gs5_s6_01.mp3 | samples/bridge/G#5_s6_01.wav | 5645966d7d795564b0b115a70842a8a3160873b4
+piano-A2-11.mp3 | Samples/A2v11.flac | 762733d08ea85d2bfdca56a5fdc7ce1764f640df
+piano-A2-5.mp3 | Samples/A2v5.flac | 72c9646dd84a8fbe115e77b18b37c1bc106bbe9b
+piano-C3-11.mp3 | Samples/C3v11.flac | 0a5d7bc258a0b9a69e028bafe7520fb27233c387
+piano-C3-5.mp3 | Samples/C3v5.flac | c51aef18f9b305ec9a724247be7533b0138be275
+piano-C4-11.mp3 | Samples/C4v11.flac | f1a2af385ef5112d213c77a9c55c23591f78987e
+piano-C4-5.mp3 | Samples/C4v5.flac | f2c8eaa8e01ff2b93a7f39cb1cf6280d25d74604
+piano-C5-11.mp3 | Samples/C5v11.flac | da8c7d4813749f0e338e9643dffb809a88e2bb5e
+piano-C5-5.mp3 | Samples/C5v5.flac | 8703666d2c69323e9bcfbb0d1f1aec8eeaf83c0c
+piano-C6-11.mp3 | Samples/C6v11.flac | 10c8f79e8b73962cc0edf234b1d20aae3a84a82a
+piano-C6-5.mp3 | Samples/C6v5.flac | caa2be196dd23c48208e6a69454976d47868b61e
+piano-Fs3-11.mp3 | Samples/F#3v11.flac | 54a6073b32757ce431cad41341154cc8fd1577e6
+piano-Fs3-5.mp3 | Samples/F#3v5.flac | c78aa038ba0f883efad7e8259c478222728e3964
+piano-Fs4-11.mp3 | Samples/F#4v11.flac | 948521a7594300d91f2b9a4ca08f638d5dccdf7f
+piano-Fs4-5.mp3 | Samples/F#4v5.flac | 451a1afc50c2f8f443733de815fc3b8289bee297
+piano-Fs5-11.mp3 | Samples/F#5v11.flac | f88e9b4a4cec486716bfbf14e0a59ad8ba1d7b5e
+piano-Fs5-5.mp3 | Samples/F#5v5.flac | 811a0bd746be5314f4b278ebe16a9aea83182e9a
