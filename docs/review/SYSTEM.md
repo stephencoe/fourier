@@ -50,3 +50,11 @@ My instruments reads the existing patch library. Factory cards route to the orig
 Rack uses the existing arrangement lanes as the compact overview and keeps one visible track workspace. Pattern follows the playable mapping, Sound exposes the actual voice and only supported parameter controls and workbench links, Effects contains insert and send settings, and Mix contains gain, mute and solo. Reset and Remove are icon buttons in the selected track header with accessible names and a confirmation before they discard changes. The former Patch disclosure was empty for Kick and Hi-hat because those definitions expose neither a Patch workbench nor inline parameters. They now have Sound audition with a percussion label. The editor keeps leading row labels and beat headers pinned inside the same scroll viewport. The playback cursor follows the existing scheduled steps. Rack retains the track, view and pattern bar/octave/zoom selection across route handoffs.
 
 [Comparison images and review paths](instrument-surfaces/README.md)
+
+### Contextual sound selection
+
+Open the sound picker at the point of assignment. Name the destination in the dialog title, place Record and Import above the searchable results, and provide separate Preview and Add actions. The preview button uses Play and Stop with accessible names, and the same sound colour follows an asset from its result into the assigned pad. Review captured audio with optional trim and naming, then return focus to the pad. Use a bottom sheet on narrow and short touch screens and a centred dialog on desktop.
+
+Use Pads / Keys for the performance interface selector. The choice controls how the existing instrument is played and is stored separately from its Rack sequencing mapping.
+
+[Mobile and desktop picker captures](contextual-sound-picker/README.md)
