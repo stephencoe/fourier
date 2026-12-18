@@ -1,4 +1,4 @@
-import { scorePhrase, scoreQuarterLimit, scoreTime, soundingNotes, type ScoreTiming } from "./music-score.js";
+import { scorePhrase, scoreQuarterLimit, scoreTime, soundingNotes, upperBound, type ScoreTiming } from "./music-score.js";
 import type { InstrumentState } from "./rack-instruments.js";
 
 export interface RackScoreClock extends ScoreTiming {
@@ -22,7 +22,11 @@ export function rackScoreTimeline(clock: RackScoreClock) {
   const rate = clock.speed ?? 1;
   const secondsAt = (tick: number) => map.at(tick) / rate;
   const duration = (step: number) => secondsAt(tickAt(step + 1)) - secondsAt(tickAt(step));
-  return { tickAt, stepCount, secondsAt, duration };
+  function effectStep(step: number) {
+    const tempo = clock.tempos[upperBound(clock.tempos, tickAt(step), change => change.tick) - 1];
+    return tempo.us / (4e6 * rate);
+  }
+  return { tickAt, stepCount, secondsAt, duration, effectStep };
 }
 
 export function scoreWindows(state: NonNullable<InstrumentState["score"]>, clock: RackScoreClock) {

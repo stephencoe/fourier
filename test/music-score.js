@@ -100,6 +100,14 @@ test("tempo changes affect both edges, independent of the Rack instrument, and p
   assert.deepEqual(readRack(JSON.stringify(packRack(newRack()))).tracks, newRack().tracks);
 });
 
+test("a partial score window changes the loop length while delay follows the tempo", () => {
+  const timeline = rackScoreTimeline({ ...fixture(), from: 0, to: 500, speed: 2 });
+  assert.equal(timeline.stepCount, 5);
+  assert.ok(Math.abs(timeline.duration(4) - 1 / 48) < 1e-12);
+  assert.equal(timeline.effectStep(3), .0625);
+  assert.equal(timeline.effectStep(4), .125);
+});
+
 test("MIDI preserves PPQN, meter, tempo, note edges, velocities, pedal and expression", () => {
   const original = readScore(fixture());
   const restored = scoreFromMidi(readMidi(writeMidi(original)), original.title);
