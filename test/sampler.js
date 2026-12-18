@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { packPatch, readPatch } from "../dist/patch-library.js";
 import { newRack, packRack, readRack, trackFromPatch } from "../dist/rack-session.js";
 import { readSampler, samplerSettings, samplerZone, zoneSelector } from "../dist/sampler-settings.js";
+import { createInstrument, parseRackPattern } from "../dist/rack-instruments.js";
 import { createSampler } from "../dist/sampler.js";
 
 const sample = { name: "test impulse", rate: 8000, data: Float32Array.of(0, .5, 0, -.5, 0) };
@@ -36,7 +37,7 @@ test("sampler patch and Rack round trips preserve audio and isolate mappings", (
   assert.throws(() => readSampler({ ...settings, recordings: [{ ...sample, data: [NaN] }] }));
 });
 
-test("sampler adjusts pitch, sustains a loop through note-off and steals the oldest voice", () => {
+function testAudio() {
   const sources = [];
   const param = () => ({
     setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {},
@@ -53,6 +54,11 @@ test("sampler adjusts pitch, sustains a loop through note-off and steals the old
       return source;
     },
   };
+  return { audio, node, sources };
+}
+
+test("sampler adjusts pitch, sustains a loop through note-off and steals the oldest voice", () => {
+  const { audio, node, sources } = testAudio();
   const voice = createSampler(audio, node(), { ...settings, polyphony: 1,
     zones: [{ ...settings.zones[0], start: 1, loop: { start: 2, end: 4 } }] });
   voice.noteOn("one", 72);
@@ -80,4 +86,26 @@ test("sampler recording lineage survives JSON transport", async () => {
   const patch = { version: 2, id: "whistle", name: "Whistle", instrument: "sampler", settings: sampler };
   const saved = readPatch(JSON.parse(JSON.stringify(packPatch(patch))));
   assert.deepEqual(recordingAsset(saved.settings.recordings[0]), derived);
+});
+
+
+test("Rack sampler hits share an onset and survive arrangement export and recall", () => {
+  const { audio, sources } = testAudio();
+  const patch = { version: 2, id: "kit", name: "Kitchen kit", instrument: "sampler",
+    settings: { ...settings, zones: [{ ...samplerZone(0, 5, 60), low: 60, high: 60 }, { ...samplerZone(0, 5, 61), low: 61, high: 61, start: 1 }] } };
+  const track = trackFromPatch(patch, 1);
+  const rest = " .".repeat(15);
+  track.pattern = "60+61!" + rest + " | 61" + rest;
+  const copy = trackFromPatch(patch, 2);
+  const { tracks } = readRack(JSON.stringify(packRack({ ...newRack(), tracks: [track, copy] })));
+  assert.equal(tracks[0].pattern, track.pattern);
+  assert.equal(tracks[1].pattern, copy.pattern);
+  const events = parseRackPattern("sampler", tracks[0].pattern);
+  const kit = createInstrument(audio, tracks[0], 0);
+  kit.schedule(events.slice(0, 16), 0, .25, .15);
+  assert.deepEqual(sources.map(source => source.started), [[.25, 0], [.25, 1 / 8000]]);
+  assert.equal(events[16].note, 61);
+  for (const invalid of ["60+60", "60+.", "60+99", "60+61+62+63+64+65+66+67+68"])
+    assert.throws(() => parseRackPattern("sampler", invalid + rest));
+  assert.throws(() => parseRackPattern("acid", "60+61" + rest));
 });

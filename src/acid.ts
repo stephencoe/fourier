@@ -25,13 +25,15 @@ export const acidPattern = "39! 39~ 51 . 46 39! . 42~ 44 39 . 51! 46~ 39 42 .";
 export function parseAcidPattern(text: string): AcidStep[] {
   const tokens = text.trim().split(/\s+/);
   if (tokens.length !== 16) throw new Error("Enter 16 steps.");
-  return tokens.map(token => {
-    if (token === ".") return { note: null, accent: false, slide: false };
-    const match = /^(\d{2})(!?)(~?)$/.exec(token);
-    if (!match || Number(match[1]) < 24 || Number(match[1]) > 84)
-      throw new Error("Use MIDI notes 24–84, optional ! then ~, or a dot.");
-    return { note: Number(match[1]), accent: match[2] === "!", slide: match[3] === "~" };
-  });
+  return tokens.map(parseAcidStep);
+}
+
+export function parseAcidStep(token: string): AcidStep {
+  if (token === ".") return { note: null, accent: false, slide: false };
+  const match = /^(\d{2})(!?)(~?)$/.exec(token);
+  if (!match || Number(match[1]) < 24 || Number(match[1]) > 84)
+    throw new Error("Use MIDI notes 24–84, optional ! then ~, or a dot.");
+  return { note: Number(match[1]), accent: match[2] === "!", slide: match[3] === "~" };
 }
 
 export function articulation(steps: readonly AcidStep[], index: number, patch: AcidPatch) {
