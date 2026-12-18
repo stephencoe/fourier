@@ -1,15 +1,17 @@
-import { scoreTime } from "./music-score.js";
+import { scorePhrase, scoreTime } from "./music-score.js";
 import type { NativePatch } from "./native-patch.js";
 import { scoreRack, type ScoreSelection } from "./score-player.js";
-import { createRackSession, type RackConfig } from "./rack-session.js";
+import { createRackSession } from "./rack-session.js";
 
 const renderRate = 24000;
 const matchSeconds = 6;
 
-export async function dryRms(score: ScoreSelection, patch: NativePatch) {
-  const rack = scoreRack(score, patch);
+export async function dryMetrics(score: ScoreSelection, patch: NativePatch) {
+  const phrase = scorePhrase(score.document, score.phrase);
+  const rack = scoreRack(score, patch, phrase.notes[0]?.tick ?? 0);
   const clock = rack.scoreClock!;
-  const end = Math.min(matchSeconds, scoreTime(clock).at(clock.to));
+  const time = scoreTime(clock);
+  const end = Math.min(matchSeconds, time.at(clock.to) - time.at(clock.from));
   rack.echo = false;
   const audio = new OfflineAudioContext(2, Math.max(1, Math.ceil(end * renderRate)), renderRate);
   const session = createRackSession(audio, rack, 0);
@@ -21,16 +23,25 @@ export async function dryRms(score: ScoreSelection, patch: NativePatch) {
       at += length;
     }
     const result = await audio.startRendering();
-    let power = 0;
+    let power = 0, peak = 0;
     for (let channel = 0; channel < result.numberOfChannels; channel++) {
       const data = result.getChannelData(channel);
-      for (const sample of data) power += sample * sample;
+      for (const sample of data) {
+        power += sample * sample;
+        peak = Math.max(peak, Math.abs(sample));
+      }
     }
-    return Math.sqrt(power / (result.length * result.numberOfChannels));
+    return { rms: Math.sqrt(power / (result.length * result.numberOfChannels)), peak };
   } finally { session.dispose(); }
 }
 
-export function matchGain(rack: RackConfig, level: number, target: number) {
-  if (Number.isFinite(level) && level > 1e-8 && target > 1e-8)
-    rack.tracks[0].gain *= Math.max(.03, Math.min(1, target / level));
+export function matchedMonitor(levels: readonly { rms: number; peak: number }[], index: number) {
+  const audible = levels.filter(level => level.rms > 1e-8);
+  const own = levels[index];
+  if (!audible.length || own.rms <= 1e-8) return 1;
+  const quietest = Math.min(...audible.map(level => level.rms));
+  const crest = Math.max(...audible.map(level => level.peak / level.rms));
+  // Aim for a quiet but audible comparison and leave headroom before the Rack ceiling.
+  const goal = Math.min(.009, .105 / crest, quietest * 12);
+  return goal / own.rms;
 }

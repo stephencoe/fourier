@@ -18,25 +18,25 @@ export function scoreRack(score: ScoreSelection, patch: NativePatch, from = 0, t
   return rack;
 }
 
-export function playScore(rack: RackConfig, onTick: (tick: number) => void, loop = true, onEnd = () => {}) {
+export function playScore(rack: RackConfig, onTick: (tick: number) => void,
+  { loop = true, onEnd = () => {}, monitor = 1 } = {}) {
   const audio = context();
   const clock = rack.scoreClock!;
   const timing = scoreTime(clock);
   const offset = timing.at(clock.from);
   const speed = clock.speed ?? 1;
-  let start = Infinity, queued = Infinity, frame = 0, stopped = false;
-  const player = startRack(audio, rack, (step, at) => { if (!step) queued = at; }, loop);
+  let start = Infinity, frame = 0, stopped = false;
+  const queued: number[] = [];
+  const player = startRack(audio, rack, (step, at) => { if (!step) queued.push(at); }, loop, monitor);
   function stop() {
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(frame);
+    queued.length = 0;
     player.dispose();
   }
   function draw() {
-    if (queued <= audio.currentTime) {
-      start = queued;
-      queued = Infinity;
-    }
+    while (queued.length && queued[0] <= audio.currentTime) start = queued.shift()!;
     const tick = timing.tick(offset + (audio.currentTime - start) * speed);
     if (!loop && tick >= clock.to) {
       onTick(clock.to);

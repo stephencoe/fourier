@@ -30,5 +30,5 @@
       ]
     }
   ],
-  "sections": []
+  "sections": [{ "name": "Night Glass build", "phrase": "phrase", "repeat": 4 }]
 }

@@ -493,3 +493,22 @@ performance, production and arrangement are independently selectable.
 The arrangement keeps the original backing and can take an edited or
 imported lead. That pairing is a listening tool and still calls for
 review of rhythmic and harmonic fit in #83.
+
+## Reference audit · #47, #89, #90 and #113
+
+The linked catalogue estimates help identify a mix and starting tempo.
+They leave the melodic contour, tonic, articulation and studio settings
+open. After the Rain's original D-minor-like backing stays available.
+The original touch-and-pedal exercise brings out the difference between
+key-up and pedal-up on the same opening notes. Use the licensed Dream
+Version and a local practice transcription to compare the melody and
+register before reviewing the arrangement. The owner's F minor /
+A-flat major hypothesis remains open.
+
+The dry algorithm now measures stereo RMS and peak before matching the
+audition through Rack's bounded monitor. Six candidates have raw RMS
+below .002 on the bundled phrases. The shared target is at most .009 RMS
+with a .105 peak budget in the measured window. The peak bound and an
+unequal input level are covered by tests. Confirm the perceived attack
+and level by ear. Matching the reference recording remains a separate
+listening decision under #83.

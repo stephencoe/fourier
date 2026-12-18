@@ -6,14 +6,14 @@ import { defaultDelay, type EffectSettings } from "./effects.js";
 import { room } from "./room.js";
 import { physicalPresets } from "./physical.js";
 import { fmPresets } from "./fm.js";
-import { presetPatch } from "./synth-presets.js";
+import { startingPatch } from "./synth.js";
 import { localScores, saveLocalScore } from "./score-library.js";
 import { playScore, scoreRack, type ScoreSelection } from "./score-player.js";
 import { scorePractice } from "./score-practice.js";
 import { routeSignal } from "./ui.js";
 
 export function scoreAuditionPatches(): NativePatch[] {
-  const clean = presetPatch(0);
+  const clean = startingPatch();
   clean.oscillators[0].wave = "sine";
   clean.oscillators[1].level = 0;
   clean.filter.bypass = true;
