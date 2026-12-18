@@ -47,10 +47,13 @@ export function articulation(steps: readonly AcidStep[], index: number, patch: A
 
 export const acidDecayTime = (decay: number, accent: boolean) => decay * (accent ? 0.27 : 0.4);
 
-export function driveCurve(amount: number, ceiling = 0.62) {
+export function driveCurve(amount: number, ceiling = 0.62, bias = 0) {
+  // Subtract the static offset so a silent input still maps to zero.
+  // Normalizing by the larger excursion keeps both peaks within the ceiling.
+  const offset = Math.tanh(bias);
   return Float32Array.from({ length: 1025 }, (_, i) => {
     const input = i / 512 - 1;
-    return Math.tanh(input * amount) * ceiling;
+    return (Math.tanh(input * amount + bias) - offset) * ceiling / (1 + Math.abs(offset));
   });
 }
 

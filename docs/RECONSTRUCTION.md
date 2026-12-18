@@ -131,3 +131,35 @@ On the shared reconstruction page, listen to A (Hammer and strings) and B (Glass
 On the linked mix, find the exposed piano near the opening and listen for attack, the way individual notes ring, and how soft and accented notes differ. When kick and bass enter, note whether the piano stays distinct. Use the same listening level for both Fourier candidates, then compare the four-bar phrase with the room and echo stage on. Record the passage, listening conditions and differences in #83. Fidelity is a human listening decision.
 
 After the Rain starts with the piano and adds two overlapping atmospheric pad voices, offbeat bass and a straight dance rhythm. The final stage brings in the piano and pad room inserts and a shared dotted-eighth delay. The original lead accents are shared by the Rack and reconstruction phrase. Guided performance can play the phrase, cue keys at a selected tempo, or wait for correct keys while stopped. The local MIDI link opens the existing Standard MIDI File importer with both candidate voices. The original MIDI file is retained on the learner’s device.
+
+## 005 · Breathe
+
+Open **Reconstructions → 005 · Breathe**. Follow the short guitar-like sound in the opening of the 5:36 album recording on *The Fat of the Land*, then listen for the same attack and decay inside the groove. Spotify identifies this specific version and reports about 130 BPM. The study deliberately uses a 120 BPM test phrase with two pick strengths, a longer gate and a register change. [Album recording](https://open.spotify.com/track/0Ja4hLKiUSw01E01pJ1yGr)
+
+### Production evidence and hypotheses
+
+The released mix is the reference for the scratch at onset, the pitched rasp that follows it, and how the note ends. A guitar-like attack can come from the excitation, from a transient printed into a sample, or from the spectrum opening briefly at onset. A comb-like or metallic quality can come from a string and body, from stiff partials moved together in a sampler, or from inharmonic oscillator sidebands. These are experimental interpretations of the audible target. The mix alone cannot establish the guitar or sample source, performer, take, sampler settings, pitch edits, amplifier, or effect order.
+
+The catalogue provides recording identity and duration. It does not provide a riff-specific production credit or isolated stem. The Cloud network excludes the external production sources needed to corroborate those details. Treat the often-discussed sample attributions for nearby metallic effects and percussion as separate questions from the source of the pitched riff. A useful next evidence checkpoint is a contemporary producer or performer account that explicitly identifies the riff and distinguishes studio recording from live reproduction. [Album recording](https://open.spotify.com/track/0Ja4hLKiUSw01E01pJ1yGr) · [Community sample-index lead](https://www.whosampled.com/The-Prodigy/Breathe/)
+
+| Candidate | Dry source | Variation to listen for |
+| --- | --- | --- |
+| A · Picked wire | Pick excitation into the existing fractional-delay string with loop damping, elastic attack pitch and a fixed body resonance | Change pick position to move harmonic nulls, then change body frequency without retuning the note. Pick brightness responds to velocity. |
+| B · Resampled scrape | A deterministic original one-shot with stretched string partials and a seeded pick scrape, printed at A3 and 24 kHz. Key tracking and pitch offset change playback rate. | Raise the start offset to lose the scrape. Play up an octave to hear the transient and decay get shorter as the whole sound moves up. The attack bend runs separately in cents. |
+| C · Inharmonic FM | Sine modulator driving a triangle carrier at audio rate with a 1.73 ratio and velocity-dependent modulation depth | Reduce index toward zero to hear the carrier. Compare ratios near an integer and the default for sideband spacing, then change the FM decay to concentrate the roughness toward the attack. |
+
+Each patch has an independently editable input high-pass, biased saturator, DC blocker and output low-pass. The waveshaper uses 4× oversampling. Dry bypasses that processing and retains the source architecture, including A's body resonance. The phrase has no ambience or accompanying parts.
+
+### Audition and handoffs
+
+In **Timbre**, play A, B or C dry. In **Production**, select a candidate and compare its dry and processed takes. **Score** shows the shared phrase, and **Performance** compares written and uniform velocity with guided practice. The six mono takes use identical note pitches, onsets, velocities and durations from the shared Score and Rack scheduler. The comparison renders at 48 kHz, measures RMS and peak over the same fixed window including rests, then applies one scalar per take toward a shared quiet target of at most 0.009 RMS and 0.105 peak. RMS controls a level bias. Perceived loudness may still differ with bandwidth and transients.
+
+Open **Edit lead patch** for the keyboard and editable components. Save a native patch or apply the changes to the listening candidate. In **Arrangement**, **Open in Rack** carries the score and current patch, including bypass, into one editable lane. In **Timbre** or **Production**, **Inspect in Microscope** hands off the rendered take. A processed handoff also carries its matched dry render as the source in the workspace history.
+
+### Listening acceptance
+
+1. Compare dry A/B/C for attack length, pitch centre, and the contrast between the soft and hard strikes.
+2. Repeat processed at the same monitor level. Compare the bite and metallic ring against the record's opening, then check whether the ringing tail masks the next attack.
+3. Listen again with the groove in the reference. Record which candidate best matches the perceived register, transient, sustained grit and note cutoff. Log the recording version, passage, device and settings in [#83](https://github.com/stephencoe/fourier/issues/83).
+
+A fixed recording cannot recover a cleaner attack than the one printed into it. The physical model uses one string and a single body peak, with a finite pre-render and simplified damping. The FM path can alias at extreme ratios and high keys. Waveshaper oversampling reduces aliasing from clipping downstream of the carrier. Perceived resemblance and the best candidate remain open for human review.
