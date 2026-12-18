@@ -1,3 +1,4 @@
+import { icon, instrumentAudition, instrumentIdentity } from "./instrument-surface.js";
 import { rackScoreClock } from "./rack-score.js";
 import { openScore } from "./score-workbench.js";
 import { scoreRack, type ScoreSelection } from "./score-player.js";
@@ -11,7 +12,7 @@ import { physicalDefault } from "./physical.js";
 import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
-import { patternEditor } from "./pattern-editor.js";
+import { patternEditor, type PatternView } from "./pattern-editor.js";
 import { downloadJSON, type EditablePatch } from "./patch-library.js";
 import { openPatch } from "./patch-ui.js";
 import { articulation } from "./acid.js";
@@ -21,7 +22,7 @@ import { inserts } from "./rack-effects.js";
 import { arrangementStep, audibleTracks, canAddInstrument, copyRack, copyRackTrack, fitsRackAudio, newRack, packRack, rackFileLimit, rackFromReconstruction, readRack, startRack, trackFromPatch } from "./rack-session.js";
 import { acidParameters, instrumentState, instruments, parseRackPattern, synthParameters, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import type { Reconstruction } from "./reconstruction.js";
-import { $, context, labels, onRouteExit, routeSignal, slider, transport } from "./ui.js";
+import { $, context, labels, onRouteExit, chart, plot, routeSignal, slider } from "./ui.js";
 
 let transfer: { source: Reconstruction; buildUp: boolean } | undefined;
 
@@ -70,7 +71,7 @@ export function takeRackEffect() {
 
 export function rackEffectTargets() {
   return (savedRack ?? newRack()).tracks.map(track => ({
-    id: track.id, name: `${track.patch?.name ?? track.native?.name ?? instruments[track.type].name} ${track.id}`,
+    id: track.id, name: `${track.patch?.name ?? track.native?.name ?? instruments[track.type].name}`,
   }));
 }
 
@@ -89,7 +90,9 @@ export function applyRackEffect(id: number, settings: EffectSettings, bypass: bo
 
 let resetRack: ReturnType<typeof newRack> | undefined;
 let pendingPatch: { patch: EditablePatch; pattern?: string; bpm?: number; openPattern?: boolean } | undefined;
-let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; scroll: number } | undefined;
+const rackViews = { pattern: "Pattern", sound: "Sound", effects: "Effects", mix: "Mix" } as const;
+type RackView = keyof typeof rackViews;
+let view: { patternViews?: Map<number, PatternView>; panel?: RackView; selected?: number; zoom: number; curves: boolean; follow: boolean; scroll: number } | undefined;
 
 export function addPatchToRack(patch: EditablePatch, pattern?: string, bpm?: number, openPattern = false) {
   const tracks = savedRack?.tracks ?? (openPattern ? [] : newRack().tracks);
@@ -136,49 +139,65 @@ export function rackWorkbench() {
   const root = $("content");
   root.innerHTML = `
     <h1>Rack</h1>
-    ${transport}
+    <div class="rack-transport">
+    <div class="row transport" role="group" aria-label="Playback">
+      <button id="play" aria-label="Play" title="Play">${icon("play")}</button>
+      <button id="stop" aria-label="Stop" title="Stop">${icon("stop")}</button>
+      <span role="status" id="status"></span>
+    </div>
     <div class="row rack-tools">
       ${slider("rack-tempo", "Tempo (BPM)", 60, 180, config.bpm)}
     </div>
     <p id="rack-score-clock" hidden>Tempo, meter and loop follow the score.</p>
+    <p id="rack-position" aria-label="Playback position">Stopped</p>
+    </div>
     <section aria-labelledby="rack-arrangement-title">
-      <h2 id="rack-arrangement-title">Arrangement</h2>
-      <div class="row rack-tools">
-        <label>Loop <select id="rack-bars">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join("")}</select> bars</label>
-        <label id="rack-stage-label" hidden>Build-up stage <select id="rack-stage">
-        </select></label>
+      <div class="surface-heading rack-arrangement-heading"><h2 id="rack-arrangement-title">Arrangement</h2>
+      <details class="rack-library"><summary>Arrangement library and display</summary>
+      <div class="row">
         <label>Library <select id="library-rack">${Object.entries(arrangements).map(([id,a]) => `<option value="${id}">${a.name}</option>`).join("")}</select></label>
         <button id="audition-rack">Listen before loading</button>
         <button id="rack-demo">Load arrangement</button>
       </div>
-      <div class="row">
-        <p id="rack-preview"></p></div><div class="row"><label>Zoom <select id="zoom"><option>Overview</option><option selected>Patterns</option><option>Bar</option><option>Track</option></select></label>
+      <p id="rack-preview"></p>
+      <label><input type="checkbox" id="curves"> Show automation curves</label>
+      </details></div>
+      <div class="surface-toolbar">
+        <label>Loop <select id="rack-bars">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join("")}</select> bars</label>
+        <label id="rack-stage-label" hidden>Build-up stage <select id="rack-stage">
+        </select></label>
+        <label>Zoom <select id="zoom"><option>Beats</option><option selected>Fit</option><option>Bar</option><option>Track</option></select></label>
         <label><input type="checkbox" id="follow"> Follow</label>
-        <label><input type="checkbox" id="curves"> Automation</label>
       </div>
-      <p id="rack-position" aria-label="Playback position">Stopped</p>
       <div id="rack-arrangement" tabindex="0" role="region" aria-label="Arrangement lanes"></div>
     </section>
-    <details>
-      <summary>Signal routing</summary>
-      <p>Instrument → insert → channel gain and mute/solo → mix → output ceiling.</p>
-      <p>Sidechain listens to Kick lanes before level and mute. Post-gain sends → shared dotted-eighth delay → mix. Delay feedback is fixed at 27%.</p>
-      <label><input id="rack-echo" type="checkbox"> Shared delay enabled</label>
-    </details>
-    <h2>Mixer</h2>
-    <div class="row rack-tools">
+    <div class="row rack-tools rack-add">
       <label>Instrument <select id="rack-type">${Object.entries(instruments).filter(([type]) => type !== "sample-patch" && type !== "sampler").map(([type, definition]) =>
         `<option value="${type}">${definition.name}</option>`).join("")}</select></label>
-      <button id="rack-add">Add instrument</button><a href="#Instruments">Choose a library patch</a>
+      <button id="rack-add">${icon("plus")} Add track</button><a href="#Instruments">Instrument library</a>
     </div>
-    <div id="rack-tracks"></div>
+    <section class="rack-workspace" aria-labelledby="rack-track-title">
+      <h2 id="rack-track-title"></h2>
+      <div id="rack-views" class="surface-segments" role="group" aria-label="Track view">
+        ${Object.entries(rackViews).map(([id, name]) =>
+          `<button data-rack-view="${id}">${icon(({ pattern: "pattern", sound: "wave", effects: "effects", mix: "mix" } as const)[id as RackView])} ${name}</button>`).join("")}
+      </div>
+      <div id="rack-tracks"></div>
+      <p id="rack-empty">Add an instrument to start a track.</p>
+      <details id="rack-routing" hidden>
+        <summary>Signal routing</summary>
+        <p>Instrument → insert → gain and mute/solo → mix → output ceiling.</p>
+        <p>Sidechain listens to Kick lanes before level and mute. Post-gain sends feed the shared dotted-eighth delay with 27% feedback.</p>
+        <label><input id="rack-echo" type="checkbox"> Shared delay enabled</label>
+      </details>
+    </section>
+    <details class="rack-files"><summary>Arrangement files</summary>
     <div class="row rack-tools">
       <button id="rack-reset">Reset Rack</button>
       <button id="rack-export">Download arrangement</button>
       <small id="rack-assets" hidden>Download includes sample audio and its original.</small>
       <label>Load arrangement <input id="rack-import" type="file" accept=".json,application/json"></label>
-      <span id="rack-message" role="status"></span>
-    </div>`;
+    </div></details><p id="rack-message" role="status"></p>`;
 
   const tracks = $("rack-tracks");
   const status = $("status");
@@ -194,6 +213,16 @@ export function rackWorkbench() {
   const zoom = $<HTMLSelectElement>("zoom");
   const curves = $<HTMLInputElement>("curves");
   let selected = view?.selected ?? config.tracks[0]?.id;
+  let panel: RackView = view?.panel ?? "pattern";
+  const patternViews = view?.patternViews ?? new Map<number, PatternView>();
+  const auditionSound = instrumentAudition();
+  const viewButtons = [...$("rack-views").querySelectorAll<HTMLButtonElement>("button")];
+  for (const button of viewButtons) button.onclick = () => {
+    auditionSound.stop();
+    panel = button.dataset.rackView as RackView;
+    showWorkspace();
+    paintPlayhead();
+  };
   const follow = $<HTMLInputElement>("follow");
   if (view) {
     zoom.selectedIndex = view.zoom;
@@ -205,7 +234,6 @@ export function rackWorkbench() {
     while (config.tracks.some(track => track.id === nextId)) nextId++;
     return nextId++;
   }
-  let openedPattern: number | undefined;
   if (pendingPatch) {
     const { patch, pattern, bpm, openPattern } = pendingPatch;
     const track = trackFromPatch(patch, allocateTrackId());
@@ -216,15 +244,16 @@ export function rackWorkbench() {
     if (!savedRack && bpm !== undefined) config.bpm = bpm;
     config.tracks.push(track);
     selected = track.id;
-    if (openPattern) openedPattern = track.id;
+    panel = openPattern ? "pattern" : "sound";
     message.textContent = openPattern ? "Beat ready. Press Play or change the steps in Pattern."
       : "Patch added. Press Play to hear it in the arrangement.";
     pendingPatch = undefined;
   }
   function trackName(track: InstrumentState) {
-    return `${track.patch?.name ?? track.native?.name ?? instruments[track.type].name} ${track.id}`;
+    return `${track.patch?.name ?? track.native?.name ?? instruments[track.type].name}`;
   }
   function select(id: number) {
+    auditionSound.stop();
     selected = id;
     renderArrangement();
   }
@@ -278,21 +307,36 @@ export function rackWorkbench() {
       position.textContent = mark ? `Bar ${mark.bar} · Beat ${mark.beat}` :
         grid ? `Beat ${(currentStep / 4 + 1).toFixed(2)}` : `Bar ${Math.floor(currentStep / 16) + 1} · Beat ${Math.floor(currentStep % 16 / 4) + 1}`;
     }
+    const selectedPattern = tracks.querySelector<HTMLElement>(".rack-track:not([hidden]) [data-pattern-editor]");
+    if (selectedPattern) {
+      selectedPattern.dataset.playStep = String(config.scoreClock || currentStep < 0 ? -1 :
+        currentStep % (16 * Number(selectedPattern.querySelector<HTMLSelectElement>("[data-length]")?.value ?? 1)));
+      selectedPattern.dispatchEvent(new Event("pattern-playhead"));
+    }
     for (const lane of timeline.querySelectorAll(".rack-events")) {
       const now = [...lane.children].find(cell => (cell as HTMLElement).dataset.step === String(currentStep));
       lane.classList.toggle("rack-onset", Boolean(now) && !lane.classList.contains("rack-silent"));
     }
   }
 
+  function showWorkspace() {
+    const track = config.tracks.find(track => track.id === selected);
+    $("rack-track-title").textContent = track ? trackName(track) : "Tracks";
+    $("rack-empty").hidden = !!track;
+    $("rack-views").hidden = !track;
+    $("rack-routing").hidden = !track || panel !== "effects";
+    for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.rackView === panel));
+    for (const card of tracks.querySelectorAll<HTMLElement>(".rack-track")) {
+      card.hidden = Number(card.dataset.id) !== selected;
+      for (const region of card.querySelectorAll<HTMLElement>("[data-rack-panel]")) region.hidden = region.dataset.rackPanel !== panel;
+    }
+  }
+
   function renderArrangement() {
     if (!config.tracks.some(track => track.id === selected)) selected = config.tracks[0]?.id;
-    for (const card of tracks.querySelectorAll<HTMLElement>(".rack-track")) {
-      const current = Number(card.dataset.id) === selected;
-      card.querySelector("[name=select]")!.setAttribute("aria-pressed", String(current));
-      card.querySelector<HTMLElement>(".inspector")!.hidden = !current;
-    }
+    showWorkspace();
     const level = zoom.selectedIndex;
-    timeline.style.setProperty("--measure", ["0px","12rem","max(22rem, 75vw)","52rem"][level]);
+    timeline.style.setProperty("--measure", ["0px","0px","max(22rem, 75vw)","52rem"][level]);
     const active = new Set(audibleTracks(config.tracks, config.stage).filter(track => track.gain > 0));
     const grid = scoreGridView = arrangementGrid();
     timeline.classList.toggle("rack-score-timeline", !!grid);
@@ -312,21 +356,27 @@ export function rackWorkbench() {
         ? sampler.zones.map(zone => [zone.low, sampler.recordings[zone.recording].name]) : []);
       const lane = document.createElement("div");
       lane.className = "rack-lane";
+      const identity = identityFor(track);
+      lane.dataset.family = identity.family;
       const enabled = active.has(track);
       lane.innerHTML = `<span><small>${enabled ? "On" : "Silent"}${config.buildUp ? " · " + track.layer : ""}</small></span>
         <div class="rack-events ${enabled ? "" : "rack-silent"}"></div>`;
       lane.lastElementChild!.setAttribute("aria-label", trackName(track) + " pattern");
       const focus = level === 3 && selected === track.id;
       const label = document.createElement("button");
-      label.append(trackName(track), lane.firstElementChild!.firstElementChild!);
+      label.innerHTML = icon(identity.glyph);
+      const words = document.createElement("span");
+      words.append(trackName(track), lane.firstElementChild!.firstElementChild!);
+      label.append(words);
       label.setAttribute("aria-pressed", String(selected === track.id));
+      label.setAttribute("aria-label", `${trackName(track)}, track ${track.id}`);
       label.onclick = () => {
         select(track.id);
         timeline.querySelectorAll("button")[config.tracks.indexOf(track)].focus({ preventScroll: true });
       };
       lane.firstElementChild!.replaceWith(label);
       const cells = lane.lastElementChild as HTMLElement;
-      cells.style.height = focus ? "7rem" : "2.8rem";
+      cells.style.height = focus ? "5rem" : "2.5rem";
       if (track.score || grid) {
         const part = track.score;
         const ppq = grid?.ppq ?? 4;
@@ -432,7 +482,7 @@ export function rackWorkbench() {
       changed = true;
     }
     if (changed) paintPlayhead();
-    for (const meter of tracks.querySelectorAll("meter")) {
+    for (const meter of tracks.querySelectorAll<HTMLMeterElement>(".rack-track:not([hidden]) [data-rack-panel=mix]:not([hidden]) meter")) {
       const analyser = player?.meter(Number(meter.dataset.track));
       if (!analyser) continue;
       analyser.getFloatTimeDomainData(samples);
@@ -441,25 +491,34 @@ export function rackWorkbench() {
     frame = requestAnimationFrame(() => monitor(audio));
   }
 
+  function identityFor(track: InstrumentState) {
+    return instrumentIdentity(track.type, track.native?.instrument === "sampler" && track.native.settings.builderView === "pads");
+  }
+
   function renderTrack(track: InstrumentState) {
     const definition = instruments[track.type];
     const automation = definition.parameters.filter(parameter =>
       "min" in parameter && automationTargets.some(target => target === parameter.id));
     const card = document.createElement("fieldset");
-    card.className = "synth-section rack-track";
+    card.className = "rack-track";
+    card.dataset.family = identityFor(track).family;
     card.dataset.id = String(track.id);
     card.innerHTML = `
 
+      <div data-rack-panel="mix">
       <div class="row rack-mix">
-        <button name="select"></button>
         <meter aria-label="Channel peak" data-track="${track.id}" max="0.24"></meter>
         ${slider(`rack-gain-${track.id}`, "Gain", 0, 1, track.gain, 0.01)}
         <label><input name="mute" type="checkbox" ${track.mute ? "checked" : ""}> Mute</label>
         <label><input name="solo" type="checkbox" ${track.solo ? "checked" : ""}> Solo</label>
       </div>
-      <div class="inspector">
-      <details>
-        <summary>Patch</summary>
+      <details><summary>Manage track</summary>
+        <button name="reset">Reset instrument</button><button name="remove">Remove track</button>
+      </details></div>
+      <div data-rack-panel="sound">
+        <div class="row"><button name="audition-sound">${icon("play")} Audition sound</button>
+        <small>${identityFor(track).mapping}</small></div>
+        ${hasWave(track) ? chart(`rack-wave-${track.id}`, "Sample waveform") : ""}
         ${track.patch ? '<button name="source">Open sample in Instruments</button>' : ""}
         ${track.type === "synth" || track.type === "acid" || track.type === "fm" || track.type === "drums" || track.type === "physical" || track.type === "sampler" || track.type === "riff" ? '<button name="workbench">Open in Instruments</button>' : ""}
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
@@ -471,17 +530,16 @@ export function rackWorkbench() {
           return slider(id, parameter.label, parameter.min, parameter.max, current, parameter.step)
             .replace("<input ", `<input data-param="${parameter.id}" `);
         }).join("")}</div>
-      </details><details ${track.score ? 'hidden' : openedPattern === track.id ? 'open' : ''}><summary>Pattern</summary>
-        <div data-pattern-editor></div><details><summary>Precise pattern text</summary>
+      </div><div data-rack-panel="pattern">
+        <div ${track.score ? "hidden" : ""}><div data-pattern-editor></div><details><summary>Precise pattern text</summary>
         <label>${track.type === "drums" ? "Drum masks (00–FF), append ! for Accent" : definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
           <textarea name="pattern" rows="2" maxlength="512"></textarea></label>
         ${track.type === "acid" ? "<small>Append ! for accent or ~ for slide.</small>" : ""}
         <small>16 steps per bar. Separate bars with |.</small>
         <small class="rack-error" aria-live="polite"></small>
-      </details></details>
+      </details></div>
       ${track.score ? '<p class="rack-score-label"></p><button name="score-editor">Edit or practise score</button>' : ''}
-      <details>
-        <summary>Effects</summary>
+      </div><div data-rack-panel="effects">
         <div class="row rack-tools">
           <label>Insert <select name="insert">${inserts.map(insert =>
             `<option ${insert === track.insert ? "selected" : ""}>${insert}</option>`).join("")}</select></label>
@@ -490,7 +548,6 @@ export function rackWorkbench() {
           <label><input name="bypass" type="checkbox" ${track.bypass ? "checked" : ""}> Bypass insert</label>
           ${slider(`rack-send-${track.id}`, "Shared delay send", 0, 1, track.send, 0.01)}
         </div>
-      </details>
       ${automation.length ? `<details>
         <summary>Automation</summary>
         <p>Enter beat:value pairs in order, for example 1:300 5:900. Beats 1, 5, 9 and 13 start bars. Clear the points to use the patch setting.</p>
@@ -503,9 +560,6 @@ export function rackWorkbench() {
           <small class="rack-error" aria-live="polite"></small>
         </fieldset>`).join("")}
       </details>` : ""}
-      <details><summary>Manage instrument</summary>
-        <button name="reset">Reset instrument</button><button name="remove">Remove</button>
-      </details>
       </div>`;
     if (track.score) {
       card.querySelector(".rack-score-label")!.textContent = "Score · " + scorePhrase(track.score.document, track.score.phrase).name;
@@ -516,9 +570,11 @@ export function rackWorkbench() {
         });
       };
     }
-    const selectButton = card.querySelector<HTMLButtonElement>("[name=select]")!;
-    selectButton.textContent = trackName(track);
-    selectButton.onclick = () => select(track.id);
+    const preview = card.querySelector<HTMLButtonElement>("[name=audition-sound]")!;
+    preview.onclick = () => {
+      if (player || audition) stop();
+      void auditionSound.play(track).catch(error => { message.textContent = (error as Error).message; });
+    };
     const source = card.querySelector<HTMLButtonElement>("[name=source]");
     if (source) source.onclick = () => {
       const patch = track.patch!;
@@ -563,12 +619,14 @@ export function rackWorkbench() {
     const error = card.querySelector(".rack-error")!;
     pattern.value = track.pattern;
     const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
-    const padRows = sampler?.builderView ? [...sampler.zones].sort((a, b) => a.low - b.low)
+    const padRows = sampler?.builderView === "pads" && sampler.zones.length ? [...sampler.zones].sort((a, b) => a.low - b.low)
       .map(zone => ({ note: zone.low, name: sampler.recordings[zone.recording].name })) : undefined;
+    const patternView = patternViews.get(track.id) ?? {};
+    patternViews.set(track.id, patternView);
     const refreshPattern = patternEditor(card.querySelector("[data-pattern-editor]")!, track.type, track.pattern, text => {
       pattern.value = text;
       pattern.dispatchEvent(new Event("input", { bubbles: true }));
-    }, false, padRows);
+    }, false, padRows, patternView);
     for (const editor of card.querySelectorAll<HTMLElement>("[data-automation]")) {
       const id = editor.dataset.automation as keyof typeof track.automation;
       const parameter = automation.find(item => item.id === id)!;
@@ -639,18 +697,22 @@ export function rackWorkbench() {
         return;
       }
       Object.assign(track, replacementState);
+      auditionSound.stop();
       player?.reset(track.id);
       const replacement = renderTrack(track);
       replacement.querySelectorAll("details").forEach((details, index) => {
         details.open = card.querySelectorAll("details")[index].open;
       });
       card.replaceWith(replacement);
+      drawWave(track);
       renderArrangement();
       replacement.querySelector<HTMLButtonElement>("[name=reset]")!.focus();
       labels();
     };
     card.querySelector<HTMLButtonElement>("[name=remove]")!.onclick = () => {
+      auditionSound.stop();
       config.tracks.splice(config.tracks.indexOf(track), 1);
+      patternViews.delete(track.id);
       player?.sync();
       card.remove();
       renderArrangement();
@@ -660,8 +722,23 @@ export function rackWorkbench() {
     return card;
   }
 
+  function hasWave(track: InstrumentState) {
+    return track.patch || (track.native?.instrument === "sampler" && track.native.settings.zones.length > 0);
+  }
+
+  function drawWave(track: InstrumentState) {
+    let audio = track.patch?.sound.data;
+    if (track.native?.instrument === "sampler") {
+      const { zones, recordings } = track.native.settings;
+      const zone = zones[0];
+      if (zone) audio = recordings[zone.recording].data.subarray(zone.start, zone.end);
+    }
+    if (audio) plot(`rack-wave-${track.id}`, audio);
+  }
+
   function render() {
     tracks.replaceChildren(...config.tracks.map(renderTrack));
+    config.tracks.forEach(drawWave);
     $<HTMLInputElement>("rack-tempo").value = String(config.bpm);
     updateAdd();
     loopLength.value = String(config.bars);
@@ -685,6 +762,7 @@ export function rackWorkbench() {
   }
   let audition: ReturnType<typeof startRack> | undefined;
   function stop() {
+    auditionSound.stop();
     audition?.dispose();
     audition = undefined;
     player?.dispose();
@@ -703,6 +781,7 @@ export function rackWorkbench() {
   };
   const library = $<HTMLSelectElement>("library-rack");
   function preview() {
+    auditionSound.stop();
     if (audition) stop();
     const example = arrangement(library.value);
     $<HTMLButtonElement>("audition-rack").disabled = !example.tracks.length;
@@ -726,6 +805,7 @@ export function rackWorkbench() {
     importRequest++;
     stop();
     Object.assign(config, arrangement(library.value));
+    patternViews.clear();
     initial = copyRack(config);
     nextId = Math.max(0,...config.tracks.map(t => t.id))+1;
     render();
@@ -750,6 +830,7 @@ export function rackWorkbench() {
     player?.sync();
     selected = track.id;
     tracks.append(renderTrack(track));
+    panel = "pattern";
     renderArrangement();
     updateAdd();
     if (add.disabled) type.focus();
@@ -761,6 +842,7 @@ export function rackWorkbench() {
   };
   $("play").onclick = () => {
     if (player) return;
+    auditionSound.stop();
     if (audition) stop();
     const audio = context();
     const resumed = audio.resume();
@@ -780,6 +862,7 @@ export function rackWorkbench() {
     importRequest++;
     stop();
     Object.assign(config, copyRack(initial));
+    patternViews.clear();
     nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
     message.textContent = "";
     render();
@@ -799,6 +882,7 @@ export function rackWorkbench() {
       if (!confirm("Replace Rack and discard unsaved changes?")) return;
       stop();
       Object.assign(config, next);
+      patternViews.clear();
       initial = copyRack(config);
       nextId = Math.max(0, ...config.tracks.map(track => track.id)) + 1;
       render();
@@ -811,7 +895,7 @@ export function rackWorkbench() {
   onRouteExit(() => {
     savedRack = config;
     resetRack = initial;
-    view = { selected, zoom: zoom.selectedIndex, curves: curves.checked, follow: follow.checked, scroll: timeline.scrollLeft };
+    view = { selected, panel, patternViews, zoom: zoom.selectedIndex, curves: curves.checked, follow: follow.checked, scroll: timeline.scrollLeft };
   });
   window.addEventListener("pagehide", stop, { signal });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });

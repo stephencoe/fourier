@@ -1,3 +1,4 @@
+import { icon } from "./instrument-surface.js";
 import { drumNames } from "./drum-kit.js";
 import type { AcidStep } from "./acid.js";
 import { instruments, parseRackPattern, type InstrumentType } from "./rack-instruments.js";
@@ -19,19 +20,27 @@ function serialize(type: InstrumentType, steps: AcidStep[]) {
   return bars.join(" | ");
 }
 
-export function patternEditor(element: HTMLElement, type: InstrumentType, initial: string, change: (text: string) => void, oneBar = false, padRows?: ReadonlyArray<{ note: number; name: string }>) {
+export interface PatternView {
+  bar?: number;
+  octave?: number;
+  zoom?: string;
+}
+
+export function patternEditor(element: HTMLElement, type: InstrumentType, initial: string, change: (text: string) => void, oneBar = false, padRows?: ReadonlyArray<{ note: number; name: string }>, rack?: PatternView) {
   const { pitched } = instruments[type];
   const acid = type === "acid";
   const drums = type === "drums";
   let steps = parseRackPattern(type, initial);
-  let bar = 0;
+  let bar = Math.min(rack?.bar ?? 0, steps.length / 16 - 1);
   let selected = 0;
   let octave = Math.floor((steps.find(step => step.note !== null)?.note ?? 60) / 12) - 1;
-  octave = Math.min(6, octave);
+  octave = rack?.octave ?? Math.min(6, octave);
+  if (rack) element.classList.add("rack-pattern");
   element.innerHTML = `
     <div class="row">
       ${oneBar ? "" : '<label>Pattern length <select data-length><option>1</option><option>2</option><option>3</option><option>4</option></select> bars</label><label>Edit bar <select data-bar></select></label>'}
-      ${pitched && !padRows ? `<label>Piano roll octave <select data-octave>${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join("")}</select></label>` : ""}
+      ${pitched && !padRows ? `<label>Octave <select data-octave>${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join("")}</select></label>` : ""}
+      ${rack ? '<label>Grid zoom <select data-grid-zoom><option value="fit">Fit bar</option><option value="step" selected>Steps</option><option value="wide">Wide</option></select></label>' : ""}
     </div>
     <div class="pattern-scroll" tabindex="0" aria-label="Pattern grid">
       <div class="pattern-grid${(drums || padRows) ? " drum-pattern-grid" : ""}" data-grid></div>
@@ -44,6 +53,12 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
     </div>` : ""}`;
   const find = <T extends HTMLElement>(key: string) => element.querySelector<T>("[data-" + key + "]");
   const grid = find<HTMLElement>("grid")!;
+  const zoom = find<HTMLSelectElement>("grid-zoom");
+  if (zoom && rack) {
+    zoom.value = rack.zoom ?? "step";
+    grid.dataset.zoom = zoom.value;
+    zoom.onchange = () => { grid.dataset.zoom = rack.zoom = zoom.value; };
+  }
   const length = find<HTMLSelectElement>("length");
   const bars = find<HTMLSelectElement>("bar");
   const octaves = find<HTMLSelectElement>("octave");
@@ -53,12 +68,12 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
   const slide = find<HTMLInputElement>("slide");
   const stepAt = (index: number) => steps[bar * 16 + index];
   if (octaves) octaves.value = String(octave);
-  const row = (label: string, note: number) => `<span aria-hidden="true">${label}</span>` +
+  const row = (label: string, note: number) => `<span class="pattern-label${pitched && !padRows && label.includes("♯") ? " sharp" : ""}" aria-hidden="true">${label}</span>` +
     Array.from({ length: 16 }, (_, index) => `<button type="button" data-cell="${index}" data-midi="${note}" aria-label="${pitched || drums ? label + ", " : ""}step ${index + 1}"></button>`).join("");
-  function drawGrid() {
+  function drawRows() {
     if (padRows) {
       grid.innerHTML = padRows.map(({ note }) => row("", note)).join("");
-      grid.querySelectorAll("span").forEach((label, index) => { label.textContent = padRows[index].name; });
+      grid.querySelectorAll(".pattern-label").forEach((label, index) => { label.textContent = padRows[index].name; });
       grid.querySelectorAll("button").forEach(button => {
         const name = padRows.find(pad => pad.note === Number(button.dataset.midi))!.name;
         button.setAttribute("aria-label", `${name}, step ${Number(button.dataset.cell) + 1}`);
@@ -68,9 +83,24 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
     grid.innerHTML = drums ? drumNames.map((name, i) => row(name, 1 << i)).join("") : pitched ? Array.from({ length: octave === 6 ? 1 : 12 }, (_, i) => {
       const note = (octave + 1) * 12 + (octave === 6 ? 0 : 11 - i);
       return row(pitchName(note), note);
-    }).join("") : row("Beat", 0);
+    }).join("") : row(rack ? instruments[type].name : "Beat", 0);
   }
+  function drawGrid() {
+    drawRows();
+    if (!rack) return;
+    grid.insertAdjacentHTML("afterbegin", '<div class="pattern-beats" aria-hidden="true"><span>Beat</span>' +
+      Array.from({ length: 16 }, (_, index) =>
+        `<span data-beat="${index}">${index % 4 === 0 ? index / 4 + 1 : "·"}</span>`).join("") + "</div>");
+  }
+  function paint() {
+    if (!rack) return;
+    const step = Number(element.dataset.playStep ?? -1) - 16 * bar;
+    grid.style.setProperty("--playing-step", step >= 0 && step < 16 ? String(step) : "-20");
+  }
+  element.addEventListener("pattern-playhead", paint);
   function refresh() {
+    if (rack) { rack.bar = bar; rack.octave = octave; }
+    paint();
     if (length) length.value = String(steps.length / 16);
     if (bars && bars.length !== steps.length / 16) {
       bars.replaceChildren(...Array.from({ length: steps.length / 16 }, (_, i) => new Option(String(i + 1), String(i))));
@@ -81,7 +111,10 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
       const note = Number(button.dataset.midi);
       const active = drums ? Boolean((step.note ?? 0) & note) : step.note === note;
       button.setAttribute("aria-pressed", String(active));
-      button.textContent = active ? (step.accent ? "!" : "") + (step.slide ? "↗" : "") : "";
+      const accentMark = active && step.accent ? "!" : "";
+      const slideMark = active && step.slide ? rack ? icon("slide") : "↗" : "";
+      button.innerHTML = accentMark + slideMark;
+      if (rack) button.title = button.getAttribute("aria-label")! + (accentMark ? " · Accent" : "") + (slideMark ? " · Slide" : "");
     }
     if (!stepField) return;
     const step = stepAt(selected);
@@ -114,6 +147,8 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
     if (index < 0) return;
     event.preventDefault();
     const buttons = [...grid.querySelectorAll("button")];
+    const column = Number(button.dataset.cell);
+    if ((index === 0 && column === 0) || (index === 1 && column === 15)) return;
     const next = buttons[buttons.indexOf(button) + [-1, 1, -16, 16][index]];
     next?.focus();
   };

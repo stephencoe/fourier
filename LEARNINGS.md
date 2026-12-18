@@ -589,3 +589,9 @@ mathematical models and found-sound arrangements.
 The builder stores eight fixed pad addresses in the existing sampler note map. Pad and keyboard views use the same sampler and Rack lane. A trim stores frame offsets into the original PCM. Replacing a pad keeps its earlier recording in the patch and counts it towards the existing 6 MiB limit. Audition octave is optional patch metadata. Trigger notes, recorded pitch references and committed tuning remain separate.
 
 Make a beat seeds a one-bar Rack pattern with named rows for the populated pads. It inherits the sampler lane's single trigger per step. The first slice keeps exploration return state in memory and uses the existing workspace source handoff. #106 can carry the return affordance through longer navigation paths, #131 can use the same capture workflow for a found-sound song, and #83 covers Android touch, microphone permissions and listening.
+
+## Instrument surfaces (#138)
+
+The Rack Patch disclosure was present even for Kick and Hi-hat, which have no editable inline parameters or dedicated patch workbench. A Sound view can still make those voices discoverable through explicit audition. Choosing the pattern grid by playable mapping makes Kick, an eight-voice kit, a pad sampler and Acid recognisable before editing. The same pattern text and native patch contracts support these views.
+
+The 16-step editor needs horizontal scrolling on a narrow phone to preserve usable targets. Keep labels and beat markers in the scrolling grid so scrolling never separates a note from its context. Owner review and physical touch and listening checks remain in #83.
