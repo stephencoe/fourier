@@ -61,3 +61,17 @@ directives, switches, modulators, per-region envelopes, one-shot or release
 triggers, embedded loop metadata and compressed SFZ samples are outside the
 subset. Individual WAV, MP3 and other browser-readable audio can still be
 mapped by hand. Keep each instrument's recording license when exchanging it.
+
+## Breathe diagnostic
+
+In the existing Breathe study from #126, load candidate D (recorded electric
+guitar) in Timbre. The three original candidates and D render the same
+five-event neutral phrase. Dry takes hold performance and the audition
+mixer constant. The Production checkbox applies the same Rack saturation
+to all four sources. Switch it off to revisit the original three processing
+chains. Performance compares equal velocity and the written performance.
+Compare pick transients and decay dry, listen for what becomes more alike
+with common saturation, then hear whether altered force and gate explain
+the remaining differences. Send a take to Microscope for measurements.
+The test explores source, processing and performance rather than identifying
+the recording used in the song. Human listening remains in #83.

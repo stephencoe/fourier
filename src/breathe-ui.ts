@@ -1,4 +1,5 @@
-import { breatheCandidates, breatheRack, breatheRate, breatheReference, breatheScore, matchBreathe, renderBreathe } from "./breathe.js";
+import { loadRecordedInstrument } from "./instrument-library.js";
+import { breatheCandidates, breatheRack, breatheRate, breatheReference, breatheScore, matchBreathe, renderBreathe, type BreathePatch } from "./breathe.js";
 import { pitchName, scorePhrase } from "./music-score.js";
 import { openNative } from "./native-patch-ui.js";
 import { previewQueue } from "./preview-queue.js";
@@ -10,7 +11,7 @@ import { bindStudyStages, studyLayout, type Checkpoint } from "./study-layout.js
 import { $, context, player, routeSignal } from "./ui.js";
 import { handoff, soundAsset } from "./workspace.js";
 
-let candidates: ReturnType<typeof breatheCandidates> | undefined;
+let candidates: BreathePatch[] | undefined;
 let selected = 0;
 let processed = false;
 
@@ -19,6 +20,8 @@ export function breatheStudy() {
   const signal = routeSignal();
   const queue = previewQueue(signal, 0);
   let revision = 0;
+  let sharedEffect = true;
+  let loading = false;
   let takes: ReturnType<typeof matchBreathe> | undefined;
 
   let stage: Checkpoint = "Timbre";
@@ -29,8 +32,11 @@ export function breatheStudy() {
   const audio = player(() => new Float32Array(0), () => breatheRate, false, {
     controls: false, level: 1, statusElement: status,
   });
-  const letters = "ABC";
+  const letters = "ABCD";
   const patch = () => voices[selected];
+  const sourcePath = (voice: BreathePatch) => voice.instrument === "riff" ? riffPaths[voice.settings.source] :
+    "Recorded electric guitar → key and velocity zones → amplitude envelope";
+  const rack = () => breatheRack(patch(), processed, sharedEffect);
 
   function stop() {
     revision++;
@@ -62,7 +68,7 @@ export function breatheStudy() {
         for (const voice of voices) {
           for (const wet of [false, true]) {
             if (ticket !== revision || !current()) return;
-            rendered.push(await renderBreathe(voice, wet));
+            rendered.push(await renderBreathe(voice, wet, sharedEffect));
           }
         }
         if (ticket !== revision || !current()) return;
@@ -77,12 +83,12 @@ export function breatheStudy() {
   $("study-stop").onclick = () => { stop(); $("quiet")?.click(); };
   $("edit").onclick = () => {
     const index = selected;
-    const draft = structuredClone(patch());
-    draft.settings.processed = processed;
+    const voice = patch();
+    const draft = voice.instrument === "riff" ? {
+      ...voice, settings: { ...voice.settings, processed: processed && !sharedEffect },
+    } : voice;
     openNative(draft, next => {
-      if (next.instrument !== "riff") return;
-      voices[index] = next;
-      processed = next.settings.processed;
+      if (next.instrument === "riff" || next.instrument === "sampler") voices[index] = next;
     }, `Breathe/${stage}`, "Apply to listening candidate");
   };
 
@@ -91,10 +97,12 @@ export function breatheStudy() {
     prepare((take, _label, index) => {
       const patch = voices[selected];
       const dry = takes![index - Number(processed)];
-      const original = soundAsset(`${patch.name} · dry phrase`, dry.data, breatheRate, "synthesis",
-        undefined, `${riffPaths[patch.settings.source]} · matched gain ${dry.gain.toFixed(3)}×`);
+      const original = soundAsset(`${patch.name} · dry phrase`, dry.data, breatheRate,
+        patch.instrument === "sampler" ? "experiment" : "synthesis", undefined,
+        `${sourcePath(patch)} · matched gain ${dry.gain.toFixed(3)}×${patch.instrument === "sampler" && patch.settings.credit ? " · " + patch.settings.credit : ""}`);
+      const effect = sharedEffect || patch.instrument === "sampler" ? "Rack saturation" : riffEffectsPath;
       const result = processed ? soundAsset(`${patch.name} · processed phrase`, take.data, breatheRate,
-        "experiment", original, `${riffEffectsPath} · matched gain ${take.gain.toFixed(3)}×`) : original;
+        "experiment", original, `${effect} · matched gain ${take.gain.toFixed(3)}×`) : original;
       handoff(result, "Microscope", original);
     });
   }
@@ -106,7 +114,7 @@ export function breatheStudy() {
       <dl>
         <dt>Documented</dt><dd>Spotify identifies the recording on <i>The Fat of the Land</i> and its runtime.</dd>
         <dt>Listening hypothesis</dt><dd>A directly excited string, a transposed one-shot or inharmonic FM could account for the relationship between scrape and pitched rasp.</dd>
-        <dt>Original study</dt><dd>One original test phrase isolates pick strength, hold time and register across three sources.</dd>
+        <dt>Original study</dt><dd>One original test phrase isolates pick strength, hold time and register across four sources.</dd>
         <dt>Unverified</dt><dd>The riff source, exact edits and recording chain remain open.</dd>
       </dl>
       <ol>
@@ -132,7 +140,7 @@ export function breatheStudy() {
   function showTimbre() {
     processed = false;
     panel.innerHTML = `<h2>Timbre</h2>
-      <p>Compare the three dry sources on the same phrase. All six dry and processed takes share a quiet RMS target.</p>
+      <p>Compare the sources on the same phrase. Add the recorded guitar to hear its pick attack and decay alongside the other takes. Dry and processed takes share a quiet RMS target.</p>
       <div class="row" id="study-candidates" role="group" aria-label="Play candidate"></div>
       <details><summary>Synthesis parameters</summary><p id="study-path"></p></details>
       <button id="breathe-micro">Inspect in Microscope</button>`;
@@ -144,9 +152,34 @@ export function breatheStudy() {
     });
     function update() {
       buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(selected === index)));
-      $("study-path").textContent = riffPaths[patch().settings.source];
+      $("study-path").textContent = sourcePath(patch());
     }
     $("study-candidates").append(...buttons);
+    if (voices.length < 4) {
+      const load = document.createElement("button");
+      load.textContent = "D · Load recorded electric guitar";
+      load.disabled = loading;
+      load.onclick = async () => {
+        stop();
+        void context().resume().catch(() => {});
+        loading = load.disabled = true;
+        status.textContent = "Loading recorded guitar…";
+        try {
+          const guitar = await loadRecordedInstrument("guitar", signal);
+          if (signal.aborted) return;
+          voices.push(guitar);
+          takes = undefined;
+          if (stage === "Timbre") {
+            selected = 3;
+            showTimbre();
+            play(false);
+          } else if (stage === "Production") showProduction();
+        } catch (error) {
+          if (!signal.aborted) status.textContent = (error as Error).message;
+        } finally { loading = load.disabled = false; }
+      };
+      $("study-candidates").append(load);
+    }
     $("breathe-micro").onclick = inspect;
     update();
   }
@@ -157,7 +190,7 @@ export function breatheStudy() {
       <div class="row"><button id="study-uniform">Hear uniform phrase</button><button id="study-expressive">Hear written expression</button></div>
       <div id="study-guided"></div>`;
     guide = new AbortController();
-    const config = breatheRack(patch(), processed);
+    const config = rack();
     scorePractice($("study-guided"), breatheScore, config.tracks[0].native!, guide.signal);
     for (const id of ["hear", "perform"]) $(id).addEventListener("click", stop, { capture: true, signal: guide.signal });
     $("study-uniform").onclick = () => {
@@ -175,11 +208,17 @@ export function breatheStudy() {
       <p>Compare dry and processed playback at matched levels.</p>
       <div class="row"><label for="breathe-candidate">Candidate</label><select id="breathe-candidate"></select>
         <button id="study-dry">Hear dry</button><button id="study-wet">Hear processed</button></div>
-      <p>${riffEffectsPath}</p>
+      <label><input id="breathe-shared" type="checkbox" ${sharedEffect ? "checked" : ""}> Same Rack saturation on every candidate</label>
+      <p>With shared saturation off, the original three use their individual chains. The recorded guitar uses the Rack insert.</p>
       <button id="breathe-micro">Inspect in Microscope</button>`;
     const choice = $<HTMLSelectElement>("breathe-candidate");
     voices.forEach((voice, index) => choice.add(new Option(`${letters[index]} · ${voice.name}`, String(index))));
     choice.value = String(selected);
+    $<HTMLInputElement>("breathe-shared").onchange = event => {
+      stop();
+      sharedEffect = (event.currentTarget as HTMLInputElement).checked;
+      takes = undefined;
+    };
     choice.onchange = () => { stop(); selected = Number(choice.value); };
     $("study-dry").onclick = () => play(false);
     $("study-wet").onclick = () => play(true);
@@ -196,7 +235,7 @@ export function breatheStudy() {
       </table></div>`;
     $("breathe-lane").textContent = patch().name;
     $("mix").onclick = () => play(processed);
-    $("send").onclick = () => openArrangement(breatheRack(patch(), processed));
+    $("send").onclick = () => openArrangement(rack());
   }
 
   const panels = {

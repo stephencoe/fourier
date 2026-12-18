@@ -562,3 +562,14 @@ for a dry source comparison. Round-robin position belongs to the voice engine
 instance, while saved patches store mapping order. This permits predictable
 repeats and independent Rack audition. Human listening should check where
 pitch stretching, velocity boundaries and loop joins become audible.
+
+## Recorded instruments · #128
+
+Two velocities in a small acoustic piano cover meaningful changes in the
+recorded attack without loading a full piano archive. Two electric guitar
+takes on selected roots vary repeated picks without adding random changes
+to the score. The Breathe diagnostic can fix its score and Rack saturation
+while changing source, or fix the source and saturation while changing
+written velocity. A waveform or RMS match cannot establish the guitar,
+fret, performance or effects used on the commercial reference. Start with
+the dry attack and note ending before judging the effect.
