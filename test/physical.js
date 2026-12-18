@@ -46,13 +46,17 @@ assert.ok(rms(quiet.left, 24000, 0, .1) < .4 * rms(loud.left, 24000, 0, .1));
 assert.notDeepEqual(loud.left, loud.right);
 assert.ok(renderPhysical({ ...piano, strings: [false, false, false] }, 60, 1).left.every(x => x === 0));
 
-const stops = [];
+const stops = [], buffers = [];
 const node = () => ({ connect(target) { return target; }, disconnect() {} });
 const audio = {
   currentTime: 0,
   createGain: () => ({ ...node(), gain: { cancelScheduledValues() {}, setTargetAtTime() {} } }),
   createWaveShaper: node,
-  createBuffer: (_, frames, rate) => ({ duration: frames / rate, copyToChannel() {} }),
+  createBuffer: (_, frames, rate) => {
+    const buffer = { duration: frames / rate, copyToChannel(data) { this.data ??= data; } };
+    buffers.push(buffer);
+    return buffer;
+  },
   createBufferSource() {
     const record = { start: 0, stop: 0 };
     stops.push(record);
@@ -70,3 +74,18 @@ const chord = createPhysical(audio, node());
 for (let i = 0; i < 16; i++) chord.scheduleNote(48 + i, piano, .1, .2);
 assert.equal(stops.filter(note => note.stop > note.start).length, physicalVoices);
 chord.dispose();
+
+
+// Short scheduled notes preserve the full model up to the end of release.
+// Two similar gates share the shorter cached PCM; held keys keep the full buffer.
+buffers.length = 0;
+const short = createPhysical(audio, node());
+short.scheduleNote(60, piano, .2, .15, .75);
+short.scheduleNote(60, piano, .6, .18, .75);
+assert.deepEqual(buffers.map(buffer => buffer.duration), [.5]);
+const full = renderPhysical(piano, 60, .75);
+const releaseFrames = Math.ceil((.18 + .14) * 24000);
+assert.deepEqual(buffers[0].data.subarray(0, releaseFrames), full.left.subarray(0, releaseFrames));
+short.noteOn("held", 60, piano, .75);
+assert.deepEqual(buffers.map(buffer => buffer.duration), [.5, 3.5]);
+short.dispose();

@@ -1,6 +1,9 @@
 const tau = 2 * Math.PI;
 export const physicalRate = 24000;
 export const physicalVoices = 8;
+const physicalBufferSeconds = 3.5;
+const physicalEndFade = .04;
+const physicalRelease = .14;
 export const physicalModels = ["string", "pipe", "object", "piano"] as const;
 export type PhysicalModel = typeof physicalModels[number];
 export const physicalNames = { string: "Plucked string", pipe: "Resonating pipe", object: "Struck object", piano: "Hammer piano" };
@@ -137,7 +140,7 @@ export function physicalPartials(p: PhysicalPatch, note: number, velocity: numbe
   });
 }
 
-export function renderPhysical(p: PhysicalPatch, note: number, velocity: number, rate = physicalRate, seconds = 3.5) {
+export function renderPhysical(p: PhysicalPatch, note: number, velocity: number, rate = physicalRate, seconds = physicalBufferSeconds) {
   if (!Number.isFinite(rate) || rate < 8000 || rate > 96000 || !(seconds > 0 && seconds <= 5))
     throw new RangeError("Physical render exceeds its sample budget.");
   velocity = limit(velocity, 0, 1);
@@ -186,7 +189,7 @@ export function renderPhysical(p: PhysicalPatch, note: number, velocity: number,
   const scale = .43 * velocity ** 1.22;
   for (const channel of stereo ? [left, right] : [left]) {
     for (let i = 0; i < channel.length; i++) {
-      const edge = Math.min(1, i / (rate * .003), (channel.length - 1 - i) / (rate * .04));
+      const edge = Math.min(1, i / (rate * .003), (channel.length - 1 - i) / (rate * physicalEndFade));
       channel[i] = Math.tanh(channel[i] * scale) * .54 * edge;
     }
   }
@@ -211,10 +214,10 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
   }
   function release(token: string, time: number) {
     const voice = voices.get(token);
-    if (!voice || voice.end <= time + .14) return;
+    if (!voice || voice.end <= time + physicalRelease) return;
     voice.gain.gain.cancelScheduledValues(time);
     voice.gain.gain.setTargetAtTime(0, time, .023);
-    voice.end = time + .14;
+    voice.end = time + physicalRelease;
     voice.source.stop(voice.end);
   }
   function steal(token: string, time: number) {
@@ -224,21 +227,25 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
     voice.source.stop(time);
     if (time <= audio.currentTime) disconnect(voice);
   }
-  function on(token: string, note: number, patch: PhysicalPatch, velocity: number, time: number, scheduled = false) {
+  function on(token: string, note: number, patch: PhysicalPatch, velocity: number, time: number, hold?: number) {
     if (disposed) return;
     // Successive lookahead and offline events can advance beyond nodes that
     // are still connected. Retire their slots without truncating those notes.
     for (const [id, voice] of voices) if (voice.end <= time) voices.delete(id);
     steal(token, time);
     if (voices.size >= physicalVoices) {
-      if (scheduled) return;
+      if (hold !== undefined) return;
       steal(voices.keys().next().value!, time);
     }
     velocity = Math.round(limit(velocity, 0, 1) * 32) / 32;
-    const key = JSON.stringify([note, velocity, patch]);
+    // Round up to cache lengths shared across similar gates. Leave room
+    // for the scheduled release before the PCM's own terminal taper.
+    const seconds = hold === undefined ? physicalBufferSeconds :
+      Math.min(physicalBufferSeconds, Math.ceil(2 * (hold + physicalRelease + physicalEndFade)) / 2);
+    const key = JSON.stringify([note, velocity, seconds, patch]);
     let buffer = cache.get(key);
     if (!buffer) {
-      const rendered = renderPhysical(patch, note, velocity);
+      const rendered = renderPhysical(patch, note, velocity, physicalRate, seconds);
       const stereo = rendered.left !== rendered.right;
       buffer = audio.createBuffer(stereo ? 2 : 1, rendered.left.length, physicalRate);
       buffer.copyToChannel(rendered.left, 0);
@@ -266,7 +273,7 @@ export function createPhysical(audio: BaseAudioContext, target: AudioNode) {
     noteOff(token: string) { release(token, audio.currentTime); },
     scheduleNote(note: number, patch: PhysicalPatch, time: number, duration: number, velocity = .75) {
       const token = "scheduled" + serial++;
-      on(token, note, patch, velocity, time, true);
+      on(token, note, patch, velocity, time, duration);
       release(token, time + duration);
     },
     dispose(time = audio.currentTime) {

@@ -224,6 +224,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     tempos: [{ tick: 0, us: 60e6 / config.bpm }], meters: [{ tick: 0, beats: 4, unit: 4 }] };
   let scoreBpm = config.bpm, scoreBars = config.bars;
   let duration = sixteenth(config.bpm);
+  let effectStep: number | undefined;
 
   function createChannel(state: InstrumentState) {
     const instrument = createInstrument(audio, state, Math.max(start, audio.currentTime));
@@ -233,7 +234,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     const expression = audio.createGain();
     instrument.output.connect(expression);
     const insert = rackInsert(audio, expression, gain, key);
-    insert.tempo(audio.currentTime, duration);
+    insert.tempo(audio.currentTime, effectStep ?? timeline?.effectStep(0) ?? duration);
     const send = audio.createGain();
     send.gain.value = 0;
     gain.connect(bus);
@@ -296,10 +297,15 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
     return duration;
   }
   function schedule(step: number, time: number, length: number) {
-    const tempoStep = timeline ? timeline.duration(Math.min(step, stepCount - 1)) : length;
-    if (step % 16 === 0 || timeline) shared.tempo(time, tempoStep);
+    // A clipped score window still belongs to the same musical tempo.
+    const tempoStep = timeline?.effectStep(step) ?? length;
+    const tempoChanged = tempoStep !== effectStep;
+    if (tempoChanged) {
+      effectStep = tempoStep;
+      shared.tempo(time, tempoStep);
+    }
     for (const { instrument, bars, insert, automated, windows, expression } of active.values()) {
-      if (step % 16 === 0 || timeline) insert.tempo(time, tempoStep);
+      if (tempoChanged) insert.tempo(time, tempoStep);
       const state = instrument.state;
       if (instrument.automation) for (const target of automationTargets) {
         const params = instrument.automation[target];
@@ -355,12 +361,12 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
 
 
 export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true, monitor = 1) {
+  const session = createRackSession(audio, config, audio.currentTime, monitor);
   const start = audio.currentTime + 0.05;
-  const session = createRackSession(audio, config, start, monitor);
   const stop = stepClock(audio, start, session.stepCount, session.stepDuration, (step, at, length) => {
     onStep(step, at);
     session.schedule(step, at, length);
-  }, loop);
+  }, loop, 0.15);
   return {
     ...session,
     dispose() {

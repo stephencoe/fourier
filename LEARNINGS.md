@@ -519,6 +519,23 @@ module, so the score directory must move with it. Import the study module
 from the packaged directory before uploading the artifact to check those
 paths against the deployed layout.
 
+## Rack playback interruptions · #83
+
+A 105 ms Chromium main-thread stall made Rack jump from step five to
+step one with the 75 ms scheduling window. A 150 ms Rack window kept the
+same clock positions during the same test. A longer interruption can
+still miss unscheduled events. The clock now skips only elapsed steps
+and keeps the next audible event at its original time.
+
+A short scheduled piano note often needs only a half-second of PCM.
+Render its gate and release with enough margin for the model's final
+taper. On this desktop, warm half-second renders took about 3–5 ms
+versus 21–28 ms for 3.5 seconds at 24 kHz. A sample comparison verifies
+the same PCM through the release. Held keyboard notes retain the full
+buffer. On score loops ending partway through a sixteenth, delay now
+takes the tempo from the score map so the clipped window's duration
+no longer retimes the repeats.
+
 ## The Lighter reference · #90
 
 The owner identified the exposed piano riff as Francis Lai’s Love Story
