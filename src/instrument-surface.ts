@@ -26,6 +26,29 @@ export function icon(name: keyof typeof paths) {
   return `<svg class="surface-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
 }
 
+export const instrumentViewButtons = `<div class="surface-segments" role="group" aria-label="Instrument view">
+  <button type="button" data-instrument-view="play">${icon("play")} Play</button>
+  <button type="button" data-instrument-view="shape">${icon("mix")} Shape</button>
+  <button type="button" data-instrument-view="source">${icon("wave")} Source</button>
+</div>`;
+
+export function bindInstrumentViews(root: HTMLElement, initial = "play", change?: (view: string) => void) {
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-instrument-view]")];
+  const panels = root.querySelectorAll<HTMLElement>("[data-instrument-panel]");
+  function select(view: string) {
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.instrumentView === view));
+    for (const panel of panels) panel.hidden = panel.dataset.instrumentPanel !== view;
+  }
+  for (const button of buttons) button.onclick = () => {
+    const view = button.dataset.instrumentView!;
+    change?.(view);
+    select(view);
+  };
+  select(initial);
+  return select;
+}
+
+
 export function instrumentIdentity(type: InstrumentType, pads = false) {
   if (type === "drums" || pads) return { family: "kit", glyph: "pads", mapping: "Drum kit" } as const;
   if (type === "kick" || type === "hat" || type === "sample") return { family: "percussion", glyph: "beat", mapping: "Percussion" } as const;

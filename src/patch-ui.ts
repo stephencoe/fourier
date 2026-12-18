@@ -1,4 +1,4 @@
-import { icon, instrumentAudition, instrumentIdentity, waveformThumbnail } from "./instrument-surface.js";
+import { bindInstrumentViews, instrumentViewButtons, icon, instrumentAudition, instrumentIdentity, waveformThumbnail } from "./instrument-surface.js";
 import { instrumentState, type InstrumentType } from "./rack-instruments.js";
 import { trackFromPatch } from "./rack-session.js";
 import { loadRecordedInstrument, recordedInstruments, type RecordedInstrument } from "./instrument-library.js";
@@ -213,25 +213,22 @@ export function patchWorkbench() {
     <p id="patch-status" role="status"></p>
     <section id="patch-editor" hidden aria-label="Sample patch">
       <div class="surface-toolbar">
-        <div class="surface-segments" role="group" aria-label="Sample view">
-          <button data-sample-view="play">${icon("play")} Play</button><button data-sample-view="shape">${icon("mix")} Shape</button>
-          <button data-sample-view="source">${icon("wave")} Source</button>
-        </div>
+        ${instrumentViewButtons}
         <button id="preview-patch" aria-label="Play sample" title="Play sample">${icon("play")}</button>
         <button id="stop-patch" aria-label="Stop sample" title="Stop sample">${icon("stop")}</button>
       </div>
       ${chart("patch-wave", "Sample waveform")}
-      <div data-sample-panel="play">
+      <div data-instrument-panel="play">
       <div class="row" aria-label="Play notes">
         <label>Original pitch <select id="patch-root"></select></label>
         <label>Keyboard octave <select id="sample-octave">${[2, 3, 4, 5, 6].map(n => `<option ${n === 4 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       </div>
       <div class="synth-keys" id="sample-keys" role="group" aria-label="Sample keyboard">${keyboardMarkup()}</div>
-      </div><fieldset data-sample-panel="shape"><legend>Shape</legend><div class="grid">
+      </div><fieldset data-instrument-panel="shape"><legend>Shape</legend><div class="grid">
         ${sampleShapeControls.map(([key, label, min, max, step]) => slider("sample-" + key, label, min, max, defaultSampleShape[key], step)).join("")}
         <label>Filter <select id="sample-filter">${sampleFilters.map(mode => `<option>${mode}</option>`).join("")}</select></label>
       </div>${envelopeLesson}${filterLesson}</fieldset>
-      <section data-sample-panel="source" aria-label="Source and processing history">
+      <section data-instrument-panel="source" aria-label="Source and processing history">
       <div class="row">
         <button id="play-original">Compare original</button>
         <button id="inspect-original">Inspect original</button>
@@ -395,20 +392,12 @@ export function patchWorkbench() {
   $("inspect-original").onclick = () => inspect("Microscope", draft!.original);
   $("inspect-patch").onclick = () => inspect("Microscope", draft!.sound, draft!.original);
   $("modify-patch").onclick = () => inspect("Granular", draft!.sound, draft!.original);
-  function paintView() {
-    for (const panel of editor.querySelectorAll<HTMLElement>("[data-sample-panel]")) panel.hidden = panel.dataset.samplePanel !== sampleView;
-    for (const button of editor.querySelectorAll<HTMLButtonElement>("[data-sample-view]"))
-      button.setAttribute("aria-pressed", String(button.dataset.sampleView === sampleView));
-  }
-  for (const button of editor.querySelectorAll<HTMLButtonElement>("[data-sample-view]")) {
-    button.onclick = () => { stop(); sampleView = button.dataset.sampleView!; paintView(); };
-  }
-  paintView();
+  const paintView = bindInstrumentViews(editor, sampleView, view => { stop(); sampleView = view; });
   const previous = draft;
   soundSelector(draft?.sound ?? transfer?.sound ?? builtinSound(0), sound => {
     if (!draft) sampleView = "play";
     show(samplePatch(sound.name, sound, findSound(sound.originId) ?? sound));
-    paintView();
+    paintView(sampleView);
     updateControls(false);
   }, stop);
   show(previous);

@@ -1,3 +1,4 @@
+import { bindInstrumentViews, instrumentViewButtons } from "./instrument-surface.js";
 import { previewQueue } from "./preview-queue.js";
 import { spectrum } from "./dsp.js";
 import { createFM, fmPresets, fmTuning, type FMPatch } from "./fm.js";
@@ -51,22 +52,25 @@ export function fmInstrument() {
   $("content").innerHTML = `
     <h1>Synth 02 · FM</h1>
     ${transport}
-    <p>Play with A–K or tap the keys. Raise the modulation index to turn a smooth tone into a metallic bell.</p>
     <div class="synth-keys" id="fm-keys" role="group" aria-label="FM keyboard">${keyboardMarkup()}</div>
-    <div class="row">
+    ${instrumentViewButtons}
+    <div class="surface-toolbar" data-instrument-panel="play">
       <label>Octave <select id="fm-octave">${[2, 3, 4, 5].map(n => `<option ${n === 4 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label>Preset <select id="fm-preset"><option value="">Custom</option>${fmPresets.map((item,i) => `<option value="${i}">${item.name}</option>`).join("")}</select></label>
-      ${slider("index", frequencies[3][1], 0, 8, patch.index, .01)}
       ${slider("fm-force", "Playing force", .1, 1, 1, .01)}
     </div>
-    <details><summary>Source and modulator</summary><div class="synth-controls">
+    <div data-instrument-panel="shape" hidden>
+      ${slider("index", frequencies[3][1], 0, 8, patch.index, .01)}
+      ${slider("velocityIndex", "Velocity to brightness", 0, 1, patch.velocityIndex ?? 0, .01)}
+      ${envelopes.map(key => `<details><summary>${key === "amplitude" ? "Amplitude" : "Modulation depth"} envelope</summary>
+        <div class="synth-controls">${envelopeFields.map(([id,label,min,max]) => slider(`${key}-${id}`,label,min,max,patch[key][id],.001)).join("")}</div></details>`).join("")}
+    </div>
+    <div data-instrument-panel="source" hidden>
+    <details><summary>Carrier and modulator</summary><div class="synth-controls">
       ${waves.map((id,i) => `<label>${i ? "Modulator" : "Carrier"} waveform <select id="${id}">${waveforms.map(wave => `<option>${wave}</option>`).join("")}</select></label>`).join("")}
       <label>Modulator tuning <select id="mode"><option value="ratio">Follow carrier</option><option value="fixed">Fixed frequency</option></select></label>
       ${frequencies.slice(0,3).map(([id,title,min,max,step]) => slider(id,title,min,max,patch[id] ?? 0,step)).join("")}
-      ${slider("velocityIndex", "Velocity to brightness", 0, 1, patch.velocityIndex ?? 0, .01)}
     </div></details>
-    ${envelopes.map(key => `<details><summary>${key === "amplitude" ? "Amplitude" : "Modulation depth"} envelope</summary>
-      <div class="synth-controls">${envelopeFields.map(([id,label,min,max]) => slider(`${key}-${id}`,label,min,max,patch[key][id],.001)).join("")}</div></details>`).join("")}
     <details open><summary>Signals and spectrum</summary><p id="fm-tuning"></p>
       <div class="synth-controls">
         ${chart("fm-carrier", "Unmodulated carrier · 20 ms")}
@@ -76,6 +80,7 @@ export function fmInstrument() {
       </div>
       <button id="fm-inspect">Inspect rendered note in Microscope</button>
     </details>
+    </div>
     ${nativeActions}
     <details open><summary>Intuition</summary><p>Start with Smooth sine. Hold a key and increase the index on successive notes. Find a bell by changing depth, ratio and how quickly the bright edge fades. Use the synthesiser as your only source.</p></details>
     <details><summary>Science</summary><p>At a few cycles per second, frequency modulation is heard as vibrato. Faster changes generate sidebands around the carrier. An integer ratio places those components on a common harmonic grid for the carrier. A fractional ratio can put them between the carrier’s harmonics, making the tone sound metallic.</p></details>
@@ -135,6 +140,7 @@ export function fmInstrument() {
       engine?.noteOff(token);
       if (!$("fm-keys").querySelector(".pressed")) $("status").textContent = "Released";
     }, stop);
+  bindInstrumentViews($("content"));
   $("stop").onclick = clear;
   $("play").onclick = () => {
     clear();
