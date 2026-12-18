@@ -476,3 +476,10 @@ On the upstream DSP baseline all 33 test files passed. Headless
 Chromium exercised physical modelling, Circuit Lab, Microscope and the
 original Children study at 1280 × 900, 390 × 844 and 844 × 390.
 Physical-device and listening review are tracked in #83.
+
+The score roll separates time placement from patch selection. A short
+phrase fits comfortably in a scrollable roll with touch placement and
+precise fields. An event picker reaches coincident notes whose markers
+cover one another. Saving by title stores the score independently of
+the audition instrument and effect. The Rack inspector reopens the same
+score for editing or guided practice.

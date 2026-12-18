@@ -8,9 +8,9 @@ export interface RackScoreClock extends ScoreTiming {
 }
 
 export function rackScoreClock(state: NonNullable<InstrumentState["score"]>, from = 0,
-  to = scorePhrase(state.document, state.phrase).length, speed = 1): RackScoreClock {
+  to?: number, speed = 1): RackScoreClock {
   const { ppq, tempos, meters } = state.document;
-  const clock = { ppq, tempos, meters, from, to: Math.max(to, from + Math.ceil(ppq / 4)), speed };
+  const clock = { ppq, tempos, meters, from, to: to ?? Math.max(scorePhrase(state.document, state.phrase).length, from + Math.ceil(ppq / 4)), speed };
   checkRackScoreClock(clock);
   return clock;
 }

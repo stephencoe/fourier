@@ -19,3 +19,25 @@ Rack exports score-bearing sessions as version 4, including every score snapshot
 Step patterns still provide direct editing for grid-based tracks. The old MIDI quantisation helper can still derive a grid when explicitly needed, while the normal import and Rack handoff preserve full timing. Anatomy and Genre Machine use self-contained generative lesson data with their own fixed offline renders. The score schema serves authored phrases shared among instruments, Rack, reconstruction and practice.
 
 See [MIDI I/O](MIDI.md) for what Standard MIDI preserves.
+
+## Editing and handoff
+
+Open **Instruments → Edit a musical score**. Tap Add note, then tap a time
+and pitch in the roll. Select a note to change its octave, onset, duration,
+velocity or articulation. Move note places its onset and pitch at the
+next tapped position. The precise fields support pitches and timings
+outside the visible roll. Optional snap affects placing and moving notes.
+Use the event selector to inspect separate notes at the same pitch and time.
+
+Open Loop, grid and timing to set a loop by quarter-note position or
+quantise onsets. Play the same score on neutral sine, physical piano or FM.
+The audition effect is separate from the score. Save locally or download
+the score as JSON. Open MIDI within the editor for an all-track import, or
+choose a part on Local MIDI and then open Edit score to keep that part's
+controllers. Use Download MIDI to exchange the selected phrase.
+
+Add to Rack makes a score lane and carries the current instrument and
+optional insert. If an arrangement already exists in this tab, the new
+lane follows its clock and loop. Edit or practise score on the Rack lane
+opens its score in the same editor. Apply score to Rack updates the musical
+content while the lane keeps its patch, routing and layer.

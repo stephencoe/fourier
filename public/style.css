@@ -710,3 +710,88 @@ html { scroll-padding-top: 5rem; }
 .rack-measures { position: relative; }
 .rack-score-bar, .rack-score-note { position: absolute; }
 .rack-events .rack-score-note { min-width: 2px; height: .45rem; }
+
+.score-editor { min-width: 0; }
+.score-actions { margin-block: .6rem; }
+.score-actions button, .score-actions select, .score-actions input:not([type="checkbox"]) { min-height: 44px; }
+.score-actions input[type="number"] { width: 7rem; }
+.score-actions input[type="file"] { max-width: min(100%, 16rem); }
+.score-actions [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -4px; }
+
+.score-scroll {
+  overflow: auto;
+  max-height: clamp(14rem, 45vh, 23rem);
+  border: 1px solid currentColor;
+  background: var(--scope);
+}
+.score-paper { position: relative; isolation: isolate; color: var(--trace); box-sizing: border-box; padding-top: 26px; }
+.score-paper::before, .score-paper::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.score-paper::before {
+  top: 26px;
+  inset-inline: 56px 0;
+  bottom: 0;
+  background: repeating-linear-gradient(0deg, #fff2 0 1px, transparent 1px 28px);
+  box-shadow: inset 0 1px #fff4;
+}
+.score-paper::after {
+  top: 0;
+  bottom: 0;
+  left: var(--score-playhead, -4px);
+  width: 2px;
+  background: var(--trace);
+  z-index: 4;
+}
+.score-pitch {
+  position: sticky;
+  display: block;
+  left: 0;
+  width: 56px;
+  height: 28px;
+  box-sizing: border-box;
+  z-index: 3;
+  padding: .18rem .45rem;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: .79rem;
+  border-bottom: 1px solid #0003;
+}
+.score-pitch.sharp { color: var(--trace); background: var(--scope); }
+.score-grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 4px;
+  border-left: 1px solid #fff4;
+  font-size: .72rem;
+  pointer-events: none;
+}
+.score-grid-line.bar { border-color: var(--trace-accent); font-weight: bold; }
+.score-loop-line {
+  position: absolute;
+  top: 20px;
+  height: 4px;
+  left: var(--score-loop-from);
+  width: var(--score-loop-width);
+  background: var(--trace-accent);
+}
+.score-editor .score-note {
+  position: absolute;
+  z-index: 2;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 3px;
+  overflow: hidden;
+  border: 1px solid #182623;
+  border-radius: 3px;
+  background: var(--trace);
+  color: var(--scope);
+  opacity: var(--note-opacity);
+  font-size: .72rem;
+  text-align: left;
+}
+.score-editor .score-note[aria-pressed="true"] { background: var(--trace-accent); outline: 2px solid white; z-index: 3; }
+.rack-events .rack-score-note { background: var(--trace); }

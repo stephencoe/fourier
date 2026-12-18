@@ -1,3 +1,4 @@
+import { scoreWorkbench } from "./score-workbench.js";
 import { guide, invitations } from "./paths.js";
 import { circuitLab } from "./circuit-lab.js";
 import { rcWorkbench } from "./rc-workbench.js";
@@ -52,6 +53,7 @@ const labs = {
   Breaks: breakLab,
   Factory: factory,
   MIDI: midiLab,
+  Score: scoreWorkbench,
   Anatomy: anatomy,
   Genres: genres,
 };
@@ -71,7 +73,7 @@ function render() {
   $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
   const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy" || route === "Dream") ? "reconstructions-link" :
-    route.startsWith("Instrument") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
+    (route.startsWith("Instrument") || route === "MIDI" || route === "Score") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 
   document.querySelector<HTMLAnchorElement>(".skip")!.onclick = event => {
