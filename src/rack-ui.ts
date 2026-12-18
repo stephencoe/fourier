@@ -921,5 +921,10 @@ export function rackWorkbench() {
   window.addEventListener("pagehide", stop, { signal });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });
   render();
-  if (view) timeline.scrollLeft = view.scroll;
+  // The route renderer wraps the workbench after this function returns.
+  queueMicrotask(() => {
+    if (signal.aborted) return;
+    showWorkspace();
+    if (view) timeline.scrollLeft = view.scroll;
+  });
 }
