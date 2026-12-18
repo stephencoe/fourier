@@ -24,6 +24,8 @@ export interface PatternView {
   bar?: number;
   octave?: number;
   zoom?: string;
+  left?: number;
+  top?: number;
 }
 
 export function patternEditor(element: HTMLElement, type: InstrumentType, initial: string, change: (text: string) => void, oneBar = false, padRows?: ReadonlyArray<{ note: number; name: string }>, rack?: PatternView) {
@@ -53,6 +55,18 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
     </div>` : ""}`;
   const find = <T extends HTMLElement>(key: string) => element.querySelector<T>("[data-" + key + "]");
   const grid = find<HTMLElement>("grid")!;
+  if (rack) {
+    const scroll = grid.parentElement!;
+    scroll.onscroll = () => {
+      if (!scroll.clientWidth) return;
+      rack.left = scroll.scrollLeft;
+      rack.top = scroll.scrollTop;
+    };
+    element.addEventListener("pattern-show", () => {
+      scroll.scrollLeft = rack.left ?? 0;
+      scroll.scrollTop = rack.top ?? 0;
+    });
+  }
   const zoom = find<HTMLSelectElement>("grid-zoom");
   if (zoom && rack) {
     zoom.value = rack.zoom ?? "step";
@@ -105,7 +119,10 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
     if (bars && bars.length !== steps.length / 16) {
       bars.replaceChildren(...Array.from({ length: steps.length / 16 }, (_, i) => new Option(String(i + 1), String(i))));
     }
-    if (bars) bars.value = String(bar);
+    if (bars) {
+      bars.value = String(bar);
+      bars.closest("label")!.hidden = steps.length === 16;
+    }
     for (const button of grid.querySelectorAll<HTMLButtonElement>("button")) {
       const step = stepAt(Number(button.dataset.cell));
       const note = Number(button.dataset.midi);

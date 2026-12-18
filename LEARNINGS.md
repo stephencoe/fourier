@@ -588,7 +588,7 @@ mathematical models and found-sound arrangements.
 
 The builder stores eight fixed pad addresses in the existing sampler note map. Pad and keyboard views use the same sampler and Rack lane. A trim stores frame offsets into the original PCM. Replacing a pad keeps its earlier recording in the patch and counts it towards the existing 6 MiB limit. Audition octave is optional patch metadata. Trigger notes, recorded pitch references and committed tuning remain separate.
 
-Make a beat seeds a one-bar Rack pattern with named rows for the populated pads. It inherits the sampler lane's single trigger per step. The first slice keeps exploration return state in memory and uses the existing workspace source handoff. #106 can carry the return affordance through longer navigation paths, #131 can use the same capture workflow for a found-sound song, and #83 covers Android touch, microphone permissions and listening.
+Make a beat seeds a one-bar Rack pattern with named rows for the populated pads. The first release inherited the sampler lane's single trigger per step. The first slice keeps exploration return state in memory and uses the existing workspace source handoff. #106 can carry the return affordance through longer navigation paths, #131 can use the same capture workflow for a found-sound song, and #83 covers Android touch, microphone permissions and listening.
 
 ## Instrument surfaces (#138)
 
@@ -599,3 +599,19 @@ The 16-step editor needs horizontal scrolling on a narrow phone to preserve usab
 ## Contextual audition and assignment (#138)
 
 The original builder audition kept the assignment intact, but selecting a preview stopped browsing and committed the user to a temporary take workflow. Independent preview controls let the player compare sounds and leave the pad untouched until they choose Add. Recording and loading a file still benefit from a review step because they create a new take. Both journeys now stay with the destination pad and use the same audio preview.
+
+## Found Sounds in Instruments and Rack (#131)
+
+Sampled kit rows can share a step using the existing Rack pattern string.
+A token such as `60+61` schedules both source buffers at the same time.
+Old single-note patterns still open. Rack's Add voice action uses the same
+picker as the builder. A voice plays as a sample track, with its first hit
+at the start of the loop. The arrangement download embeds the audio and
+its source so it can be reopened on another device. This export is an
+editable arrangement file. Rack has no general mixdown export.
+
+Browser checks can use a generated microphone fixture to cover review,
+cancellation, audition, shaping, sequencing and arrangement recall.
+Physical input level, touch interaction and the five-minute journey still
+need testing under #83. The source-draft and Rack-instance identity
+questions are tracked in #147.
