@@ -4,10 +4,11 @@ import type { NativePatch } from "./native-patch.js";
 import { $, routeSignal } from "./ui.js";
 
 let pending: NativePatch | undefined;
-let pendingApply: ((patch: NativePatch) => void) | undefined;
+let pendingApply: { apply: (patch: NativePatch) => void; route: string; label: string } | undefined;
 
-export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => void) {
-  pendingApply = apply;
+export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => void,
+  route = "Rack", label = "Apply to Rack instance") {
+  pendingApply = apply && { apply, route, label };
   pending = structuredClone(patch);
   location.hash = { synth: "InstrumentSynth", drums: "InstrumentDrums", fm: "InstrumentFM", acid: "InstrumentAcid", physical: "InstrumentPhysical" }[patch.instrument];
 }
@@ -33,7 +34,8 @@ export function bindNativeActions(name: string, make: (id: string, name: string)
   pendingApply = undefined;
   if (apply) {
     $("native-apply").hidden = false;
-    $("native-apply").onclick = () => { apply(current()); location.hash = "Rack"; };
+    $("native-apply").textContent = apply.label;
+    $("native-apply").onclick = () => { apply.apply(current()); location.hash = apply.route; };
   }
   const signal = routeSignal();
   const save = $<HTMLButtonElement>("native-save");

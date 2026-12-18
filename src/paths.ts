@@ -18,7 +18,7 @@ export const paths: {name:string; steps:Step[]}[] = [
     ["Rack","Balance the break","Solo the cuts, then add bass. Match the printed tempo so the next downbeat lands cleanly.","Explore Rack"],
   ]},
   {name:"Classic synth reconstruction",steps:[
-    ["Night","Find the pluck","Compare the saw and the filtered stage. Short decay leaves room for an echo.","Edit this patch","edit"],
+    ["Night","Find the pluck","Compare the dry pluck candidates. Short decay leaves room for an echo.","Edit this patch","edit"],
     ["InstrumentSynth","Tune the tail","Tap a key with short then long release. Choose where the next attack stays clear.","Add patch to Rack","native-rack"],
     ["Rack","Give the pluck a reply","Compare the lead dry and with Delay. The repeats fall between the written notes.","Explore Rack"],
   ]},

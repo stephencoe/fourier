@@ -1,4 +1,42 @@
-# Reconstruction 001 · Acid Bass
+# Reconstruction checkpoints
+
+Open any study and select **Reference**, **Score**, **Timbre**,
+**Performance**, **Production** or **Arrangement**. Each checkpoint is
+available on its own. A direct link such as `#Dream/Timbre` opens it.
+The existing Acid, Night Glass, Canopy and After the Rain compositions
+are original production studies. Their catalogue arrangements remain
+available under **Original study and connected tools**.
+
+- **Reference** identifies the licensed recording, listening passage and
+  evidence status.
+- **Score** opens the shared piano roll and neutral audition. Enter a
+  phrase locally or import practice MIDI. Changes follow the phrase to
+  the remaining checkpoints during the tab session. Save the score
+  explicitly to recall it later.
+- **Timbre** auditions isolated dry candidates on one score. Rack renders
+  up to six seconds at 24 kHz to estimate stereo RMS and attenuates louder
+  candidates toward the quietest. RMS controls a level cue and does not
+  measure perceived loudness. Open the parameter disclosure or edit the
+  candidate in its native instrument and apply it back to the study.
+- **Performance** compares score expression with equal velocity, pedal
+  up and articulation flags cleared. The keyboard guide uses the same
+  timed score and instrument.
+- **Production** compares the dry candidate with one selected insert.
+  Parameters are visible and the Effects Workbench provides further
+  inspection.
+- **Arrangement** brings layers in progressively, supports live mute
+  and solo, and shows attacks and the playhead against the score meter.
+  The original backing patterns follow the quarter-note grid. Their
+  musical accents and fixed-rate samples can still reflect their
+  original 4/4 tempo. Open the result in Rack to edit routing and save it.
+
+Authored lead phrases are readable JSON in `src/music/`. After the Rain's
+backing patterns live separately. The legacy catalogue keeps its original
+patches and gate behavior. See [the score decision](MUSIC-SCORE.md).
+
+## Earlier technical and listening notes
+
+### Reconstruction 001 · Acid Bass
 
 The reference is Josh Wink’s [Higher State of Consciousness (Tweekin Acid Funk)](https://open.spotify.com/track/6cJ3yBgG1VzRpf4xrKsfB8), verified in Spotify’s catalogue. Listen for pitch changes that remain connected while the tone sweeps through a narrow, bright band and some steps push through more strongly. The reference is an external link. Fourier plays its own sequence and synthesis.
 

@@ -50,5 +50,5 @@ export function playScore(rack: RackConfig, onTick: (tick: number) => void, loop
   }
   void audio.resume().catch(() => { stop(); onEnd(); });
   frame = requestAnimationFrame(draw);
-  return { dispose: stop };
+  return { dispose: stop, sync: player.sync };
 }

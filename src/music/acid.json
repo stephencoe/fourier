@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "title": "Acid bass · original study",
+  "ppq": 480,
+  "tempos": [
+    {
+      "tick": 0,
+      "us": 476190
+    }
+  ],
+  "meters": [
+    {
+      "tick": 0,
+      "beats": 4,
+      "unit": 4
+    }
+  ],
+  "phrases": [
+    {
+      "id": "phrase",
+      "name": "Acid line",
+      "length": 1920,
+      "notes": [
+        {"tick": 0, "pitch": 41, "velocity": 127, "duration": 74, "accent": true},
+        {"tick": 120, "pitch": 41, "velocity": 127, "duration": 120, "glide": true},
+        {"tick": 240, "pitch": 53, "velocity": 127, "duration": 102},
+        {"tick": 480, "pitch": 44, "velocity": 127, "duration": 74},
+        {"tick": 600, "pitch": 41, "velocity": 127, "duration": 74},
+        {"tick": 840, "pitch": 48, "velocity": 127, "duration": 120, "accent": true, "glide": true},
+        {"tick": 960, "pitch": 51, "velocity": 127, "duration": 102},
+        {"tick": 1080, "pitch": 41, "velocity": 127, "duration": 74},
+        {"tick": 1320, "pitch": 44, "velocity": 127, "duration": 74, "accent": true},
+        {"tick": 1440, "pitch": 39, "velocity": 127, "duration": 74},
+        {"tick": 1560, "pitch": 41, "velocity": 127, "duration": 120, "glide": true},
+        {"tick": 1680, "pitch": 46, "velocity": 127, "duration": 102}
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "name": "Acid build",
+      "phrase": "phrase",
+      "repeat": 4
+    }
+  ]
+}

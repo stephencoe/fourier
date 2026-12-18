@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "title": "Canopy · original study",
+  "ppq": 480,
+  "tempos": [
+    {
+      "tick": 0,
+      "us": 352941
+    }
+  ],
+  "meters": [
+    {
+      "tick": 0,
+      "beats": 4,
+      "unit": 4
+    }
+  ],
+  "phrases": [
+    {
+      "id": "phrase",
+      "name": "Piano phrase",
+      "length": 1920,
+      "notes": [
+        {"tick": 0, "pitch": 69, "velocity": 79, "duration": 84},
+        {"tick": 360, "pitch": 64, "velocity": 79, "duration": 84},
+        {"tick": 720, "pitch": 72, "velocity": 79, "duration": 84},
+        {"tick": 1080, "pitch": 67, "velocity": 79, "duration": 84},
+        {"tick": 1200, "pitch": 64, "velocity": 79, "duration": 84},
+        {"tick": 1440, "pitch": 62, "velocity": 79, "duration": 84}
+      ]
+    }
+  ],
+  "sections": []
+}

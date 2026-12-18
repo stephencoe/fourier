@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "title": "Night Glass · original study",
+  "ppq": 480,
+  "tempos": [
+    {
+      "tick": 0,
+      "us": 472441
+    }
+  ],
+  "meters": [
+    {
+      "tick": 0,
+      "beats": 4,
+      "unit": 4
+    }
+  ],
+  "phrases": [
+    {
+      "id": "phrase",
+      "name": "Pluck phrase",
+      "length": 1920,
+      "notes": [
+        {"tick": 0, "pitch": 62, "velocity": 79, "duration": 84},
+        {"tick": 360, "pitch": 69, "velocity": 79, "duration": 84},
+        {"tick": 720, "pitch": 65, "velocity": 79, "duration": 84},
+        {"tick": 960, "pitch": 64, "velocity": 79, "duration": 84},
+        {"tick": 1200, "pitch": 67, "velocity": 79, "duration": 84},
+        {"tick": 1560, "pitch": 62, "velocity": 79, "duration": 84}
+      ]
+    }
+  ],
+  "sections": []
+}

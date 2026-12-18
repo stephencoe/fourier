@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "title": "After the Rain · original study",
+  "ppq": 480,
+  "tempos": [
+    {
+      "tick": 0,
+      "us": 437956
+    }
+  ],
+  "meters": [
+    {
+      "tick": 0,
+      "beats": 4,
+      "unit": 4
+    }
+  ],
+  "phrases": [
+    {
+      "id": "phrase",
+      "name": "Piano phrase",
+      "length": 7680,
+      "notes": [
+        {"tick": 0, "pitch": 74, "velocity": 119, "duration": 288, "accent": true},
+        {"tick": 360, "pitch": 81, "velocity": 79, "duration": 288},
+        {"tick": 720, "pitch": 77, "velocity": 79, "duration": 288},
+        {"tick": 1200, "pitch": 76, "velocity": 79, "duration": 288},
+        {"tick": 1440, "pitch": 72, "velocity": 79, "duration": 288},
+        {"tick": 2160, "pitch": 77, "velocity": 79, "duration": 288},
+        {"tick": 2520, "pitch": 84, "velocity": 119, "duration": 288, "accent": true},
+        {"tick": 3000, "pitch": 81, "velocity": 79, "duration": 288},
+        {"tick": 3360, "pitch": 76, "velocity": 79, "duration": 288},
+        {"tick": 3840, "pitch": 79, "velocity": 119, "duration": 288, "accent": true},
+        {"tick": 4320, "pitch": 77, "velocity": 79, "duration": 288},
+        {"tick": 4560, "pitch": 74, "velocity": 79, "duration": 288},
+        {"tick": 5040, "pitch": 69, "velocity": 79, "duration": 288},
+        {"tick": 5280, "pitch": 72, "velocity": 79, "duration": 288},
+        {"tick": 6000, "pitch": 76, "velocity": 79, "duration": 288},
+        {"tick": 6360, "pitch": 81, "velocity": 119, "duration": 288, "accent": true},
+        {"tick": 6720, "pitch": 79, "velocity": 79, "duration": 288},
+        {"tick": 7200, "pitch": 73, "velocity": 79, "duration": 288},
+        {"tick": 7440, "pitch": 76, "velocity": 79, "duration": 240}
+      ]
+    }
+  ],
+  "sections": []
+}

@@ -483,3 +483,13 @@ precise fields. An event picker reaches coincident notes whose markers
 cover one another. Saving by title stores the score independently of
 the audition instrument and effect. The Rack inspector reopens the same
 score for editing or guided practice.
+
+## Shared reconstruction checkpoints · #104
+
+Fixed-score dry comparisons remove a change of notes when comparing
+patches. The app renders a bounded six-second stereo window using the
+Rack graph and attenuates candidates toward the quietest RMS. Timbre,
+performance, production and arrangement are independently selectable.
+The arrangement keeps the original backing and can take an edited or
+imported lead. That pairing is a listening tool and still calls for
+review of rhythmic and harmonic fit in #83.
