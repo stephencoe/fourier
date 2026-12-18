@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { assignPad, padNotes, starterBeat } from "../dist/builder-settings.js";
+import { packPatch, readPatch, samplePatch } from "../dist/patch-library.js";
+import { parseRackPattern } from "../dist/rack-instruments.js";
+import { samplerSettings, zoneSelector } from "../dist/sampler-settings.js";
+import { soundAsset } from "../dist/workspace.js";
+
+const original = soundAsset("Pan", Float32Array.of(0, .4, -.3, .2, 0), 8000, "microphone");
+const recording = { name: original.name, data: original.data, rate: original.rate };
+
+test("builder replaces a mapping while preserving untrimmed original audio", () => {
+  const empty = { ...samplerSettings(), builderView: "pads" };
+  const kit = assignPad(empty, padNotes[2], recording, 1, 4);
+  assert.equal(kit.recordings[0].data, original.data);
+  const selected = zoneSelector(kit.zones);
+  assert.equal(selected(padNotes[1], 90), undefined);
+  assert.equal(selected(padNotes[2], 90).root, padNotes[2]);
+  assert.deepEqual([kit.zones[0].start, kit.zones[0].end], [1, 4]);
+  const replacement = assignPad(kit, padNotes[2], { ...recording, name: "Spoon" }, 0, 5);
+  assert.equal(replacement.recordings[0].data, original.data);
+  assert.equal(replacement.recordings[replacement.zones[0].recording].name, "Spoon");
+  assert.equal(kit.zones[0].recording, 0);
+  assert.equal(replacement.zones.length, 1);
+});
+
+test("audition octave round trips independently from pitch, pad mapping and beat", () => {
+  const initial = assignPad({ ...samplerSettings(), builderView: "keyboard" }, padNotes[0], recording, 0, 5);
+  const settings = { ...initial, auditionOctave: 6, zones: [{ ...initial.zones[0], root: 58, tune: -100 }] };
+  const patch = { version: 2, name: "Kitchen Drum Kit", id: "kitchen", instrument: "sampler", settings };
+  const restored = readPatch(JSON.parse(JSON.stringify(packPatch(patch))));
+  assert.deepEqual(restored, patch);
+  assert.equal(starterBeat(settings), starterBeat(initial));
+  assert.deepEqual(parseRackPattern("sampler", starterBeat(settings)).filter(step => step.note !== null).map(step => step.note),
+    Array(4).fill(padNotes[0]));
+  assert.throws(() => readPatch(packPatch({ ...patch, settings: { ...settings, auditionOctave: 12 } })), /out of range/);
+});
+
+test("old single-sample patches still open and an added audition octave survives export", () => {
+  const legacy = samplePatch("Pan", original);
+  assert.deepEqual(readPatch(packPatch(legacy)), legacy);
+  const edited = { ...legacy, auditionOctave: 3 };
+  assert.deepEqual(readPatch(packPatch(edited)), edited);
+});

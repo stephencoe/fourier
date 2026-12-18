@@ -88,24 +88,25 @@ export function applyRackEffect(id: number, settings: EffectSettings, bypass: bo
 }
 
 let resetRack: ReturnType<typeof newRack> | undefined;
-let pendingPatch: { patch: EditablePatch; pattern?: string; bpm?: number } | undefined;
+let pendingPatch: { patch: EditablePatch; pattern?: string; bpm?: number; openPattern?: boolean } | undefined;
 let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; scroll: number } | undefined;
 
-export function addPatchToRack(patch: EditablePatch, pattern?: string, bpm?: number) {
-  const tracks = savedRack?.tracks ?? newRack().tracks;
+export function addPatchToRack(patch: EditablePatch, pattern?: string, bpm?: number, openPattern = false) {
+  const tracks = savedRack?.tracks ?? (openPattern ? [] : newRack().tracks);
   if (!canAddInstrument(tracks, patch.instrument === "sample" ? "sample-patch" : patch.instrument)) throw new Error("Rack is full. Remove a track to make room.");
   const snapshot = patch.instrument === "sampler" ? trackFromPatch(patch, 1).native! : patch.instrument !== "sample" ? structuredClone(patch) : tracks.map(track => track.patch).find(item => item && item.id === patch.id &&
-    item.name === patch.name && item.root === patch.root && item.sound.id === patch.sound.id &&
+    item.name === patch.name && item.root === patch.root && item.auditionOctave === patch.auditionOctave && item.sound.id === patch.sound.id &&
     item.original.id === patch.original.id && JSON.stringify(item.shape) === JSON.stringify(patch.shape)) ?? patch;
   if (!fitsRackAudio(tracks, snapshot)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
-  pendingPatch = { patch: snapshot, pattern, bpm };
+  pendingPatch = { patch: snapshot, pattern, bpm, openPattern };
   location.hash = "Rack";
 }
 
 
 export function rackWorkbench() {
   if (transfer) { resetRack = undefined; view = undefined; }
-  const config = transfer ? rackFromReconstruction(transfer.source) : savedRack ?? newRack();
+  const config = transfer ? rackFromReconstruction(transfer.source)
+    : savedRack ?? (pendingPatch?.openPattern ? { ...newRack(), bars: 1, tracks: [] } : newRack());
   if (transfer) {
     const [acid, kick, hat, clap] = config.tracks;
     if (transfer.buildUp) {
@@ -204,8 +205,9 @@ export function rackWorkbench() {
     while (config.tracks.some(track => track.id === nextId)) nextId++;
     return nextId++;
   }
+  let openedPattern: number | undefined;
   if (pendingPatch) {
-    const { patch, pattern, bpm } = pendingPatch;
+    const { patch, pattern, bpm, openPattern } = pendingPatch;
     const track = trackFromPatch(patch, allocateTrackId());
     if (pattern !== undefined) {
       parseRackPattern(track.type, pattern);
@@ -214,7 +216,9 @@ export function rackWorkbench() {
     if (!savedRack && bpm !== undefined) config.bpm = bpm;
     config.tracks.push(track);
     selected = track.id;
-    message.textContent = "Patch added. Press Play to hear it in the arrangement.";
+    if (openPattern) openedPattern = track.id;
+    message.textContent = openPattern ? "Beat ready. Press Play or change the steps in Pattern."
+      : "Patch added. Press Play to hear it in the arrangement.";
     pendingPatch = undefined;
   }
   function trackName(track: InstrumentState) {
@@ -303,6 +307,9 @@ export function rackWorkbench() {
     for (const track of config.tracks) {
       const definition = instruments[track.type];
       const events = parseRackPattern(track.type, track.pattern);
+      const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
+      const padNames = new Map(sampler?.builderView
+        ? sampler.zones.map(zone => [zone.low, sampler.recordings[zone.recording].name]) : []);
       const lane = document.createElement("div");
       lane.className = "rack-lane";
       const enabled = active.has(track);
@@ -380,7 +387,7 @@ export function rackWorkbench() {
         cell.style.gridColumn = (step + 1) + (overview ? " / span 4" : "");
         cell.style.gridRow = "1";
         const note = event.note;
-        const name = note === null ? "Rest" : !definition.pitched ? "Hit" :
+        const name = note === null ? "Rest" : !definition.pitched ? "Hit" : padNames.get(note) ??
           ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][note % 12] + (Math.floor(note / 12) - 1);
         const { accent, tie, legato } = articulation(events.slice(barStart, barStart + 16), index, patch);
         const gate = track.type === "acid" ? tie ? 1 : legato ? Math.max(.85, patch.gate) : patch.gate : .7;
@@ -464,7 +471,7 @@ export function rackWorkbench() {
           return slider(id, parameter.label, parameter.min, parameter.max, current, parameter.step)
             .replace("<input ", `<input data-param="${parameter.id}" `);
         }).join("")}</div>
-      </details><details ${track.score ? 'hidden' : ''}><summary>Pattern</summary>
+      </details><details ${track.score ? 'hidden' : openedPattern === track.id ? 'open' : ''}><summary>Pattern</summary>
         <div data-pattern-editor></div><details><summary>Precise pattern text</summary>
         <label>${track.type === "drums" ? "Drum masks (00–FF), append ! for Accent" : definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
           <textarea name="pattern" rows="2" maxlength="512"></textarea></label>
@@ -555,10 +562,13 @@ export function rackWorkbench() {
     const pattern = card.querySelector("textarea")!;
     const error = card.querySelector(".rack-error")!;
     pattern.value = track.pattern;
+    const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
+    const padRows = sampler?.builderView ? [...sampler.zones].sort((a, b) => a.low - b.low)
+      .map(zone => ({ note: zone.low, name: sampler.recordings[zone.recording].name })) : undefined;
     const refreshPattern = patternEditor(card.querySelector("[data-pattern-editor]")!, track.type, track.pattern, text => {
       pattern.value = text;
       pattern.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    }, false, padRows);
     for (const editor of card.querySelectorAll<HTMLElement>("[data-automation]")) {
       const id = editor.dataset.automation as keyof typeof track.automation;
       const parameter = automation.find(item => item.id === id)!;
