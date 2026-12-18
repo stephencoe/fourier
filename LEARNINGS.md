@@ -535,3 +535,12 @@ the same PCM through the release. Held keyboard notes retain the full
 buffer. On score loops ending partway through a sixteenth, delay now
 takes the tempo from the score map so the clipped window's duration
 no longer retimes the repeats.
+
+## The Lighter reference · #90
+
+The owner identified the exposed piano riff as Francis Lai’s Love Story
+theme. The supplied simplified practice guide suggests A minor with G♯.
+Compare the theme with the exact DJ SS passage to establish its register,
+rhythm and edits before evaluating patches. The score editor can audition
+a local practice phrase through both dry pianos. The precise recording
+source and whether it was sampled or replayed remain open.

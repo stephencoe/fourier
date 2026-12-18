@@ -129,6 +129,7 @@ export function study(id: Study) {
       <dl>
         <dt>Documented</dt><dd>${notes.documented}${notes.evidence ?
           ` <a href="${notes.evidence.url}" rel="noopener" target="_blank">${notes.evidence.label}</a>` : ""}</dd>
+        ${notes.ownerListening ? `<dt>Owner listening</dt><dd>${notes.ownerListening}</dd>` : ""}
         <dt>Listening hypothesis</dt><dd>${notes.hypothesis}</dd>
         <dt>Original study</dt><dd>${notes.difference}</dd>
         <dt>Unverified</dt><dd>${notes.uncertainty}</dd>
