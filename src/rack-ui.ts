@@ -1,3 +1,4 @@
+import { pitchName, scoreGrid, scorePhrase, upperBound } from "./music-score.js";
 import { compressor, duck } from "./dynamics.js";
 import { room } from "./room.js";
 import { defaultDelay, defaultSaturation, type EffectSettings } from "./effects.js";
@@ -115,6 +116,7 @@ export function rackWorkbench() {
     <div class="row rack-tools">
       ${slider("rack-tempo", "Tempo (BPM)", 60, 180, config.bpm)}
     </div>
+    <p id="rack-score-clock" hidden>Tempo, meter and loop follow the score.</p>
     <section aria-labelledby="rack-arrangement-title">
       <h2 id="rack-arrangement-title">Arrangement</h2>
       <div class="row rack-tools">
@@ -220,17 +222,32 @@ export function rackWorkbench() {
     $("rack-assets").hidden = !config.tracks.some(track => track.patch);
   }
 
+  function arrangementGrid() {
+    const clock = config.scoreClock;
+    if (!clock) return;
+    const quarter = clock.ppq;
+    return {
+      ticks: clock.to - clock.from, from: clock.from, ppq: quarter,
+      marks: scoreGrid(clock, clock.to).filter(mark => mark.tick >= clock.from),
+    };
+  }
+
   function paintPlayhead() {
     if (currentStep < 0) {
       timeline.style.removeProperty("--rack-playhead");
       position.textContent = "Stopped";
     } else {
-      timeline.style.setProperty("--rack-playhead", String(currentStep));
+      const grid = arrangementGrid();
+      const visualSteps = grid ? 4 * grid.ticks / grid.ppq : 16 * config.bars;
+      timeline.style.setProperty("--rack-playhead", String(currentStep * 16 * config.bars / visualSteps));
       if ($<HTMLInputElement>("follow").checked) {
         const width = timeline.querySelector(".rack-measures")!.clientWidth;
-        timeline.scrollLeft = width * currentStep / (16 * config.bars) - timeline.clientWidth / 4;
+        timeline.scrollLeft = width * currentStep / visualSteps - timeline.clientWidth / 4;
       }
-      position.textContent = `Bar ${Math.floor(currentStep / 16) + 1} · Beat ${Math.floor(currentStep % 16 / 4) + 1}`;
+      const at = grid ? grid.from + currentStep * grid.ppq / 4 : 0;
+      const mark = grid?.marks[upperBound(grid.marks, at, mark => mark.tick) - 1];
+      position.textContent = mark ? `Bar ${mark.bar} · Beat ${mark.beat}` :
+        grid ? `Beat ${(currentStep / 4 + 1).toFixed(2)}` : `Bar ${Math.floor(currentStep / 16) + 1} · Beat ${Math.floor(currentStep % 16 / 4) + 1}`;
     }
     for (const lane of timeline.querySelectorAll(".rack-events")) {
       const now = [...lane.children].find(cell => (cell as HTMLElement).dataset.step === String(currentStep));
@@ -248,12 +265,14 @@ export function rackWorkbench() {
     const level = zoom.selectedIndex;
     timeline.style.setProperty("--measure", ["0px","12rem","max(22rem, 75vw)","52rem"][level]);
     const active = new Set(audibleTracks(config.tracks, config.stage).filter(track => track.gain > 0));
+    const grid = arrangementGrid();
     timeline.style.setProperty("--rack-bars", String(config.bars));
     timeline.innerHTML = `
       <div class="rack-lane">
         <span>Bar</span>
-        <div class="rack-measures">${Array.from({ length: config.bars }, (_, bar) =>
-          `<span aria-label="Bar ${bar + 1}">${bar + 1}</span>`).join("")}</div>
+        <div class="rack-measures">${grid ? grid.marks.filter(mark => mark.beat === 1).slice(0, 256).map(mark =>
+          `<span class="rack-score-bar" style="left:${100 * (mark.tick - grid.from) / grid.ticks}%">${mark.bar}</span>`).join("") :
+          Array.from({ length: config.bars }, (_, bar) => `<span aria-label="Bar ${bar + 1}">${bar + 1}</span>`).join("")}</div>
       </div>`;
     for (const track of config.tracks) {
       const definition = instruments[track.type];
@@ -275,6 +294,35 @@ export function rackWorkbench() {
       lane.firstElementChild!.replaceWith(label);
       const cells = lane.lastElementChild as HTMLElement;
       cells.style.height = focus ? "7rem" : "2.8rem";
+      if (track.score || grid) {
+        const part = track.score;
+        const ppq = grid?.ppq ?? 4;
+        const from = grid?.from ?? 0;
+        const length = grid?.ticks ?? config.bars * 16;
+        const notes = part ? scorePhrase(part.document, part.phrase).notes.map(note => ({
+          pitch: note.pitch, tick: note.tick * ppq / part.document.ppq, duration: note.duration * ppq / part.document.ppq,
+        })) : Array.from({ length: Math.min(4096, Math.ceil(length * 4 / ppq)) }, (_, index) => {
+          const note = events[index % events.length].note;
+          return note === null ? [] : [{ pitch: note, tick: from + index * ppq / 4, duration: ppq * .175 }];
+        }).flat();
+        const visible = notes.filter(note => note.tick < from + length && note.tick + note.duration > from).slice(0, 1024);
+        const low = Math.min(...visible.map(note => note.pitch));
+        const span = Math.max(1, Math.max(...visible.map(note => note.pitch)) - low);
+        for (const note of visible) {
+          const left = Math.max(0, note.tick - from);
+          const right = Math.min(length, note.tick + note.duration - from);
+          const cell = document.createElement("span");
+          cell.className = "rack-event rack-score-note";
+          cell.style.left = `${100 * left / length}%`;
+          cell.style.width = `${100 * (right - left) / length}%`;
+          cell.style.top = `${(1 - (note.pitch - low) / span) * 65}%`;
+          cell.title = definition.pitched ? pitchName(note.pitch) : "Hit";
+          cells.append(cell);
+        }
+        lane.lastElementChild!.setAttribute("aria-label", trackName(track) + " score");
+        timeline.append(lane);
+        continue;
+      }
       const notes = events.flatMap(e => e.note === null ? [] : [e.note]);
       const low = Math.min(...notes);
       const spread = Math.max(1, Math.max(...notes) - low);
@@ -377,7 +425,7 @@ export function rackWorkbench() {
           return slider(id, parameter.label, parameter.min, parameter.max, current, parameter.step)
             .replace("<input ", `<input data-param="${parameter.id}" `);
         }).join("")}</div>
-      </details><details><summary>Pattern</summary>
+      </details><details ${track.score ? 'hidden' : ''}><summary>Pattern</summary>
         <div data-pattern-editor></div><details><summary>Precise pattern text</summary>
         <label>${track.type === "drums" ? "Drum masks (00–FF), append ! for Accent" : definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
           <textarea name="pattern" rows="2" maxlength="512"></textarea></label>
@@ -385,6 +433,7 @@ export function rackWorkbench() {
         <small>16 steps per bar. Separate bars with |.</small>
         <small class="rack-error" aria-live="polite"></small>
       </details></details>
+      ${track.score ? '<p class="rack-score-label"></p>' : ''}
       <details>
         <summary>Effects</summary>
         <div class="row rack-tools">
@@ -412,6 +461,8 @@ export function rackWorkbench() {
         <button name="reset">Reset instrument</button><button name="remove">Remove</button>
       </details>
       </div>`;
+    if (track.score) card.querySelector(".rack-score-label")!.textContent =
+      "Score · " + scorePhrase(track.score.document, track.score.phrase).name;
     const selectButton = card.querySelector<HTMLButtonElement>("[name=select]")!;
     selectButton.textContent = trackName(track);
     selectButton.onclick = () => select(track.id);
@@ -548,6 +599,9 @@ export function rackWorkbench() {
     $<HTMLInputElement>("rack-tempo").value = String(config.bpm);
     updateAdd();
     loopLength.value = String(config.bars);
+    loopLength.disabled = !!config.scoreClock;
+    $<HTMLInputElement>("rack-tempo").disabled = !!config.scoreClock;
+    $("rack-score-clock").hidden = !config.scoreClock;
     const entry = config.arrangement && Object.hasOwn(arrangements,config.arrangement) ? arrangements[config.arrangement] : undefined;
     $("rack-arrangement-title").textContent = entry?.name ?? "Arrangement";
     stage.replaceChildren(...[...(entry?.stages ?? ["Layer 1","Layer 2","Layer 3","Layer 4"]), "Effects"].map((name,i) => new Option(name,String(i+1))));

@@ -460,3 +460,19 @@ the lead-only candidates were within 0.16 dB RMS across the same phrase.
 The full arrangement peaked at 0.0292 of full scale. Those results
 check programmed level and headroom. Human comparison with the
 reference and physical-device playback remain in #83.
+
+## Music as data · #104
+
+At 480 ticks per quarter, with a change from 120 to 60 BPM at tick
+480, a key pressed at tick 120 and released at tick 960 lasts
+1.375 seconds. Sustain can extend the gate further. Rack now schedules
+these edges through the same graph as its grid lanes. MIDI CC64 and
+CC11 survive a single-part round trip. Dense scores still encounter the
+instrument's bounded voice pool. A physical note can occupy a slot
+through its release, so scheduled onsets skip full pools before rendering
+new PCM. See the [score decision](docs/MUSIC-SCORE.md).
+
+On the upstream DSP baseline all 33 test files passed. Headless
+Chromium exercised physical modelling, Circuit Lab, Microscope and the
+original Children study at 1280 × 900, 390 × 844 and 844 × 390.
+Physical-device and listening review are tracked in #83.

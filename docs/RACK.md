@@ -127,3 +127,10 @@ The After the Rain library entry shares its four-bar phrase, instrument
 patches and layer stages with Reconstruction 004. MIDI practice retains
 file velocities and note durations. Rack playback uses its usual
 sixteenth-note grid and accent flags.
+
+## Score lanes
+
+[Music scores](MUSIC-SCORE.md) add timestamped note lanes for supported
+pitched instruments. Score-led sessions use their tempo and time signature
+map. Version 4 files embed the score snapshots and retain native patches,
+effects and any embedded samples. Versions 1–3 remain readable.

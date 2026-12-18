@@ -3,21 +3,23 @@ export function stepClock(
   audio: BaseAudioContext, start: number, stepCount: number,
   duration: (step: number) => number,
   schedule: (step: number, at: number, length: number) => void,
+  loop = true,
 ) {
   let time = start;
   let step = 0;
   let stopped = false;
   function tick() {
-    if (stopped || audio.state !== "running") return;
+    if (stopped || step === stepCount || audio.state !== "running") return;
     const now = audio.currentTime;
     if (time < now) {
       time = now + 0.02;
       step = 0;
     }
-    while (time < now + 0.075) {
+    while (step < stepCount && time < now + 0.075) {
       const length = duration(step);
       schedule(step, time, length);
-      step = (step + 1) % stepCount;
+      step++;
+      if (loop && step === stepCount) step = 0;
       time += length;
     }
   }
