@@ -13,7 +13,7 @@ import { bassLab } from "./bass-lab.js";
 import { physicalInstrument } from "./physical-instrument.js";
 import { fmInstrument } from "./fm-instrument.js";
 import { journeyWorkbench } from "./journey-ui.js";
-import { makeInstrument, patchWorkbench } from "./patch-ui.js";
+import { instrumentLibrary, makeInstrument, patchWorkbench, sampleWorkspaceReturn } from "./patch-ui.js";
 import { rackWorkbench } from "./rack-ui.js";
 import { study } from "./study-ui.js";
 import { acidLab } from "./acid-lab.js";
@@ -47,7 +47,8 @@ const labs = {
   Acid: () => acidLab(),
   Bass: bassLab,
   Rack: rackWorkbench,
-  Instruments: patchWorkbench,
+  Instruments: instrumentLibrary,
+  InstrumentSample: patchWorkbench,
   Firefly: journeyWorkbench,
   Night: () => study("night"),
   Canopy: () => study("canopy"),
@@ -74,13 +75,16 @@ function render() {
   main.oninput = null;
   const route = location.hash.slice(1).split("/")[0];
   const lab = Object.hasOwn(labs, route) ? labs[route as keyof typeof labs] : undefined;
-  const playground = !lab && route !== "Laboratory";
+  const explore = route === "Explore";
+  const playground = !lab && !explore && route !== "Laboratory";
+  const reference = route === "Rack" || route.startsWith("Instrument");
+  document.body.classList.toggle("instrument-page", reference);
   $("playground-link").removeAttribute("aria-current");
   $("laboratory-link").removeAttribute("aria-current");
   $("instruments-link").removeAttribute("aria-current");
   $("rack-link").removeAttribute("aria-current");
-  $("reconstructions-link").removeAttribute("aria-current");
-  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy" || route === "Dream" || route === "Breathe") ? "reconstructions-link" :
+
+  const current = route === "Rack" ? "rack-link" : (explore || route === "AcidStudy" || route === "Reconstructions" || route === "Night" || route === "Canopy" || route === "Dream" || route === "Breathe") ? "laboratory-link" :
     (route.startsWith("Instrument") || route === "MIDI" || route === "Score") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 
@@ -93,12 +97,12 @@ function render() {
     lab();
     // Keep interaction on the instrument surface and its top-level reading below.
     const instrument = document.createElement("section");
-    instrument.className = "workbench";
+    instrument.className = reference ? "workbench instrument-surface" : "workbench";
     const heading = main.querySelector("h1")!;
-    const back = builderReturn(route);
+    const back = builderReturn(route) ?? sampleWorkspaceReturn(route);
     if (back) heading.after(back);
     const playback = main.querySelector(".transport");
-    if (playback) heading.after(playback);
+    if (playback?.parentElement === main) heading.after(playback);
     const panic = main.querySelector("#synth-panic");
     if (panic) {
       const strip = document.createElement("div");
@@ -106,7 +110,7 @@ function render() {
       strip.append(panic);
       heading.after(strip);
     }
-    heading.id = "experiment-title";
+    heading.id ||= "experiment-title";
     instrument.setAttribute("aria-labelledby", heading.id);
     for (const element of Array.from(main.childNodes)) {
       if (!(element instanceof HTMLDetailsElement)) instrument.append(element);
@@ -144,6 +148,17 @@ function render() {
     $("library-handoff").onclick = () => handoff(sound, "Factory");
     $("library-instrument").onclick = () => makeInstrument(sound);
     $("library-inspect").onclick = () => handoff(sound, "Microscope");
+  } else if (explore) {
+    main.innerHTML = `
+      <section class="workbench landing">
+        <h1>Explore</h1>
+        <div class="invitations">
+          <a href="#Laboratory">Laboratory</a>
+          <a href="#Reconstructions">Rebuild a classic</a>
+          <a href="#Anatomy">Anatomy of a song</a>
+          <a href="#Genres">The Genre Machine</a>
+        </div>
+      </section>`;
   } else {
     main.innerHTML = `
       <h1>Laboratory</h1><p>Experiment with one sound technique at a time.</p>

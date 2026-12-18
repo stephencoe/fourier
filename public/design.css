@@ -180,3 +180,40 @@ a { color: inherit; text-underline-offset: .25em; }
   .top nav { grid-template-columns: repeat(2,auto); justify-content: space-around; }
   .wordmark { font-size: 1.25rem; }
 }
+
+/* Instrument workspaces share a material palette across operating-system themes. */
+.instrument-page {
+  --surface-page: #eae8e2;
+  --surface-panel: #f9f7f2;
+  --surface-deck: #efede7;
+  --surface-control: #fffdfa;
+  --surface-line: #cac6bd;
+  --surface-text: #24292c;
+  --surface-muted: #545d61;
+  --surface-accent: #a63e2c;
+  --surface-live: #f6a18b;
+  --surface-kit: #447568;
+  --surface-bass: #a44535;
+  --surface-keys: #675a88;
+  --surface-sample: #376e85;
+  --surface-percussion: #856023;
+}
+@media (prefers-color-scheme: dark) {
+  .instrument-page {
+    color-scheme: dark;
+    --surface-page: #1b1e21;
+    --surface-panel: #25292d;
+    --surface-deck: #1e2226;
+    --surface-control: #30363c;
+    --surface-line: #41494f;
+    --surface-text: #f2efe9;
+    --surface-muted: #bdc5c6;
+    --surface-accent: #ffa58f;
+    --surface-live: #f6a18b;
+    --surface-kit: #9dc6af;
+    --surface-bass: #efa38f;
+    --surface-keys: #c3b4df;
+    --surface-sample: #a2c6d6;
+    --surface-percussion: #e2bf82;
+  }
+}

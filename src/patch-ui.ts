@@ -1,3 +1,7 @@
+import { icon, instrumentAudition, instrumentIdentity, waveformThumbnail } from "./instrument-surface.js";
+import { instrumentState, type InstrumentType } from "./rack-instruments.js";
+import { trackFromPatch } from "./rack-session.js";
+import { loadRecordedInstrument, recordedInstruments, type RecordedInstrument } from "./instrument-library.js";
 import { bindEnvelopeLesson, bindFilterLesson, envelopeLesson, filterLesson } from "./sound-lessons.js";
 import { defaultSampleShape, sampleFilters, sampleShapeControls } from "./sample-shape.js";
 import { openNative } from "./native-patch-ui.js";
@@ -15,9 +19,10 @@ let rackApply: ((patch: SamplePatch) => void) | undefined;
 
 export function openPatch(patch: SamplePatch, rack = false, apply?: (patch: SamplePatch) => void) {
   rackApply = apply;
+  sampleView = "play";
   draft = rack ? { ...patch, id: crypto.randomUUID() } : patch;
   fromRack = rack;
-  location.hash = "Instruments";
+  location.hash = "InstrumentSample";
 }
 
 export function makeInstrument(sound: SoundAsset, original = sound, root = 57) {
@@ -26,34 +31,207 @@ export function makeInstrument(sound: SoundAsset, original = sound, root = 57) {
 }
 
 
+const factoryInstruments = [
+  ["synth", "Synth 01", "Subtractive synthesiser", "InstrumentSynth"],
+  ["acid", "Acid", "Bass synthesiser", "InstrumentAcid"],
+  ["fm", "Synth 02 · FM", "FM synthesiser", "InstrumentFM"],
+  ["physical", "Physical Modelling", "Plucked strings and resonators", "InstrumentPhysical"],
+  ["riff", "Riff voices", "Hybrid instrument", "InstrumentRiff"],
+  ["drums", "Drum kit", "Eight percussion voices", "InstrumentDrums"],
+  ["sampler", "Sampler 01", "Sample mapping", "InstrumentSampler"],
+] as const;
+
+let libraryGroup: "mine" | "factory" = "factory";
+let libraryQuery = "";
+let libraryVisited = false;
+
+export function instrumentLibrary() {
+  const signal = routeSignal();
+  const audition = instrumentAudition();
+  $("content").innerHTML = `
+    <div class="surface-heading">
+      <h1>Instruments</h1>
+      <a class="surface-primary" href="#InstrumentBuilder/new">${icon("plus")} New instrument</a>
+    </div>
+    <div class="surface-toolbar">
+      <div class="surface-segments" role="group" aria-label="Instrument collection">
+        <button id="library-mine">My instruments</button><button id="library-factory">Factory</button>
+      </div>
+      <label class="library-search">Search instruments <input id="library-search" type="search" placeholder="Name or type"></label>
+    </div>
+    <p id="library-status" role="status"></p>
+    <div id="library-cards" class="instrument-cards"></div>
+    <details class="library-utilities"><summary>Import and tools</summary>
+      <label>Import patch JSON <input id="import-patch" type="file" accept=".json,application/json"></label>
+      <div class="row"><a href="#InstrumentSample">Open sample workspace</a><a href="#Score">Score editor</a><a href="#MIDI">Import MIDI</a></div>
+    </details>`;
+  const search = $<HTMLInputElement>("library-search");
+  const status = $("library-status");
+  let saved: EditablePatch[] = [];
+  let loading = true;
+  let request = 0;
+  let savedSelected = libraryVisited;
+  const report = (error: unknown) => { if (!signal.aborted) status.textContent = (error as Error).message; };
+
+  function card(name: string, description: string, type: InstrumentType, open: () => void | Promise<void>,
+    preview?: () => ReturnType<typeof instrumentState> | Promise<ReturnType<typeof instrumentState>>, patch?: EditablePatch) {
+    const identity = instrumentIdentity(type, patch?.instrument === "sampler" && patch.settings.builderView === "pads");
+    const element = document.createElement("article");
+    element.className = "instrument-card";
+    element.dataset.family = identity.family;
+    element.innerHTML = `<button class="instrument-card-open"><span class="instrument-card-face">${icon(identity.glyph)}</span>
+        <span class="instrument-card-name"></span><small></small></button>
+      <div class="instrument-card-actions">${preview ? `<button data-audition>${icon("play")}</button>` : ""}
+        ${patch ? '<details><summary>More</summary><button data-rack>Add to Rack</button><button data-export>Export patch</button><button data-delete>Delete patch</button></details>' : ""}</div>`;
+    const zone = patch?.instrument === "sampler" ? patch.settings.zones[0] : undefined;
+    const pcm = patch?.instrument === "sample" ? patch.sound.data :
+      patch?.instrument === "sampler" && zone ? patch.settings.recordings[zone.recording].data.subarray(zone.start, zone.end) : undefined;
+    if (pcm) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 32;
+      canvas.setAttribute("aria-hidden", "true");
+      waveformThumbnail(canvas, pcm);
+      element.querySelector(".instrument-card-face")!.append(canvas);
+    }
+    element.querySelector(".instrument-card-name")!.textContent = name;
+    element.querySelector("small")!.textContent = description;
+    const run = async (action: () => void | Promise<void>) => {
+      try { await action(); } catch (error) { report(error); }
+    };
+    element.querySelector<HTMLButtonElement>(".instrument-card-open")!.onclick = () => {
+      ++request;
+      audition.stop();
+      void run(open);
+    };
+    const play = element.querySelector<HTMLButtonElement>("[data-audition]");
+    if (play && preview) {
+      play.title = "Audition " + name;
+      play.setAttribute("aria-label", play.title);
+      play.onclick = () => {
+        const current = ++request;
+        audition.stop();
+        void run(async () => {
+          const state = await preview();
+          if (!signal.aborted && current === request) await audition.play(state);
+        });
+      };
+    }
+    if (patch) {
+      element.querySelector<HTMLButtonElement>("[data-rack]")!.onclick = () => void run(() => addPatchToRack(patch));
+      element.querySelector<HTMLButtonElement>("[data-export]")!.onclick = () => downloadJSON(name, packPatch(patch));
+      element.querySelector<HTMLButtonElement>("[data-delete]")!.onclick = () => {
+        if (!confirm("Delete this instrument from the local library?")) return;
+        void run(async () => {
+          await deletePatch(patch.id);
+          if (draft?.id === patch.id) draft = undefined;
+          await refresh();
+          if (!signal.aborted) $("library-mine").focus();
+        });
+      };
+    }
+    return element;
+  }
+
+  function draw() {
+    $("library-mine").setAttribute("aria-pressed", String(libraryGroup === "mine"));
+    $("library-factory").setAttribute("aria-pressed", String(libraryGroup === "factory"));
+    const matches = (name: string, kind: string) => (name + " " + kind).toLowerCase().includes(libraryQuery.trim().toLowerCase());
+    const factory = factoryInstruments.filter(([, name, kind]) => matches(name, kind)).map(([type, name, kind, route]) =>
+      card(name, kind, type, () => { location.hash = route; }, type === "sampler" ? undefined : () => instrumentState(type, 1)));
+    for (const [id, entry] of Object.entries(recordedInstruments)) {
+      if (!matches(entry.name, "Recorded instrument")) continue;
+      const load = () => loadRecordedInstrument(id as RecordedInstrument, signal);
+      factory.push(card(entry.name, "Recorded instrument", "sampler", async () => {
+        const current = request;
+        const patch = await load();
+        if (!signal.aborted && current === request) openNative(patch);
+      }, async () => trackFromPatch(await load(), 1)));
+    }
+    const mine = saved.flatMap(patch => {
+      const type = patch.instrument === "sample" ? "sample-patch" : patch.instrument;
+      const kind = instrumentIdentity(type, patch.instrument === "sampler" && patch.settings.builderView === "pads").mapping;
+      return matches(patch.name, kind) ? [card(patch.name, kind, type, () => {
+        if (patch.instrument === "sample") openPatch(patch);
+        else openNative(patch);
+      }, patch.instrument === "sampler" && !patch.settings.zones.length ? undefined : () => trackFromPatch(patch, 1), patch)] : [];
+    });
+    const cards = libraryGroup === "factory" ? factory : mine;
+    $("library-cards").replaceChildren(...cards);
+    if (!cards.length) $("library-cards").textContent = loading && libraryGroup === "mine" ? "Loading instruments…" :
+      !libraryQuery && libraryGroup === "mine" ? "Save an instrument to see it here." : "No matching instruments.";
+  }
+  async function refresh() {
+    saved = await listPatches();
+    if (signal.aborted) return;
+    loading = false;
+    if (!savedSelected && saved.length && !libraryQuery) libraryGroup = "mine";
+    savedSelected = libraryVisited = true;
+    draw();
+  }
+  search.value = libraryQuery;
+  search.oninput = () => { savedSelected = libraryVisited = true; libraryQuery = search.value; draw(); };
+  for (const group of ["mine", "factory"] as const) {
+    $("library-" + group).onclick = () => { savedSelected = libraryVisited = true; libraryGroup = group; draw(); };
+  }
+  $<HTMLInputElement>("import-patch").onchange = async event => {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    try {
+      if (file.size > 72 * 1024 * 1024) throw Error("Patch file is too large.");
+      const patch = { ...readPatch(JSON.parse(await file.text())), id: crypto.randomUUID() };
+      if (signal.aborted) return;
+      if (patch.instrument === "sample") openPatch(patch);
+      else openNative(patch);
+    } catch (error) { report(error); }
+  };
+  draw();
+  void refresh().catch(report);
+}
+
+let sampleView = "play";
+let sampleReturn: string | undefined;
+
+export function sampleWorkspaceReturn(route: string) {
+  if (route !== sampleReturn) return;
+  const link = document.createElement("a");
+  link.href = "#InstrumentSample";
+  link.textContent = "Return to sample instrument";
+  return link;
+}
+
 export function patchWorkbench() {
   const signal = routeSignal();
   const transfer = workspace();
+  sampleReturn = undefined;
   $("content").innerHTML = `
-    <h1>Instruments</h1><p><a class="instrument-builder-link" href="#InstrumentBuilder/new">Build an instrument</a></p><div class="row"><a href="#Score">Edit a musical score</a><a href="#MIDI">Import local MIDI and practise</a></div>
-    <p><a href="#InstrumentSynth">Play Synth 01</a> · <a href="#InstrumentAcid">Play Acid</a> · <a href="#InstrumentFM">Play Synth 02</a> · <a href="#InstrumentPhysical">Play physical models</a> · <a href="#InstrumentRiff">Play riff voices</a> · <a href="#InstrumentDrums">Play drums</a> · <a href="#InstrumentSampler">Play Sampler 01</a></p>
-    <div class="row">
-      <label>Saved patches <select id="patches"></select></label>
-      <button id="recall-patch">Recall</button>
-      <button id="rack-saved-patch">Add saved patch to Rack</button>
+    <div class="surface-heading"><h1 id="sample-title">Sample workspace</h1>
+      <a href="${fromRack ? "#Rack" : "#Instruments"}">${fromRack ? "Return to Rack" : "Instrument library"}</a>
     </div>
-    <details><summary>Import a patch</summary><label>Patch JSON <input id="import-patch" type="file" accept=".json,application/json"></label></details>
     <p id="patch-status" role="status"></p>
     <section id="patch-editor" hidden aria-label="Sample patch">
-      <div class="row">
-        <label>Patch name <input id="patch-name" maxlength="80"></label>
-        <button id="preview-patch">Play sample</button><button id="stop-patch">Stop</button>
+      <div class="surface-toolbar">
+        <div class="surface-segments" role="group" aria-label="Sample view">
+          <button data-sample-view="play">${icon("play")} Play</button><button data-sample-view="shape">${icon("mix")} Shape</button>
+          <button data-sample-view="source">${icon("wave")} Source</button>
+        </div>
+        <button id="preview-patch" aria-label="Play sample" title="Play sample">${icon("play")}</button>
+        <button id="stop-patch" aria-label="Stop sample" title="Stop sample">${icon("stop")}</button>
       </div>
+      ${chart("patch-wave", "Sample waveform")}
+      <div data-sample-panel="play">
       <div class="row" aria-label="Play notes">
         <label>Original pitch <select id="patch-root"></select></label>
         <label>Keyboard octave <select id="sample-octave">${[2, 3, 4, 5, 6].map(n => `<option ${n === 4 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       </div>
       <div class="synth-keys" id="sample-keys" role="group" aria-label="Sample keyboard">${keyboardMarkup()}</div>
-      <fieldset><legend>Shape</legend><div class="grid">
+      </div><fieldset data-sample-panel="shape"><legend>Shape</legend><div class="grid">
         ${sampleShapeControls.map(([key, label, min, max, step]) => slider("sample-" + key, label, min, max, defaultSampleShape[key], step)).join("")}
         <label>Filter <select id="sample-filter">${sampleFilters.map(mode => `<option>${mode}</option>`).join("")}</select></label>
       </div>${envelopeLesson}${filterLesson}</fieldset>
-      <details><summary>Source and processing history</summary>
+      <section data-sample-panel="source" aria-label="Source and processing history">
       <div class="row">
         <button id="play-original">Compare original</button>
         <button id="inspect-original">Inspect original</button>
@@ -61,15 +239,14 @@ export function patchWorkbench() {
         <button id="modify-patch">Shape sample with grains</button>
         <button id="replay-grains" hidden>Reopen grain settings</button>
       </div>
-      ${chart("patch-wave", "Sample waveform")}
       <p>Signal path · Sample → Filter → Amplitude → Output</p>
       <p id="patch-source"></p>
-      <ol id="patch-history"></ol></details>
+      <ol id="patch-history"></ol></section>
       <div class="row">
         <button id="save-patch">Save locally</button>
         <button id="rack-draft-patch">Add to Rack</button>
         <button id="rack-apply-patch" ${rackApply ? "" : "hidden"}>Apply to Rack instance</button>
-      </div><details><summary>Manage patch</summary><div class="row">
+      </div><details><summary>Manage instrument</summary><label>Instrument name <input id="patch-name" maxlength="80"></label><div class="row">
         <button id="copy-patch">Duplicate and save</button>
         <button id="export-patch">Export patch with audio</button>
         <button id="delete-patch">Delete saved patch</button>
@@ -77,14 +254,11 @@ export function patchWorkbench() {
       </div>
       <p>Saving or exporting includes the sample and its original audio.</p></details>
     </section>
-    ${soundPicker}
-    <a href="#Rack">${fromRack ? "Return to Rack arrangement" : "Open Rack"}</a>
-    <a href="#Playground">Find a sound in Playground</a>`;
+    <details id="sample-picker"><summary>Choose a source sound</summary>${soundPicker}</details>`;
   const editor = $("patch-editor");
-  const select = $<HTMLSelectElement>("patches");
   const name = $<HTMLInputElement>("patch-name");
   const status = $("patch-status");
-  const controls = [...editor.querySelectorAll("button"), $("recall-patch"), $("rack-saved-patch")] as HTMLButtonElement[];
+  const controls = [...editor.querySelectorAll("button")];
   const octave = $<HTMLSelectElement>("sample-octave");
   octave.onchange = () => { if (draft) draft = { ...draft, auditionOctave: Number(octave.value) }; };
   const root = $<HTMLSelectElement>("patch-root");
@@ -104,6 +278,8 @@ export function patchWorkbench() {
     stop();
     draft = patch;
     editor.hidden = !patch;
+    $("sample-title").textContent = patch?.name ?? "Sample workspace";
+    ($("sample-picker") as HTMLDetailsElement).open = !patch;
     if (!patch) return;
     name.value = patch.name;
     const shape = patch.shape ?? defaultSampleShape;
@@ -120,7 +296,10 @@ export function patchWorkbench() {
     const recipe = grainSettingsForSource(patch.sound, patch.original);
     const reopen = $("replay-grains");
     reopen.hidden = !recipe;
-    reopen.onclick = recipe ? () => handoff(patch.original, "Granular", patch.original, recipe) : null;
+    reopen.onclick = recipe ? () => {
+      sampleReturn = "Granular";
+      handoff(patch.original, "Granular", patch.original, recipe);
+    } : null;
     $("patch-source").textContent = `Source: ${patch.original.name} · ${patch.original.provenance} · ${patch.sound.duration.toFixed(2)} s`;
     $("patch-history").replaceChildren(...patch.sound.history.map(step => {
       const item = document.createElement("li");
@@ -130,18 +309,9 @@ export function patchWorkbench() {
   }
   function updateControls(busy: boolean) {
     for (const button of controls) button.disabled = busy;
-    $<HTMLButtonElement>("recall-patch").disabled = busy || !select.value;
-    $<HTMLButtonElement>("rack-saved-patch").disabled = busy || !select.value;
     $<HTMLButtonElement>("delete-patch").disabled = busy || !saved.some(item => item.id === draft?.id);
-    $<HTMLInputElement>("import-patch").disabled = busy;
   }
-  async function refresh() {
-    saved = await listPatches();
-    if (signal.aborted) return;
-    select.replaceChildren(...saved.map(patch => new Option(patch.name, patch.id)));
-    if (!saved.length) select.add(new Option("No saved patches", ""));
-    if (saved.some(item => item.id === draft?.id)) select.value = draft!.id;
-  }
+  async function refresh() { saved = await listPatches(); }
   async function act(action: () => Promise<void>) {
     updateControls(true);
     try { await action(); }
@@ -149,26 +319,16 @@ export function patchWorkbench() {
     finally { if (!signal.aborted) updateControls(false); }
   }
   const named = () => ({ ...draft!, name: name.value.trim() || draft!.name });
-  name.oninput = () => { draft = named(); };
+  name.oninput = () => { draft = named(); $("sample-title").textContent = draft.name; };
   function add(patch?: EditablePatch) {
     if (!patch) return;
     try { addPatchToRack(patch); }
     catch (error) { status.textContent = (error as Error).message; }
   }
-  $("rack-saved-patch").onclick = () => add(saved.find(item => item.id === select.value));
   $("rack-draft-patch").onclick = () => add(named());
-  const apply = rackApply;
-  rackApply = undefined;
   $("rack-apply-patch").onclick = () => {
-    try { apply?.(named()); location.hash = "Rack"; }
+    try { rackApply?.(named()); location.hash = "Rack"; }
     catch (error) { status.textContent = (error as Error).message; }
-  };
-  $("recall-patch").onclick = () => {
-    const patch = saved.find(item => item.id === select.value);
-    if (patch && patch.instrument !== "sample") { openNative(patch); return; }
-    show(patch);
-    updateControls(false);
-    status.textContent = "Patch opened.";
   };
   $("save-patch").onclick = () => void act(async () => {
     const patch = named();
@@ -228,27 +388,29 @@ export function patchWorkbench() {
   $("preview-patch").onclick = () => play();
   $("stop-patch").onclick = stop;
   $("play-original").onclick = () => { stop(); original.play(); };
-  $("inspect-original").onclick = () => handoff(draft!.original, "Microscope");
-  $("inspect-patch").onclick = () => handoff(draft!.sound, "Microscope", draft!.original);
-  $("modify-patch").onclick = () => handoff(draft!.sound, "Granular", draft!.original);
-  $<HTMLInputElement>("import-patch").onchange = event => {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file) return;
-    void act(async () => {
-      if (file.size > 72 * 1024 * 1024) throw new Error("Patch file is too large.");
-      const patch = readPatch(JSON.parse(await file.text()));
-      if (signal.aborted) return;
-      if (patch.instrument === "sample") show({ ...patch, id: crypto.randomUUID() });
-      else openNative({ ...patch, id: crypto.randomUUID() });
-    });
-  };
+  function inspect(route: "Microscope" | "Granular", sound: SoundAsset, origin = sound) {
+    sampleReturn = route;
+    handoff(sound, route, origin);
+  }
+  $("inspect-original").onclick = () => inspect("Microscope", draft!.original);
+  $("inspect-patch").onclick = () => inspect("Microscope", draft!.sound, draft!.original);
+  $("modify-patch").onclick = () => inspect("Granular", draft!.sound, draft!.original);
+  function paintView() {
+    for (const panel of editor.querySelectorAll<HTMLElement>("[data-sample-panel]")) panel.hidden = panel.dataset.samplePanel !== sampleView;
+    for (const button of editor.querySelectorAll<HTMLButtonElement>("[data-sample-view]"))
+      button.setAttribute("aria-pressed", String(button.dataset.sampleView === sampleView));
+  }
+  for (const button of editor.querySelectorAll<HTMLButtonElement>("[data-sample-view]")) {
+    button.onclick = () => { stop(); sampleView = button.dataset.sampleView!; paintView(); };
+  }
+  paintView();
   const previous = draft;
   soundSelector(draft?.sound ?? transfer?.sound ?? builtinSound(0), sound => {
+    if (!draft) sampleView = "play";
     show(samplePatch(sound.name, sound, findSound(sound.originId) ?? sound));
+    paintView();
     updateControls(false);
   }, stop);
-  if (previous) show(previous);
+  show(previous);
   void act(refresh);
 }

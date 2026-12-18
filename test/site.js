@@ -16,14 +16,13 @@ for (const page of ["index", "review"]) {
   });
 }
 
-test("both entry points use the fixed coral identity", () => {
+test("the coral identity remains the default and instrument themes are scoped", () => {
   for (const page of ["index", "review"]) {
     const html = readFileSync(`dist/${page}.html`, "utf8");
     assert.match(html, /name="color-scheme" content="light"/);
-    assert.doesNotMatch(html, /id="theme"/);
   }
   const css = readFileSync("dist/design.css", "utf8");
   assert.match(css, /--panel: var\(--coral\)/);
   assert.match(css, /--scope: var\(--ink\)/);
-  assert.doesNotMatch(css, /light-dark\(|data-theme|prefers-color-scheme/);
+  assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*\.instrument-page\s*\{/);
 });

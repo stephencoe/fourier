@@ -1,3 +1,4 @@
+import { icon, waveformThumbnail } from "./instrument-surface.js";
 import { importAudio } from "./audio-source.js";
 import { assignPad, padNotes, starterBeat } from "./builder-settings.js";
 import { takeNative, takeNativeApply } from "./native-patch-ui.js";
@@ -8,7 +9,7 @@ import { recorder, type RecordingPhase } from "./record.js";
 import { createSampler } from "./sampler.js";
 import { readSampler, recordingAsset, samplerRecording, samplerSettings } from "./sampler-settings.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
-import { $, context, decodeAudio, plotColour, routeSignal } from "./ui.js";
+import { $, context, decodeAudio, routeSignal } from "./ui.js";
 import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
 import { findSound, handoff, listSounds, recentSounds, rememberSound, soundAsset, workspace, type SoundAsset } from "./workspace.js";
 
@@ -31,24 +32,6 @@ export function builderReturn(route: string) {
 function emptyKit(): Kit {
   return { version: 2, instrument: "sampler", name: "Untitled instrument", id: crypto.randomUUID(),
     settings: { ...samplerSettings(), auditionOctave: 4, builderView: "pads" } };
-}
-
-function thumbnail(canvas: HTMLCanvasElement, data: Float32Array) {
-  const drawing = canvas.getContext("2d")!;
-  drawing.strokeStyle = plotColour("trace");
-  drawing.beginPath();
-  for (let x = 0; x < canvas.width; x++) {
-    const start = Math.floor(x * data.length / canvas.width);
-    const end = Math.max(start + 1, Math.floor((x + 1) * data.length / canvas.width));
-    let low = 0, high = 0;
-    for (let i = start; i < end; i++) {
-      low = Math.min(low, data[i]);
-      high = Math.max(high, data[i]);
-    }
-    drawing.moveTo(x + .5, (1 - high) * canvas.height / 2);
-    drawing.lineTo(x + .5, (1 - low) * canvas.height / 2 + .5);
-  }
-  drawing.stroke();
 }
 
 export function instrumentBuilder(fresh: boolean) {
@@ -77,11 +60,13 @@ export function instrumentBuilder(fresh: boolean) {
   const tell = (message: string) => { element("status").textContent = message; };
 
   $("content").innerHTML = `
-    <h1><span id="builder-title"></span></h1>
+    <div class="surface-heading"><h1 id="builder-title"></h1><a href="${apply ? "#Rack" : "#Instruments"}">${apply ? "Return to Rack" : "Instrument library"}</a></div>
     <div class="builder-meta"><p id="builder-count"></p><p id="builder-dirty" role="status"></p></div>
     <div class="row builder-toolbar" role="group" aria-label="Instrument mode">
-      <button id="builder-play">Play</button><button id="builder-record">Record</button><button id="builder-edit">Edit</button>
-      <button id="builder-stop">Stop audio</button>
+      <div class="surface-segments">
+        <button id="builder-play">${icon("play")} Play</button><button id="builder-record">${icon("record")} Record</button><button id="builder-edit">${icon("edit")} Edit</button>
+      </div>
+      <button id="builder-stop" aria-label="Stop audio" title="Stop audio">${icon("stop")}</button>
     </div>
     <div class="builder-layout">
       <section aria-label="Playing surface">
@@ -98,7 +83,7 @@ export function instrumentBuilder(fresh: boolean) {
         <div id="builder-capture" hidden>
           <h2 id="builder-target"></h2>
           <div class="row">
-            <button id="builder-mic">Start recording</button>
+            <button id="builder-mic">${icon("record")} Start recording</button>
             <button id="builder-finish" hidden>Finish recording</button>
             <button id="builder-cancel" hidden>Cancel recording</button>
           </div>
@@ -119,6 +104,7 @@ export function instrumentBuilder(fresh: boolean) {
           <label>Instrument name <input id="builder-name" maxlength="80"></label>
           <div id="builder-shaping" hidden>
             <h2 id="builder-shape-title"></h2>
+            <label>Sound name <input id="builder-pad-name" maxlength="80"></label>
             <label><input type="checkbox" id="builder-unlock"> Unlock shaping</label>
             <fieldset id="builder-shape" disabled>
               <legend>Shape sound</legend>
@@ -141,8 +127,7 @@ export function instrumentBuilder(fresh: boolean) {
           <button id="builder-beat">Make a beat</button>
           <button id="builder-apply-rack" hidden></button>
         </div>
-        <details><summary>Instrument library</summary>
-          <a href="#Instruments">Open saved instruments or import a patch</a>
+        <details><summary>Instrument file</summary>
           <button id="builder-export">Export instrument with audio</button>
         </details>
       </section>
@@ -226,6 +211,7 @@ export function instrumentBuilder(fresh: boolean) {
     button("apply-rack").disabled = !filled || blocked;
   }
 
+  const playbackIcon = icon("play");
   function drawPads() {
     const pads = element("pads");
     const focused = (document.activeElement as HTMLElement | null)?.dataset.note;
@@ -235,6 +221,8 @@ export function instrumentBuilder(fresh: boolean) {
       pad.type = "button";
       pad.dataset.note = String(note);
       pad.className = "builder-pad";
+      pad.dataset.family = kit.settings.builderView === "keyboard" ? "sample" : "kit";
+      if (!current) pad.dataset.empty = "";
       const label = document.createElement("span");
       label.className = "builder-pad-label";
       label.textContent = `Pad ${index + 1}`;
@@ -246,9 +234,9 @@ export function instrumentBuilder(fresh: boolean) {
         waveform.width = 160;
         waveform.height = 32;
         waveform.setAttribute("aria-hidden", "true");
-        thumbnail(waveform, kit.settings.recordings[current.recording].data.subarray(current.start, current.end));
+        waveformThumbnail(waveform, kit.settings.recordings[current.recording].data.subarray(current.start, current.end));
         const icon = document.createElement("span");
-        icon.textContent = "▶︎";
+        icon.innerHTML = playbackIcon;
         icon.className = "builder-pad-play";
         icon.setAttribute("aria-hidden", "true");
         pad.append(waveform, icon);
@@ -275,6 +263,7 @@ export function instrumentBuilder(fresh: boolean) {
     if (!current) return;
     const recording = source();
     element("shape-title").textContent = recording.name;
+    field("pad-name").value = recording.name;
     element("mapping").textContent =
       `Original pitch reference: note ${current.root}. Trigger note: ${current.low}. Keyboard octave changes which notes the keys play.`;
     field("volume").value = String(Math.round((current.gain ?? 1) * 100));
@@ -307,6 +296,19 @@ export function instrumentBuilder(fresh: boolean) {
   field("name").oninput = () => {
     const name = field("name").value.trim();
     if (name) change({ ...kit, name });
+    sync();
+  };
+  field("pad-name").onchange = () => {
+    const current = zone();
+    if (mode !== "edit" || !current) return;
+    const name = field("pad-name").value.trim() || source().name;
+    field("pad-name").value = name;
+    if (name === source().name) return;
+    const recordings = kit.settings.recordings.map((recording, index) =>
+      index === current.recording ? { ...recording, name } : recording);
+    change({ ...kit, settings: { ...kit.settings, recordings } });
+    element("shape-title").textContent = name;
+    drawPads();
     sync();
   };
   field("unlock").onchange = () => { $<HTMLFieldSetElement>("builder-shape").disabled = !field("unlock").checked; };

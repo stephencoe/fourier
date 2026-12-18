@@ -1,0 +1,393 @@
+.top nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.top nav a, #headphones { border-radius: .65rem; font-weight: 600; }
+.top nav a[aria-current] { background: color-mix(in srgb, var(--coral) 35%, transparent); }
+
+.instrument-page {
+  --page: var(--surface-page);
+  --text: var(--surface-text);
+  --panel: var(--surface-panel);
+  --panel-text: var(--surface-text);
+  --edge: var(--surface-line);
+  --key: var(--surface-control);
+  --key-active: var(--surface-deck);
+  --key-active-text: var(--surface-text);
+  --scope: #20262a;
+  --trace: #a8d7c3;
+  --trace-accent: var(--surface-live);
+  --accent: var(--surface-accent);
+  --primary: var(--surface-live);
+  --primary-text: #271a18;
+  --focus: var(--surface-accent);
+  --editorial: system-ui, sans-serif;
+}
+.instrument-page .top { border-width: 1px; }
+.instrument-page #headphones[aria-pressed=true] { color: #271a18; }
+.instrument-page .top nav a[aria-current] { color: var(--text); background: var(--surface-deck); box-shadow: inset 0 -2px var(--surface-accent); }
+.instrument-surface.workbench {
+  border: 1px solid var(--surface-line);
+  border-radius: 1rem;
+  padding: clamp(.85rem, 3vw, 1.65rem);
+  min-width: 0;
+}
+.instrument-surface.workbench h1:not(.landing h1) {
+  margin: 0 0 .45rem;
+  padding: 0;
+  font-size: clamp(1.7rem, 4vw, 2.45rem);
+  font-weight: 650;
+  letter-spacing: -.04em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.instrument-surface.workbench h2 { font-size: 1.1rem; font-weight: 650; }
+.instrument-surface :is(small, figcaption, #status) { font: .83rem/1.35 system-ui, sans-serif; color: var(--surface-muted); }
+.instrument-surface :is(output, meter, #rack-position, .pattern-beats) { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.instrument-surface.workbench :is(button:not(.synth-keys button), select, input[type=search], input[type=text], input[type=number]) {
+  border: 1px solid var(--surface-line);
+  border-radius: .55rem;
+  min-height: 44px;
+  padding-inline: .62rem;
+  font-weight: 550;
+}
+.instrument-surface button { gap: .35rem; }
+.instrument-surface button:hover:not(:disabled) { border-color: var(--surface-muted); }
+.instrument-surface button[aria-pressed=true]:not([data-cell]) { box-shadow: inset 0 -2px var(--surface-accent); }
+.instrument-surface label { font-weight: 500; color: var(--surface-muted); }
+.instrument-surface label:has(> input[type=range]) { min-width: 7rem; }
+.instrument-surface select { margin-block: 0; }
+.instrument-surface input:is([type=range],[type=checkbox]) { accent-color: var(--surface-accent); }
+.instrument-surface input:is([type=search],[type=text],[type=number],:not([type])) { color: var(--text); background: var(--key); border: 1px solid var(--edge); border-radius: .45rem; padding-inline: .6rem; }
+.instrument-surface .synth-keys { background: var(--surface-deck); padding: .35rem; border-radius: .65rem; }
+.instrument-surface .synth-keys button { background: #f5eee4; color: #24292c; border-color: #b6ada3; }
+.instrument-surface .synth-keys button.sharp { background: #33383d; color: #fff; border-color: #292d31; }
+.instrument-surface .synth-keys button:is(.pressed,:active) { background: var(--surface-live); color: #271a18; }
+.instrument-surface .surface-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.surface-heading, .surface-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .85rem;
+  margin-bottom: .65rem;
+}
+.surface-heading > a, .surface-primary { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; }
+.surface-primary, .instrument-surface #builder-beat {
+  padding: .35rem .85rem;
+  border-radius: .65rem;
+  border-color: transparent;
+  background: var(--surface-live);
+  color: #271a18;
+  font-weight: 650;
+  text-decoration: none;
+}
+.surface-segments {
+  display: inline-flex;
+  align-items: stretch;
+  gap: .2rem;
+  padding: .2rem;
+  border-radius: .7rem;
+  background: var(--surface-deck);
+  max-width: 100%;
+}
+.instrument-surface .surface-segments button {
+  background: transparent;
+  border-color: transparent;
+  white-space: nowrap;
+}
+.instrument-surface .surface-segments button[aria-pressed=true] {
+  background: var(--key);
+  border-color: var(--surface-line);
+}
+[data-family=kit] { --identity: var(--surface-kit); }
+[data-family=bass] { --identity: var(--surface-bass); }
+[data-family=keys] { --identity: var(--surface-keys); }
+[data-family=sample] { --identity: var(--surface-sample); }
+[data-family=percussion] { --identity: var(--surface-percussion); }
+
+.library-search { flex: 0 1 16rem; }
+.instrument-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+  gap: .7rem;
+}
+.instrument-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--surface-line);
+  border-radius: .85rem;
+  background: var(--surface-deck);
+}
+.instrument-surface .instrument-card .instrument-card-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  gap: .2rem;
+  background: transparent;
+  border: 0;
+  padding: .55rem;
+  text-align: start;
+}
+.instrument-card-face {
+  display: grid;
+  place-items: center;
+  min-height: 5rem;
+  border-radius: .55rem;
+  margin-bottom: .35rem;
+  color: var(--identity);
+  background: color-mix(in srgb, var(--identity) 12%, var(--surface-panel));
+}
+.instrument-surface .instrument-card-face .surface-icon { width: 2rem; height: 2rem; stroke-width: 1.25; }
+.instrument-card-open small, .instrument-card-name { padding-inline: .2rem; overflow-wrap: anywhere; }
+.instrument-card-name { font-size: 1rem; font-weight: 650; }
+.instrument-card-actions { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0 .55rem .5rem; }
+.instrument-card-actions button[data-audition] { min-width: 44px; }
+.instrument-card-actions details > button { display: flex; margin-top: .25rem; }
+.library-utilities { margin-top: .75rem; }
+.instrument-surface #library-status:empty { display: none; }
+
+.instrument-surface .rack-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .05rem .85rem;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: .55rem 0 .7rem;
+  padding: .3rem .55rem;
+  background: var(--surface-deck);
+  border-radius: .7rem;
+  border: 1px solid var(--surface-line);
+}
+.instrument-surface .rack-transport .transport { position: static; background: none; padding: 0; border: 0; }
+.rack-transport :is(#play, #stop) { min-width: 44px; }
+.rack-transport :is(#play, #stop)::before { display: none; }
+.instrument-surface .rack-transport label { font-size: .79rem; }
+.instrument-surface .rack-transport input { min-height: 28px; }
+.rack-transport p { color: var(--surface-muted); font-size: .8rem; }
+.instrument-surface #rack-arrangement {
+  max-height: 15rem;
+  border: 1px solid var(--surface-line);
+  border-radius: .65rem;
+  background: var(--surface-deck);
+  scrollbar-gutter: stable;
+}
+.instrument-surface .rack-lane {
+  --track-label-width: clamp(7rem, 20vw, 12rem);
+  grid-template-columns: var(--track-label-width) minmax(calc(var(--rack-bars) * var(--measure)), 1fr);
+  min-width: calc(var(--track-label-width) + var(--rack-bars) * var(--measure));
+  padding: .15rem 0;
+}
+.instrument-surface .rack-lane:first-child { position: sticky; inset-block-start: 0; z-index: 3; background: var(--surface-deck); }
+.instrument-surface .rack-lane > :is(button, span) {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  background: var(--surface-deck);
+  color: var(--surface-text);
+  border: 0;
+  border-left: .2rem solid var(--identity, transparent);
+  padding: .2rem .4rem;
+  text-align: start;
+  box-shadow: none;
+}
+.instrument-surface .rack-lane > button { display: flex; justify-content: flex-start; line-height: 1.15; min-width: 0; }
+.instrument-surface .rack-lane > button[aria-pressed=true] { background: var(--surface-control); box-shadow: inset 0 0 0 1px var(--identity); }
+.rack-lane > button svg { color: var(--identity); }
+.rack-lane > button small { display: block; }
+.instrument-surface .rack-events {
+  --trace: var(--identity, var(--surface-kit));
+  --note: var(--trace);
+  background: repeating-linear-gradient(90deg, var(--surface-line) 0 1px, transparent 1px calc(100% / (4 * var(--rack-bars))));
+}
+.instrument-surface .rack-event.rest,
+.instrument-surface .rack-event[style*="--gate"] { color: var(--text); }
+.instrument-surface .rack-event.accent { --note: var(--surface-accent); }
+.instrument-surface .rack-events::after { border-color: var(--surface-accent); }
+.rack-workspace { margin-top: .7rem; padding: .7rem; border-radius: .8rem; border: 1px solid var(--edge); background: var(--surface-deck); }
+.instrument-surface .rack-workspace h2 { font-size: 1.15rem; overflow-wrap: anywhere; margin-top: 0; }
+.rack-track { border: 0; padding: .45rem 0 0; min-width: 0; }
+.rack-track [data-rack-panel] { min-width: 0; }
+.rack-track [data-rack-panel=sound] figure { max-width: 44rem; }
+.rack-library, .rack-files { margin-block: .2rem; }
+.rack-workspace .surface-segments { background: var(--surface-panel); }
+
+.rack-pattern .pattern-scroll {
+  overflow: auto;
+  max-height: min(45vh, 23rem);
+  min-height: 6rem;
+  border-radius: .5rem;
+  background: var(--surface-panel);
+  scrollbar-gutter: stable;
+}
+.rack-pattern .pattern-grid {
+  --label-width: clamp(3.75rem, 14vw, 7rem);
+  --cell-width: 44px;
+  --grid-gap: 2px;
+  position: relative;
+  grid-template-columns: var(--label-width) repeat(16, minmax(var(--cell-width), 1fr));
+  gap: var(--grid-gap);
+  width: max(100%, calc(var(--label-width) + 16 * (var(--cell-width) + var(--grid-gap))));
+  min-width: 0;
+}
+.rack-pattern .pattern-grid[data-zoom=fit] { --cell-width: 30px; }
+.rack-pattern .pattern-grid[data-zoom=wide] { --cell-width: 60px; }
+.rack-pattern .pattern-beats {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+  background: var(--surface-panel);
+  color: var(--surface-muted);
+  font-size: .76rem;
+  text-align: center;
+}
+.rack-pattern .pattern-beats span { padding-block: .38rem; }
+.rack-pattern .pattern-label, .rack-pattern .pattern-beats span:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  align-self: stretch;
+  display: grid;
+  align-items: center;
+  background: var(--surface-panel);
+  color: var(--surface-text);
+  padding-inline: .35rem;
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+.rack-pattern .pattern-label.sharp { background: var(--surface-control); }
+.instrument-surface .rack-pattern .pattern-grid button {
+  padding: 0;
+  border-radius: .3rem;
+  min-height: 44px;
+  background: var(--surface-deck);
+}
+.instrument-surface .rack-pattern [data-cell] .surface-icon { width: .85rem; height: .85rem; }
+.instrument-surface .rack-pattern .pattern-grid button:nth-child(17n + 3),
+.instrument-surface .rack-pattern .pattern-grid button:nth-child(17n + 7),
+.instrument-surface .rack-pattern .pattern-grid button:nth-child(17n + 11),
+.instrument-surface .rack-pattern .pattern-grid button:nth-child(17n + 15) {
+  border-inline-start: 2px solid var(--surface-muted);
+}
+.instrument-surface .rack-pattern .pattern-grid button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--identity) 28%, var(--surface-panel));
+  color: var(--surface-text);
+  box-shadow: inset 0 0 0 2px var(--identity);
+}
+.rack-pattern .pattern-grid::after {
+  --step-width: calc((100% - var(--label-width) - 16 * var(--grid-gap)) / 16);
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-block: 0;
+  inset-inline-start: calc(var(--label-width) + var(--grid-gap) + var(--playing-step, -20) * (var(--step-width) + var(--grid-gap)));
+  width: var(--step-width);
+  border-inline: 1px solid var(--surface-accent);
+  background: color-mix(in srgb, var(--surface-live) 15%, transparent);
+  z-index: 1;
+}
+.rack-pattern:not([data-play-step]) .pattern-grid::after,
+.rack-pattern[data-play-step="-1"] .pattern-grid::after { display: none; }
+
+.instrument-surface .builder-toolbar { margin-block: .45rem .8rem; }
+.builder-meta { color: var(--surface-muted); font-size: .85rem; }
+.instrument-surface #builder-dirty { font-weight: 500; }
+.instrument-surface .builder-pads button {
+  background: color-mix(in srgb, var(--identity) 13%, var(--surface-panel));
+  min-height: 6.5rem;
+  border-radius: .75rem;
+  text-align: start;
+  padding: .7rem;
+  align-content: space-between;
+  color: var(--surface-text);
+}
+.instrument-surface .builder-pad[data-empty] {
+  background: var(--surface-deck);
+  border-style: dashed;
+  color: var(--surface-muted);
+}
+.instrument-surface .builder-pad strong { font-weight: 600; overflow-wrap: anywhere; }
+.instrument-surface .builder-pad-label { font: .75rem system-ui, sans-serif; color: var(--surface-muted); }
+.instrument-surface .builder-pad canvas { border-radius: .3rem; height: 1.65rem; }
+.instrument-surface .builder-panel { padding: .6rem; background: var(--surface-deck); border-radius: .75rem; }
+.instrument-surface .builder-panel > p:empty { display: none; }
+
+@media (max-width: 34rem) {
+  .instrument-page :is(.top, main, footer) { width: calc(100% - 1rem); }
+  .instrument-surface .surface-toolbar { gap: .35rem .55rem; }
+  .instrument-surface .library-search { flex-basis: 100%; }
+  .instrument-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+  .instrument-card-face { min-height: 3.75rem; }
+  .instrument-surface .rack-workspace { padding: .45rem; }
+  .instrument-surface .rack-workspace .surface-segments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .instrument-surface .rack-workspace .surface-segments button { padding-inline: .15rem; font-size: .78rem; }
+  .rack-workspace .surface-segments svg { display: none; }
+  .instrument-surface .rack-transport { gap: .15rem .5rem; }
+  .rack-transport label:has(input[type=range]) { max-width: 7rem; }
+}
+@media (pointer: coarse) {
+  .rack-pattern .pattern-grid[data-zoom=fit] { --cell-width: 44px; }
+}
+
+.instrument-surface.workbench .instrument-card-open {
+  border: 0;
+  background: transparent;
+}
+.instrument-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.instrument-card-actions { margin-top: auto; }
+.instrument-surface.workbench .builder-toolbar .surface-segments button { color: var(--surface-text); }
+.instrument-surface.workbench .builder-toolbar .surface-segments button[aria-pressed=true] {
+  background: var(--surface-control);
+  color: var(--surface-text);
+}
+.instrument-surface.workbench .builder-pads button {
+  justify-items: start;
+  justify-content: stretch;
+}
+.instrument-surface.workbench .builder-pad[data-empty] {
+  border-style: dashed;
+  min-height: 4.25rem;
+}
+.instrument-surface .rack-arrangement-heading { gap: .25rem .6rem; margin-bottom: 0; }
+.instrument-surface .rack-arrangement-heading details { margin: 0; background: transparent; padding: 0; }
+.instrument-surface .rack-arrangement-heading summary { font-size: .85rem; font-weight: 550; color: var(--surface-muted); }
+.instrument-surface section[aria-labelledby=rack-arrangement-title] .surface-toolbar { justify-content: flex-start; }
+.instrument-surface .rack-events::after {
+  border-inline-start: 2px solid var(--surface-accent);
+  background: color-mix(in srgb, var(--surface-live) 16%, transparent);
+}
+.instrument-surface .rack-event { margin-inline-end: 1px; border: 0; border-radius: 2px; }
+.instrument-surface #rack-arrangement { max-height: 16.25rem; padding-block: .2rem; gap: .15rem; }
+.instrument-surface .rack-lane { gap: .2rem; }
+@media (max-width: 34rem) {
+  .instrument-surface #rack-arrangement { max-height: 11rem; }
+  .instrument-surface .rack-arrangement-heading h2 { margin: 0; }
+  .instrument-surface #zoom { max-width: 6rem; }
+  .instrument-surface .rack-add label { flex: 1 1 11rem; }
+}
+.instrument-card-face:has(canvas) {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .45rem;
+  padding-inline: .5rem;
+}
+.instrument-card-face canvas {
+  width: 100%;
+  height: 1.65rem;
+  border-radius: .3rem;
+  background: var(--scope);
+}

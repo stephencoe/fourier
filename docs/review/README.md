@@ -1,5 +1,7 @@
 # Review the Fourier instrument system
 
+[Instruments and Rack reference surfaces for #138](instrument-surfaces/README.md)
+
 Run `npm ci` and `npm run dev` with Node 22+ and Python 3. Open `http://localhost:3000/review.html`. Use **Oscillator** and **Drum machine** to switch instruments.
 
 On a phone on the same Wi-Fi network, open `http://<computer-ip>:3000/review.html` with the computer’s LAN address. You can also serve `dist/` on a static HTTPS preview.

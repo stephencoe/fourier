@@ -28,17 +28,25 @@ export const nativeActions = `<div class="row">
   <label>Patch name <input id="native-name" maxlength="80"></label>
   <button id="native-save">Save patch</button><button id="native-rack">Add to Rack</button>
   <button id="native-apply" hidden>Apply to Rack instance</button>
-  <a href="#Instruments">Saved patches</a></div>
+  <a id="native-library" href="#Instruments">Instrument library</a></div>
   <p id="native-status" role="status"></p>
   <details><summary>Manage patch</summary><button id="native-export">Export settings</button></details>`;
 
 export function bindNativeActions(name: string, make: (id: string, name: string) => NativePatch, id: string = crypto.randomUUID(), arrangement?: () => { pattern: string; bpm: number }) {
   const field = $<HTMLInputElement>("native-name");
   field.value = name;
+  const title = $("content").querySelector("h1");
+  if (title) {
+    title.textContent = name;
+    field.oninput = () => { title.textContent = field.value.trim() || name; };
+  }
   const current = () => make(id, field.value.trim() || name);
   const message = $("native-status");
   const apply = takeNativeApply();
   if (apply) {
+    const back = $<HTMLAnchorElement>("native-library");
+    back.href = "#" + apply.route;
+    back.textContent = apply.route === "Rack" ? "Return to Rack" : "Return to score";
     $("native-apply").hidden = false;
     $("native-apply").textContent = apply.label;
     $("native-apply").onclick = () => {

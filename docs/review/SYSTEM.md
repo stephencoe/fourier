@@ -28,3 +28,25 @@ Use high contrast role pairs. Near-black ink on coral is about 6.4:1, near-black
 - **Editorial section.** Offer one experiment to try in ordinary language. Keep Science, Maths and Engineering available as native disclosures independent of playback.
 
 Review on desktop and a physical phone. Watch whether someone can reach Play, make one change and read its result. Ask whether the reading surface gives them a reason to try a second change.
+
+## Instruments and Rack reference surfaces
+
+#138 evolves the coral identity on Instruments and Rack. The surrounding Create and Explore routes preserve the existing palette. The same instrument components use warm neutral surfaces in light mode and layered graphite in dark mode, with coral for the primary action, active controls and the playback cursor. The route applies `.instrument-page` and the workbench uses `.instrument-surface`. Reuse their semantic roles in future work after owner review.
+
+| Role | Use |
+| --- | --- |
+| `--surface-page`, `--surface-panel`, `--surface-deck` | Page, workbench, recessed transport and editor |
+| `--surface-control`, `--surface-line` | Raised controls and quiet dividers |
+| `--surface-text`, `--surface-muted` | Instrument names, concise instructions and secondary labels |
+| `--surface-accent`, `--surface-live` | Focus, playback and explicit primary actions |
+| `--surface-bass`, `--surface-keys`, `--surface-kit`, `--surface-sample`, `--surface-percussion` | Instrument-family colours paired with the same icon and asset name in the library, pads and Rack |
+
+Titles use medium-heavy system sans. Readouts such as tempo, position and beat numbers use tabular monospaced figures. Icons are simple outlined vectors that match the existing site navigation. Familiar transport actions have accessible names and tooltips. Navigation, modes and unfamiliar actions keep visible labels. Grid cells retain keyboard focus and pressed states, and coarse-pointer step controls keep a 44 px minimum.
+
+Create starts a creative activity. Instruments finds and plays an asset. Rack assembles and edits its tracks. Explore leads to Laboratory, reconstructions and musical studies. The Create invitations and pathname-independent hash routes remain available as #106 evolves.
+
+My instruments reads the existing patch library. Factory cards route to the original instrument editors or load their existing recorded instruments. The sample workspace separates Play, Shape and Source, while the kit builder keeps Play, Record and Edit separate to protect assigned sounds. Renaming a pad keeps its recording ID and mapping. Patch and arrangement formats stay compatible with the existing readers.
+
+Rack uses the existing arrangement lanes as the compact overview and keeps one visible track workspace. Pattern follows the playable mapping, Sound exposes the actual voice and only supported parameter controls and workbench links, Effects contains insert and send settings, and Mix contains gain, mute, solo and track management. The former Patch disclosure was empty for Kick and Hi-hat because those definitions expose neither a Patch workbench nor inline parameters. They now have Sound audition with a percussion label. The editor keeps leading row labels and beat headers pinned inside the same scroll viewport. The playback cursor follows the existing scheduled steps. Rack retains the track, view and pattern bar/octave/zoom selection across route handoffs.
+
+[Comparison images and review paths](instrument-surfaces/README.md)
