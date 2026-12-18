@@ -57,6 +57,8 @@ test("sampler adjusts pitch, sustains a loop through note-off and steals the old
     zones: [{ ...settings.zones[0], start: 1, loop: { start: 2, end: 4 } }] });
   voice.noteOn("one", 72);
   assert.equal(sources[0].playbackRate.value, 2);
+  for (let i = 0; i < 128; i++) voice.scheduleNote(60, 0, .4, .5);
+  assert.equal(sources.length, 1);
   assert.deepEqual(sources[0].started, [0, 1 / 8000]);
   assert.equal(sources[0].loopEnd, 4 / 8000);
   audio.currentTime = .2;

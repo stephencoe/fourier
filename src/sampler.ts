@@ -38,8 +38,8 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     if (!zone) return;
     for (const voice of voices) if (voice.end <= time) voices.delete(voice);
     if (voices.size >= settings.polyphony) {
-      // Preserve already queued notes when a live key arrives during lookahead.
-      const oldest = [...voices].find(voice => voice.start <= time);
+      // Keep already queued notes and bound allocations for dense simultaneous chords.
+      const oldest = [...voices].find(voice => voice.start < time);
       if (!oldest) return;
       oldest.source.stop(time);
       voices.delete(oldest);
