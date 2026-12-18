@@ -1,3 +1,4 @@
+import { referenceComparison } from "./reference-comparison.js";
 import { source, picker } from "./source.js";
 import { spectrum } from "./dsp.js";
 import { makeInstrument } from "./patch-ui.js";
@@ -5,15 +6,17 @@ import { spectralFixture, spectralHeight, spectralLimit, spectralSizes, spectral
   type SpectralRegion, type SpectralResult, type SpectralSize } from "./spectral.js";
 import type { SpectralReply, SpectralRequest } from "./spectral-worker.js";
 import { $, chart, transport, player, plot, routeSignal } from "./ui.js";
-import { exportSound, findSound, rememberSound, saveSound, soundAsset, workspace, type SoundAsset } from "./workspace.js";
+import { handoff, exportSound, findSound, rememberSound, saveSound, soundAsset, workspace, type SoundAsset } from "./workspace.js";
 
 const clamp = (x: number, max: number) => Math.min(max, Math.max(0, x));
 const operations = { attenuate: "Attenuate", isolate: "Isolate", freeze: "Freeze", shift: "Shift bins" };
 
 export function microscope() {
+  if (location.hash === "#Microscope/Compare") return referenceComparison();
   $("content").innerHTML = `
     <h1>Audio microscope</h1>
     ${transport}
+    <div class="row"><a href="#Microscope/Compare">Compare local audio</a><button id="spectral-compare">Compare source selection</button></div>
     <p>Find a band in the spectrogram and change what you hear. Drag a rectangle or tap two opposite corners.</p>
     <div class="row"><label>Example <select id="spectral-fixture"><option value="">Current sound</option>
       <option value="chord">Original chord</option><option value="chirp">Rising chirp</option><option value="voice">Synthetic vowels</option></select></label>
@@ -50,6 +53,7 @@ export function microscope() {
     <p id="spectral-message" role="status"></p>
     <div class="row"><button id="spectral-save">Save processed sound</button>
       <button id="spectral-patch">Play processed sound as an instrument</button>
+      <button id="spectral-compare-processed">Compare processed sound</button>
       <button id="spectral-export">Export processed WAV</button></div>
     <details><summary>Source sound, recording and waveform selection</summary>${picker}</details>
     <details><summary>How spectral editing works</summary>
@@ -66,7 +70,7 @@ export function microscope() {
   const message = $("spectral-message");
   const map = $<HTMLCanvasElement>("map");
   const surface = $("spectral-surface");
-  const actions = ["spectral-save", "spectral-patch", "spectral-export"].map(id => $<HTMLButtonElement>(id));
+  const actions = ["spectral-save", "spectral-patch", "spectral-export", "spectral-compare-processed"].map(id => $<HTMLButtonElement>(id));
   const worker = new Worker(new URL("./spectral-worker.js", import.meta.url), { type: "module" });
   let input: Float32Array, rate: number, originalInput: SoundAsset;
   let result: SpectralResult | undefined, printed: SoundAsset | undefined;
@@ -283,6 +287,7 @@ export function microscope() {
     originalInput = asset;
     reset();
   }, false, playback.stop);
+  $("spectral-compare").onclick = () => handoff(selector.selection(), "Microscope/Compare");
   if (workspace()?.target !== "Microscope") {
     select("spectral-fixture").value = "chord";
     selector.load(soundAsset("Original chord", spectralFixture("chord"), 24000, "synthesis"));
@@ -321,6 +326,10 @@ export function microscope() {
         actions[0].disabled = false;
       }
     }
+  };
+  $("spectral-compare-processed").onclick = () => {
+    const pair = print();
+    if (pair) handoff(pair.sound, "Microscope/Compare", pair.original);
   };
   $("spectral-export").onclick = () => { const pair = print(); if (pair) exportSound(pair.sound); };
   $("spectral-patch").onclick = () => {

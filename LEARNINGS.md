@@ -573,3 +573,13 @@ while changing source, or fix the source and saturation while changing
 written velocity. A waveform or RMS match cannot establish the guitar,
 fret, performance or effects used on the commercial reference. Start with
 the dry attack and note ending before judging the effect.
+
+## Local reference comparison · #129
+
+RMS, envelope and periodicity answer different questions when comparing a
+voice, struck object or instrument. A/B uses the same onset clock, with a
+gap when a selection ends early. Preserve and hear the unprocessed source
+before interpreting measurements from a mixed recording. The same workspace
+handoff supports an editable instrument render and a processed local clip.
+The reference-comparison notes describe storage and lineage work for future
+mathematical models and found-sound arrangements.
