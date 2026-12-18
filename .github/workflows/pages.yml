@@ -20,8 +20,9 @@ jobs:
         run: |
           assets="assets-${GITHUB_SHA}"
           mkdir "$assets"
-          mv -- *.js *.css "$assets/"
+          mv -- *.js *.css music "$assets/"
           sed -E -i "s@(href=\"\./|src=\"\./)([[:alnum:]_-]+\.(js|css)\")@\1$assets/\2@g" *.html
+          node --input-type=module -e 'await import(process.argv[1])' "./$assets/studies.js"
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'push'
         with:
