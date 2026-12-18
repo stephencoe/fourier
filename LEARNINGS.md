@@ -518,3 +518,12 @@ the test build. JavaScript imports score JSON relative to the importing
 module, so the score directory must move with it. Import the study module
 from the packaged directory before uploading the artifact to check those
 paths against the deployed layout.
+
+## The Lighter reference · #90
+
+The owner identified the exposed piano riff as Francis Lai’s Love Story
+theme. The supplied simplified practice guide suggests A minor with G♯.
+Compare the theme with the exact DJ SS passage to establish its register,
+rhythm and edits before evaluating patches. The score editor can audition
+a local practice phrase through both dry pianos. The precise recording
+source and whether it was sampled or replayed remain open.

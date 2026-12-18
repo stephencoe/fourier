@@ -2,7 +2,7 @@ import type { Study } from "./studies.js";
 
 type Reference = {
   passage: string; documented: string; hypothesis: string; difference: string; uncertainty: string;
-  cue: string; evidence?: { label: string; url: string };
+  cue: string; ownerListening?: string; evidence?: { label: string; url: string };
 };
 
 export const referenceNotes: Record<Study, Reference> = {
@@ -24,12 +24,13 @@ export const referenceNotes: Record<Study, Reference> = {
     cue: "Compare the dry plucks on one score, then add only delay. Hear where the reply lands when the bass and offbeats enter.",
   },
   canopy: {
-    passage: "The exposed introduction piano and the transition to the first full break and bass in the linked 4:23 The Lighter entry.",
+    passage: "The exposed piano riff in the introduction, then the first break and bass entry in the linked 4:23 The Lighter recording.",
     documented: "The earlier catalogue review identified this entry and estimated about 170 BPM. The shipped backing is an independently synthesized break and original bass pattern.",
+    ownerListening: "The owner identifies the main piano riff as Francis Lai’s Love Story theme (Where Do I Begin?). The supplied practice guide describes the theme in A minor with G♯.",
     hypothesis: "A closer, brighter hammer sound may make the piano attacks clearer over the break than the original triangle, sine and tremolo patch.",
     difference: "Canopy uses an original piano phrase, a synthesized straight bar, printed cuts with rolls and reverse, and independent sub and kick entries.",
-    uncertainty: "Source piano, source break, slice boundaries, swing, bass notes and production settings. The printed break is tied to its render tempo.",
-    cue: "Compare the pianos in isolation. Solo the straight break, then its cuts, and bring bass back in. Compare the selected snare and piano gaps with the linked passage.",
+    uncertainty: "The exact Love Story recording or performance used, whether the riff was sampled or replayed, and the riff’s pitch, register and edits in The Lighter. The source break, swing and bass notes also need verification.",
+    cue: "Compare the opening riff with Lai’s theme to check which notes and rhythms DJ SS uses. Enter or import your practice phrase in Score, then audition the pianos dry before bringing in the break and bass.",
   },
   dream: {
     passage: "The exposed opening piano of Children – Dream Version (7:07), before comparing its relationship to the first full groove.",
