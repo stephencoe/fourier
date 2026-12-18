@@ -38,7 +38,7 @@ export function trackFromPatch(patch: EditablePatch, id: number) {
     track.pattern = `${root} . . . . . . . ${root} . . . . . . .`;
     return track;
   }
-  if (patch.instrument === "fm" || patch.instrument === "drums" || patch.instrument === "physical") {
+  if (patch.instrument === "fm" || patch.instrument === "drums" || patch.instrument === "physical" || patch.instrument === "riff") {
     const track = instrumentState(patch.instrument, id);
     track.native = structuredClone(patch);
     return track;

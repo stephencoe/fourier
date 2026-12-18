@@ -545,6 +545,14 @@ rhythm and edits before evaluating patches. The score editor can audition
 a local practice phrase through both dry pianos. The precise recording
 source and whether it was sampled or replayed remain open.
 
+### Breathe riff experiment · #125
+
+The earlier studies often share steady oscillators, short gain ramps, low-pass shaping and similar filter sweeps. Synth 01 starts with one sine, a 12 ms attack, no pitch motion and a bypassed 1.8 kHz low-pass. Its two oscillator banks and shared per-voice VCA/filter architecture encourage the same kind of onset across presets. Acid uses a saw or square into a resonant low-pass and accent pulses. Its saturation curve also powers the standard Rack saturation insert. Both use a symmetric transfer and the Rack master adds a hard ceiling, so driving the same chain harder has limited value as a diversity experiment. FM has separate amplitude and modulation envelopes, but its default zero index and smooth envelope supply little attack-specific inharmonic energy.
+
+The physical string's pick and brightness already alter the excitation and loop loss, but its body control applies to the piano branch. The riff patch adds a fixed body peak downstream of a plucked string. The generated one-shot uses the shared playback-rate pitch relationship with an editable start and an onset bend. The synthetic candidate reuses FM's velocity-sensitive index. This moves the experiments upstream of the common mixer so the differences persist in dry. The drive curve now accepts optional asymmetry, preserving its original symmetric response at zero bias. The riff patch uses the new curve with oversampling, post-drive DC blocking and a separate output filter. It stays compatible with the additive native patch, Score, Rack and sound workspace contracts.
+
+The preview uses a bounded, finite batch of one offline phrase at a time. Repeated note-on and release are bounded by voice counts and the string cache has twelve entries. For fidelity, assess the dry transients and pitch behaviour before attributing similarities to saturation. Compare equally matched processed takes on both speakers and headphones. The reference source and processing chain remain unconfirmed. See [the reconstruction notes](docs/RECONSTRUCTION.md#005--breathe) and [listening review #83](https://github.com/stephencoe/fourier/issues/83).
+
 ## Sampler 01 · #127
 
 A pitch zone transposes an actual attack and its tails together. The same
@@ -554,3 +562,14 @@ for a dry source comparison. Round-robin position belongs to the voice engine
 instance, while saved patches store mapping order. This permits predictable
 repeats and independent Rack audition. Human listening should check where
 pitch stretching, velocity boundaries and loop joins become audible.
+
+## Recorded instruments · #128
+
+Two velocities in a small acoustic piano cover meaningful changes in the
+recorded attack without loading a full piano archive. Two electric guitar
+takes on selected roots vary repeated picks without adding random changes
+to the score. The Breathe diagnostic can fix its score and Rack saturation
+while changing source, or fix the source and saturation while changing
+written velocity. A waveform or RMS match cannot establish the guitar,
+fret, performance or effects used on the commercial reference. Start with
+the dry attack and note ending before judging the effect.

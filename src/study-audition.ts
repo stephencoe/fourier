@@ -1,7 +1,7 @@
 import { scorePhrase, scoreTime } from "./music-score.js";
 import type { NativePatch } from "./native-patch.js";
 import { scoreRack, type ScoreSelection } from "./score-player.js";
-import { createRackSession } from "./rack-session.js";
+import { createRackSession, type RackConfig } from "./rack-session.js";
 
 const renderRate = 24000;
 const matchSeconds = 6;
@@ -13,26 +13,33 @@ export async function dryMetrics(score: ScoreSelection, patch: NativePatch) {
   const time = scoreTime(clock);
   const end = Math.min(matchSeconds, time.at(clock.to) - time.at(clock.from));
   rack.echo = false;
-  const audio = new OfflineAudioContext(2, Math.max(1, Math.ceil(end * renderRate)), renderRate);
-  const session = createRackSession(audio, rack, 0);
-  let at = 0;
+  return phraseLevel(await renderStudyPhrase(rack, end));
+}
+
+export async function renderStudyPhrase(rack: RackConfig, seconds: number, { lead = 0, rate = renderRate, channels = 2 } = {}) {
+  const end = lead + seconds;
+  const audio = new OfflineAudioContext(channels, Math.max(1, Math.ceil(end * rate)), rate);
+  const session = createRackSession(audio, rack, lead);
+  let at = lead;
   try {
     for (let step = 0; step < session.stepCount && at < end; step++) {
       const length = session.stepDuration(step);
       session.schedule(step, at, length);
       at += length;
     }
-    const result = await audio.startRendering();
-    let power = 0, peak = 0;
-    for (let channel = 0; channel < result.numberOfChannels; channel++) {
-      const data = result.getChannelData(channel);
-      for (const sample of data) {
-        power += sample * sample;
-        peak = Math.max(peak, Math.abs(sample));
-      }
-    }
-    return { rms: Math.sqrt(power / (result.length * result.numberOfChannels)), peak };
+    return await audio.startRendering();
   } finally { session.dispose(); }
+}
+
+export function phraseLevel(result: AudioBuffer) {
+  let power = 0, peak = 0;
+  for (let channel = 0; channel < result.numberOfChannels; channel++) {
+    for (const sample of result.getChannelData(channel)) {
+      power += sample * sample;
+      peak = Math.max(peak, Math.abs(sample));
+    }
+  }
+  return { rms: Math.sqrt(power / (result.length * result.numberOfChannels)), peak };
 }
 
 export function matchedMonitor(levels: readonly { rms: number; peak: number }[], index: number) {

@@ -1,3 +1,5 @@
+import { loadRecordedInstrument, recordedInstruments, type RecordedInstrument } from "./instrument-library.js";
+import { importSfz } from "./sfz-import.js";
 import { importAudio } from "./audio-source.js";
 import { emptyScore, pitchName } from "./music-score.js";
 import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
@@ -36,11 +38,19 @@ export function samplerInstrument() {
     </div>
     <p id="sampler-status" role="status"></p>
     <p>Map notes from an instrument, a voice or an everyday sound. <a href="#Factory">Record a sound</a></p>
+    <div class="row"><label>Recorded instruments <select id="sampler-library">
+      ${Object.entries(recordedInstruments).map(([id, entry]) => `<option value="${id}">${entry.name}</option>`).join("")}</select></label>
+      <button id="sampler-load">Load instrument</button></div>
     <details open><summary>Source and sample mapping</summary>
       <div class="row">
         <label>Add recordings <input id="sampler-files" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" multiple></label>
         ${transferred ? '<button id="sampler-workspace">Map workspace sound</button>' : ''}
       </div>
+      <details><summary>Import local SFZ</summary>
+        <p>Choose an SFZ and its PCM WAV samples. Use the folder picker for relative paths.</p>
+        <div class="row"><label>SFZ and WAV files <input id="sampler-sfz" type="file" accept=".sfz,.wav" multiple></label>
+          <label>SFZ folder <input id="sampler-sfz-folder" type="file" webkitdirectory multiple></label></div>
+      </details>
       <p>Map a quiet and a loud recording of the same note to different velocity ranges, then change play velocity and listen.</p>
       <p id="sampler-credit" hidden></p>
       <div id="sampler-map-panel" hidden>
@@ -134,6 +144,7 @@ export function samplerInstrument() {
     credit.textContent = settings.credit ?? "";
     for (const id of ["sampler-play", "sampler-score", "sampler-print", "native-save", "native-rack", "native-apply", "native-export"])
       $<HTMLButtonElement>(id).disabled = !zone || busy;
+    button("load").disabled = input("sfz").disabled = input("sfz-folder").disabled = busy;
     input("files").disabled = busy || settings.recordings.length >= samplerCount || settings.zones.length >= samplerCount;
     if ($("sampler-workspace")) button("workspace").disabled = input("files").disabled;
     button("copy").disabled = settings.zones.length >= samplerCount;
@@ -227,6 +238,31 @@ export function samplerInstrument() {
       zones: [...settings.zones, ...recordings.map((recording, i) => samplerZone(start + i, recording.data.length))] };
     panic(); show(); tell(`Added ${recordings.length} recording${recordings.length === 1 ? "" : "s"}.`);
   }
+  async function replace(load: () => Promise<{ settings: typeof settings; name: string }>) {
+    if (busy) return;
+    if (settings.zones.length && !confirm("Replace the current sampler mapping? Save it first if you want to keep it.")) return;
+    busy = true;
+    show();
+    tell("Loading recordings…");
+    try {
+      const instrument = await load();
+      if (signal.aborted) return;
+      panic();
+      settings = instrument.settings;
+      selected = Math.max(0, settings.zones.findIndex(zone => zone.root === 60));
+      const octave = Math.max(0, Math.min(9, Math.floor(settings.zones[selected].root / 12) - 1));
+      select("octave").value = String(octave);
+      $<HTMLInputElement>("native-name").value = instrument.name;
+      tell(`${instrument.name} ready to play.`);
+    } catch (error) { if (!signal.aborted) tell((error as Error).message); }
+    finally { busy = false; if (!signal.aborted) show(); }
+  }
+  button("load").onclick = () => void replace(() => loadRecordedInstrument(select("library").value as RecordedInstrument, signal));
+  for (const key of ["sfz", "sfz-folder"]) input(key).onchange = () => {
+    const files = Array.from(input(key).files ?? []);
+    input(key).value = "";
+    if (files.length) void replace(() => importSfz(files, signal));
+  };
   input("files").onchange = async () => {
     const files = Array.from(input("files").files ?? []);
     input("files").value = "";

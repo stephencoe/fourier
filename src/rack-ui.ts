@@ -6,6 +6,7 @@ import { compressor, duck } from "./dynamics.js";
 import { room } from "./room.js";
 import { defaultDelay, defaultSaturation, type EffectSettings } from "./effects.js";
 import { defaultDrumKit } from "./drum-kit.js";
+import { riffPresets } from "./riff.js";
 import { physicalDefault } from "./physical.js";
 import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
@@ -453,7 +454,7 @@ export function rackWorkbench() {
       <details>
         <summary>Patch</summary>
         ${track.patch ? '<button name="source">Open sample in Instruments</button>' : ""}
-        ${track.type === "synth" || track.type === "acid" || track.type === "fm" || track.type === "drums" || track.type === "physical" || track.type === "sampler" ? '<button name="workbench">Open in Instruments</button>' : ""}
+        ${track.type === "synth" || track.type === "acid" || track.type === "fm" || track.type === "drums" || track.type === "physical" || track.type === "sampler" || track.type === "riff" ? '<button name="workbench">Open in Instruments</button>' : ""}
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
           const current = track.parameters[parameter.id];
           if ("choices" in parameter) return `<label>${parameter.label}<select data-param="${parameter.id}">
@@ -529,6 +530,8 @@ export function rackWorkbench() {
         ? { ...metadata, instrument: "acid", settings: acidParameters(track.parameters) }
         : track.native?.instrument === "sampler"
           ? { ...track.native, ...metadata }
+        : track.type === "riff"
+          ? { ...metadata, instrument: "riff", settings: track.native?.instrument === "riff" ? track.native.settings : riffPresets[0] }
         : track.type === "physical"
           ? { ...metadata, instrument: "physical", settings: track.native?.instrument === "physical" ? track.native.settings : physicalDefault }
         : track.type === "drums"
