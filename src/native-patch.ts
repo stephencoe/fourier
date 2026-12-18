@@ -3,11 +3,12 @@ import { type FMPatch } from "./fm.js";
 import { acidPatch, type AcidPatch } from "./acid.js";
 import { filterModes, type SynthPatch } from "./synth.js";
 import { physicalModels, physicalRanges, modeRanges, type PhysicalPatch } from "./physical.js";
+import { riffFields, riffSources, type RiffPatch } from "./riff.js";
 import { waveforms } from "./synth-voice.js";
 
 export type NativePatch = {
   version: 2; id: string; name: string;
-} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch } | { instrument: "drums"; settings: DrumKit } | { instrument: "physical"; settings: PhysicalPatch });
+} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch } | { instrument: "drums"; settings: DrumKit } | { instrument: "physical"; settings: PhysicalPatch } | { instrument: "riff"; settings: RiffPatch });
 
 export function readNativePatch(input: Record<string, unknown>, id: string, name: string): NativePatch {
   function object(value: unknown) {
@@ -29,6 +30,20 @@ export function readNativePatch(input: Record<string, unknown>, id: string, name
     return match;
   }
   const p = object(input.settings);
+  if (input.instrument === "riff") {
+    const source = choice(p.source, riffSources);
+    function fields<T extends Record<string, readonly [string, number, number, number]>>(ranges: T, value: unknown) {
+      const values = object(value);
+      return Object.fromEntries(Object.entries(ranges).map(([key, [, min, max]]) =>
+        [key, number(values[key], min, max)])) as Record<keyof T, number>;
+    }
+    const settings = { effects: fields(riffFields.effects, p.effects), processed: flag(p.processed) };
+    const voice = p.voice;
+    const metadata = { version: 2 as const, id, name, instrument: "riff" as const };
+    if (source === "string") return { ...metadata, settings: { ...settings, source, voice: fields(riffFields.string, voice) } };
+    if (source === "sample") return { ...metadata, settings: { ...settings, source, voice: fields(riffFields.sample, voice) } };
+    return { ...metadata, settings: { ...settings, source, voice: fields(riffFields.fm, voice) } };
+  }
   if (input.instrument === "physical") {
     if (!Array.isArray(p.strings) || p.strings.length !== 3 ||
         !Array.isArray(p.modes) || p.modes.length < 1 || p.modes.length > 8)

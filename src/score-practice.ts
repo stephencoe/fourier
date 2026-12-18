@@ -3,6 +3,7 @@ import { createFM } from "./fm.js";
 import { scorePhrase, scoreTime, soundingNotes } from "./music-score.js";
 import type { NativePatch } from "./native-patch.js";
 import { guideMarkup, performanceGuide } from "./performance.js";
+import { createRiff } from "./riff.js";
 import { createPhysical } from "./physical.js";
 import { scoreRack, type ScoreSelection } from "./score-player.js";
 import { createSynth } from "./synth.js";
@@ -27,6 +28,10 @@ export function scorePractice(root: HTMLElement, score: ScoreSelection, patch: N
     bus.gain.value = .25;
     bus.connect(audio.destination);
     const close = () => bus.disconnect();
+    if (patch.instrument === "riff") {
+      const engine = createRiff(audio, bus, patch.settings);
+      return { ...engine, dispose() { engine.dispose(); close(); } };
+    }
     if (patch.instrument === "physical") {
       const engine = createPhysical(audio, bus);
       return { noteOn: (token: string, note: number) => engine.noteOn(token, note, patch.settings),

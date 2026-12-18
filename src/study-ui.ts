@@ -67,7 +67,7 @@ export function study(id: Study) {
     <h1>${title}</h1>
     <p>Original production study · human reference review pending</p>
     <nav class="row study-links" aria-label="Production studies">${Object.values(studies).map(s =>
-      `<a href="#${s.route}">${s.title}</a>`).join("")}</nav>
+      `<a href="#${s.route}">${s.title}</a>`).join("")}<a href="#Breathe">005 · Breathe</a></nav>
     <div class="row transport" role="group" aria-label="Study playback">
       <button id="study-stop">Stop</button><button id="edit">Edit lead patch</button>
       <span id="study-status" role="status"></span>
