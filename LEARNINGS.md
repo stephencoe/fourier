@@ -512,3 +512,9 @@ with a .105 peak budget in the measured window. The peak bound and an
 unequal input level are covered by tests. Confirm the perceived attack
 and level by ear. Matching the reference recording remains a separate
 listening decision under #83.
+
+GitHub Pages moves runtime assets into a commit-specific directory after
+the test build. JavaScript imports score JSON relative to the importing
+module, so the score directory must move with it. Import the study module
+from the packaged directory before uploading the artifact to check those
+paths against the deployed layout.
