@@ -1,3 +1,6 @@
+import { samplerInstrument } from "./sampler-instrument.js";
+import { breatheStudy } from "./breathe-ui.js";
+import { riffInstrument } from "./riff-instrument.js";
 import { scoreWorkbench } from "./score-workbench.js";
 import { guide, invitations } from "./paths.js";
 import { circuitLab } from "./circuit-lab.js";
@@ -32,9 +35,11 @@ const labs = {
   CircuitRC: rcWorkbench,
   CircuitLab: circuitLab,
   Effects: effectsWorkbench,
+  InstrumentSampler: samplerInstrument,
   InstrumentDrums: drumWorkbench,
   InstrumentFM: fmInstrument,
   InstrumentPhysical: physicalInstrument,
+  InstrumentRiff: riffInstrument,
   InstrumentSynth: () => synthInstrument(true),
   InstrumentAcid: () => acidLab("workbench"),
   Acid: () => acidLab(),
@@ -46,6 +51,7 @@ const labs = {
   Canopy: () => study("canopy"),
   Dream: () => study("dream"),
   Reconstructions: () => study("acid"),
+  Breathe: breatheStudy,
   AcidStudy: () => acidLab("reconstruction"),
   Oscillators: oscillators,
   Microscope: microscope,
@@ -72,7 +78,7 @@ function render() {
   $("instruments-link").removeAttribute("aria-current");
   $("rack-link").removeAttribute("aria-current");
   $("reconstructions-link").removeAttribute("aria-current");
-  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy" || route === "Dream") ? "reconstructions-link" :
+  const current = route === "Rack" ? "rack-link" : (route === "Reconstructions" || route === "Night" || route === "Canopy" || route === "Dream" || route === "Breathe") ? "reconstructions-link" :
     (route.startsWith("Instrument") || route === "MIDI" || route === "Score") ? "instruments-link" : playground ? "playground-link" : "laboratory-link";
   $(current).setAttribute("aria-current", "page");
 

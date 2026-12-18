@@ -1,3 +1,4 @@
+import { copySampler } from "./sampler-settings.js";
 import { readScore, readScoreTiming, scorePhrase } from "./music-score.js";
 import { checkRackScoreClock, rackScoreTimeline, scoreWindows, type RackScoreClock } from "./rack-score.js";
 import { readEffect } from "./effects.js";
@@ -16,14 +17,28 @@ export const physicalTrackLimit = 3;
 export const rackAudioLimit = 12 * 1024 * 1024;
 export const rackFileLimit = 80 * 1024 * 1024;
 
-export function fitsRackAudio(tracks: readonly InstrumentState[], patch: SamplePatch) {
-  const patches = new Set(tracks.flatMap(track => track.patch ? [track.patch] : []));
-  patches.add(patch);
-  return [...patches].reduce((bytes, item) => bytes + assetBytes(item), 0) <= rackAudioLimit;
+export function fitsRackAudio(tracks: readonly InstrumentState[], patch: EditablePatch) {
+  const samples = new Set(tracks.flatMap(track => track.patch ? [track.patch] : []));
+  if (patch.instrument === "sample") samples.add(patch);
+  const bytes = tracks.reduce((total, track) => total + (track.native ? assetBytes(track.native) : 0), 0);
+  return bytes + (patch.instrument === "sample" ? 0 : assetBytes(patch)) +
+    [...samples].reduce((total, item) => total + assetBytes(item), 0) <= rackAudioLimit;
+}
+
+export function copyRackTrack({ patch, native, ...track }: InstrumentState): InstrumentState {
+  return { ...structuredClone(track), patch, native: native?.instrument === "sampler"
+    ? { ...native, settings: copySampler(native.settings) } : structuredClone(native) };
 }
 
 export function trackFromPatch(patch: EditablePatch, id: number) {
-  if (patch.instrument === "fm" || patch.instrument === "drums" || patch.instrument === "physical") {
+  if (patch.instrument === "sampler") {
+    const track = instrumentState("sampler", id);
+    track.native = { ...patch, settings: copySampler(patch.settings) };
+    const root = Math.max(24, Math.min(84, patch.settings.zones[0]?.root ?? 60));
+    track.pattern = `${root} . . . . . . . ${root} . . . . . . .`;
+    return track;
+  }
+  if (patch.instrument === "fm" || patch.instrument === "drums" || patch.instrument === "physical" || patch.instrument === "riff") {
     const track = instrumentState(patch.instrument, id);
     track.native = structuredClone(patch);
     return track;
@@ -103,21 +118,19 @@ export function rackFromReconstruction({ bpm, patch, sequence, mixer }: Pick<Rec
 }
 
 export function copyRack(config: RackConfig): RackConfig {
-  return { ...config, scoreClock: structuredClone(config.scoreClock), tracks: config.tracks.map(({ patch, ...track }) => ({
-    ...structuredClone(track), ...(patch && { patch }),
-  })) };
+  return { ...config, scoreClock: structuredClone(config.scoreClock), tracks: config.tracks.map(copyRackTrack) };
 }
 
 export function packRack(config: RackConfig) {
   const patches = new Map<SamplePatch, number>();
   const tracks = config.tracks.map(({ patch, ...track }) => {
-    if (!patch) return track;
+    if (!patch) return track.native?.instrument === "sampler" ? { ...track, native: packPatch(track.native) } : track;
     if (!patches.has(patch)) patches.set(patch, patches.size);
     return { ...track, patch: patches.get(patch) };
   });
   if (config.scoreClock || tracks.some(track => track.score))
     return { ...config, version: 4, tracks, patches: [...patches.keys()].map(packPatch) };
-  return patches.size ? { ...config, version: 3, tracks, patches: [...patches.keys()].map(packPatch) } : config;
+  return patches.size ? { ...config, version: 3, tracks, patches: [...patches.keys()].map(packPatch) } : { ...config, tracks };
 }
 
 export function readRack(text: string): RackConfig {
@@ -176,8 +189,11 @@ export function readRack(text: string): RackConfig {
     if (track.native !== undefined) {
       const patch = readPatch(track.native);
       if (patch.instrument === "sample" || patch.instrument !== state.type) throw Error("Invalid Rack native patch.");
+      bytes += assetBytes(patch);
+      if (bytes > rackAudioLimit) throw new Error("Rack audio exceeds 12 MiB.");
       state.native = patch;
     }
+    if (state.type === "sampler" && !state.native) throw Error("A Rack lane is missing its sampler patch.");
     for (const parameter of instruments[state.type].parameters) {
       const setting = track.parameters?.[parameter.id];
       const valid = "choices" in parameter

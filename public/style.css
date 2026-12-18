@@ -806,3 +806,40 @@ html { scroll-padding-top: 5rem; }
 .rack-score-timeline .rack-events { background: var(--scope); }
 .rack-score-beat { position: absolute; inset-block: 0; border-left: 1px solid #fff4; pointer-events: none; }
 .rack-score-beat.bar { border-color: var(--trace-accent); }
+
+#sampler-map {
+  position: relative;
+  height: 11rem;
+  isolation: isolate;
+  border: 1px solid currentColor;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(9.375% - 1px), currentColor calc(9.375% - 1px) 9.375%);
+}
+#sampler-map button {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--trace) 32%, transparent);
+  border: 1px solid var(--trace);
+}
+#sampler-map button[aria-pressed=true] {
+  border: 2px solid var(--trace-accent);
+  pointer-events: none;
+  z-index: 1;
+}
+#sampler-map button::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 var(--root-note);
+  width: 2px;
+  background: var(--trace);
+}
+.sampler-map-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: .85rem;
+}
+
+#sampler-credit { overflow-wrap: anywhere; }
+#sampler-zone, #sampler-recording, #sampler-library { max-width: 100%; }

@@ -48,7 +48,7 @@ export const findSound = (id: string) => recent.get(id);
 
 type GrainSelection = { from: number; to: number; seconds?: boolean; settings: Settings };
 let slot: { sound: SoundAsset; original: SoundAsset; target: string; grains?: GrainSelection } | undefined;
-export function handoff(sound: SoundAsset, target: "Factory" | "Microscope" | "Microscope/Compare" | "Granular" | "CircuitLab", origin = sound, grains?: GrainSelection) {
+export function handoff(sound: SoundAsset, target: "Factory" | "Microscope" | "InstrumentSampler" | "Microscope/Compare" | "Granular" | "CircuitLab", origin = sound, grains?: GrainSelection) {
   const original = findSound(sound.originId) ?? (slot?.original.id === sound.originId ? slot.original : origin);
   rememberSound(original);
   rememberSound(sound);

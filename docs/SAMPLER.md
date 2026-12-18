@@ -1,0 +1,54 @@
+# Sampler 01
+
+Open Instruments → Sampler 01 and choose local recordings, or map a workspace
+sound. Start with one note you know, set its MIDI root, and play the keyboard.
+For a velocity experiment, duplicate the zone, choose a second recording and
+split the zones into velocities 1–63 and 64–127. The map shows key and velocity
+ranges. Its vertical marks show root notes. Select a zone on the map or in the
+Zone menu. The numeric controls give exact mappings and start, end and loop
+positions. A selected recording can be inspected in Microscope.
+
+Sampler 01 uses the normal native patch, Score, MIDI and Rack paths. Save a
+patch to make it selectable when opening a local MIDI file or editing a score.
+Use **Compare on the same score** to hear a neutral phrase with written
+velocities through the sampler, felt physical piano and FM keys. Change the
+Score effect or open the phrase in Rack to apply independent lane effects.
+Exporting a patch or Rack includes its mapped recordings. Browser storage
+contains recordings only after an explicit save.
+
+## Playback and limits
+
+The sampler chooses the first matching zone for each key and MIDI velocity.
+When that zone has a nonzero round-robin group, the matching zones in the group
+take turns in mapping order. An unmapped note is silent. Web Audio
+AudioBufferSource playback transposes relative to the recording root. Source
+position is stored in integer frames with an inclusive start and exclusive
+end. Loops continue through the amplitude release. Choose compatible loop
+boundaries by ear to avoid clicks. Playback uses a linear ADSR and fades short
+one-shots at their natural end. Overloaded voices yield in trigger order.
+The Rack low-pass and effects path has independent nodes for each lane.
+
+Each patch accepts up to 128 zones and recordings, 6 MiB decoded mono PCM
+and 16 simultaneous voices including release tails. Individual local files
+use Fourier's existing 8 MiB and 30-second decode guards. Rack and the saved
+patch library retain aggregate 12 MiB and 32 MiB audio limits. Recording
+buffers can be reused by independent lanes while their mappings and filter
+settings are copied. Patch and Rack readers remain compatible with older
+versions. Sample start and loop positions affect playback only and preserve
+the source recording.
+
+The initial engine has one matching zone or round-robin voice per note.
+Release-trigger samples, stereo sample maps, glide and keyboard pedal controls
+are outside this implementation. Score and MIDI sustain extend the note gate
+through the existing Score event model.
+
+## Recording lineage
+
+A mapped recording retains its workspace ID, source and origin IDs, provenance,
+and derivation history. Zone trims do not alter its PCM. For a rendered note,
+Microscope receives a new asset linked to the actual recording selected by
+pitch and velocity. Send a recording from Factory or a region from Microscope
+to the same sampler. A sampler recording can also return to Factory for
+pad assignment. Saved sampler patches include the mapped PCM and lineage
+metadata. An ancestor outside the patch can be recovered while it is still
+in the workspace or if it was explicitly saved.

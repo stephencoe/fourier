@@ -1,5 +1,6 @@
 import { readSampleShape, type SampleShape } from "./sample-shape.js";
 import { readNativePatch, type NativePatch } from "./native-patch.js";
+import { recordingBytes } from "./sampler-settings.js";
 import type { SoundAsset } from "./workspace.js";
 
 export interface SamplePatch {
@@ -19,7 +20,7 @@ export const sampleSpeed = (note: number, root: number) => 2 ** ((note - root) /
 
 export const patchLimit = 24;
 export const libraryByteLimit = 32 * 1024 * 1024;
-export const assetBytes = (patch: EditablePatch) => patch.instrument !== "sample" ? 0 : patch.sound.data.byteLength +
+export const assetBytes = (patch: EditablePatch) => patch.instrument === "sampler" ? recordingBytes(patch.settings.recordings) : patch.instrument !== "sample" ? 0 : patch.sound.data.byteLength +
   (patch.original.id === patch.sound.id ? 0 : patch.original.data.byteLength);
 
 export function samplePatch(name: string, sound: SoundAsset, original = sound, root = 57): SamplePatch {
@@ -45,6 +46,11 @@ export async function listPatches(): Promise<EditablePatch[]> {
       request.onerror = () => reject(request.error);
     });
   } finally { db.close(); }
+}
+
+export async function savedSamplers() {
+  const patches = await listPatches();
+  return patches.filter(patch => patch.instrument === "sampler");
 }
 
 async function changePatch(id: string, patch?: EditablePatch) {
@@ -84,6 +90,11 @@ export function downloadJSON(name: string, value: unknown) {
 }
 
 export function packPatch(patch: EditablePatch) {
+  if (patch.instrument === "sampler") {
+    return { ...patch, settings: { ...patch.settings, recordings: patch.settings.recordings.map(recording => ({
+      ...recording, data: Array.from(recording.data),
+    })) } };
+  }
   if (patch.instrument !== "sample") return patch;
   const pack = (asset: SoundAsset) => ({ ...asset, data: Array.from(asset.data) });
   return { ...patch, sound: pack(patch.sound), original: patch.original.id === patch.sound.id ? null : pack(patch.original) };

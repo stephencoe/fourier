@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "title": "Breathe study · neutral test phrase",
+  "ppq": 480,
+  "tempos": [{ "tick": 0, "us": 500000 }],
+  "meters": [{ "tick": 0, "beats": 4, "unit": 4 }],
+  "phrases": [{
+    "id": "neutral",
+    "name": "Repeated attacks, held note and register change",
+    "length": 1920,
+    "notes": [
+      { "tick": 0, "pitch": 57, "velocity": 65, "duration": 120 },
+      { "tick": 240, "pitch": 57, "velocity": 105, "duration": 120 },
+      { "tick": 480, "pitch": 57, "velocity": 83, "duration": 300 },
+      { "tick": 960, "pitch": 62, "velocity": 83, "duration": 170 },
+      { "tick": 1200, "pitch": 50, "velocity": 83, "duration": 320 }
+    ]
+  }],
+  "sections": []
+}

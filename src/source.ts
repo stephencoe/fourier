@@ -15,7 +15,7 @@ export function bounds(length: number, a: number, b: number) {
 export const picker = `${soundPicker}${waveformRegion}
 <details><summary>Use selection</summary><div class="row">
 <button id="send-source">Make a kit</button><button id="patch-selection">Play as an instrument</button>
-<button id="shape-selection">Shape with grains</button></div></details>`;
+<button id="sampler-selection">Map in Sampler 01</button><button id="shape-selection">Shape with grains</button></div></details>`;
 
 export function source(
   update: (selection: Float32Array, rate: number, asset: SoundAsset) => void,
@@ -37,6 +37,7 @@ export function source(
   }
   $("send-source").onclick = () => handoff(selection(), "Factory", asset);
   $("patch-selection").onclick = () => makeInstrument(selection(), asset);
+  $("sampler-selection").onclick = () => handoff(selection(), "InstrumentSampler", asset);
   $("shape-selection").hidden = plucks;
   $("shape-selection").onclick = () => handoff(selection(), "Granular", asset);
   return { ...region, ...selector, selection, preset: (sweep: boolean) => selector.load(generatedSound(sweep)),

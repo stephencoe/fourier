@@ -6,6 +6,7 @@ import { compressor, duck } from "./dynamics.js";
 import { room } from "./room.js";
 import { defaultDelay, defaultSaturation, type EffectSettings } from "./effects.js";
 import { defaultDrumKit } from "./drum-kit.js";
+import { riffPresets } from "./riff.js";
 import { physicalDefault } from "./physical.js";
 import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
@@ -17,7 +18,7 @@ import { articulation } from "./acid.js";
 import { automationSegment, automationTargets, readLane } from "./rack-automation.js";
 import { arrangement, arrangements } from "./arrangements.js";
 import { inserts } from "./rack-effects.js";
-import { arrangementStep, audibleTracks, canAddInstrument, copyRack, fitsRackAudio, newRack, packRack, rackFileLimit, rackFromReconstruction, readRack, startRack, trackFromPatch } from "./rack-session.js";
+import { arrangementStep, audibleTracks, canAddInstrument, copyRack, copyRackTrack, fitsRackAudio, newRack, packRack, rackFileLimit, rackFromReconstruction, readRack, startRack, trackFromPatch } from "./rack-session.js";
 import { acidParameters, instrumentState, instruments, parseRackPattern, synthParameters, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import type { Reconstruction } from "./reconstruction.js";
 import { $, context, labels, onRouteExit, routeSignal, slider, transport } from "./ui.js";
@@ -50,6 +51,7 @@ export function addScoreToRack(score: ScoreSelection, patch: NativePatch, effect
     view = undefined;
   } else {
     if (!canAddInstrument(savedRack.tracks, lane.type)) throw Error("Rack is full for this instrument. Remove a lane to make room.");
+    if (!fitsRackAudio(savedRack.tracks, patch)) throw Error("Rack audio exceeds 12 MiB.");
     lane.id = Math.max(0, ...savedRack.tracks.map(track => track.id)) + 1;
     savedRack.tracks.push(lane);
   }
@@ -92,10 +94,10 @@ let view: { selected?: number; zoom: number; curves: boolean; follow: boolean; s
 export function addPatchToRack(patch: EditablePatch, pattern?: string, bpm?: number) {
   const tracks = savedRack?.tracks ?? newRack().tracks;
   if (!canAddInstrument(tracks, patch.instrument === "sample" ? "sample-patch" : patch.instrument)) throw new Error("Rack is full. Remove a track to make room.");
-  const snapshot = patch.instrument !== "sample" ? structuredClone(patch) : tracks.map(track => track.patch).find(item => item && item.id === patch.id &&
+  const snapshot = patch.instrument === "sampler" ? trackFromPatch(patch, 1).native! : patch.instrument !== "sample" ? structuredClone(patch) : tracks.map(track => track.patch).find(item => item && item.id === patch.id &&
     item.name === patch.name && item.root === patch.root && item.sound.id === patch.sound.id &&
     item.original.id === patch.original.id && JSON.stringify(item.shape) === JSON.stringify(patch.shape)) ?? patch;
-  if (snapshot.instrument === "sample" && !fitsRackAudio(tracks, snapshot)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
+  if (!fitsRackAudio(tracks, snapshot)) throw new Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
   pendingPatch = { patch: snapshot, pattern, bpm };
   location.hash = "Rack";
 }
@@ -164,7 +166,7 @@ export function rackWorkbench() {
     </details>
     <h2>Mixer</h2>
     <div class="row rack-tools">
-      <label>Instrument <select id="rack-type">${Object.entries(instruments).filter(([type]) => type !== "sample-patch").map(([type, definition]) =>
+      <label>Instrument <select id="rack-type">${Object.entries(instruments).filter(([type]) => type !== "sample-patch" && type !== "sampler").map(([type, definition]) =>
         `<option value="${type}">${definition.name}</option>`).join("")}</select></label>
       <button id="rack-add">Add instrument</button><a href="#Instruments">Choose a library patch</a>
     </div>
@@ -452,7 +454,7 @@ export function rackWorkbench() {
       <details>
         <summary>Patch</summary>
         ${track.patch ? '<button name="source">Open sample in Instruments</button>' : ""}
-        ${track.type === "synth" || track.type === "acid" || track.type === "fm" || track.type === "drums" || track.type === "physical" ? '<button name="workbench">Open in Instruments</button>' : ""}
+        ${track.type === "synth" || track.type === "acid" || track.type === "fm" || track.type === "drums" || track.type === "physical" || track.type === "sampler" || track.type === "riff" ? '<button name="workbench">Open in Instruments</button>' : ""}
         <div class="row rack-parameters">${definition.parameters.map(parameter => {
           const current = track.parameters[parameter.id];
           if ("choices" in parameter) return `<label>${parameter.label}<select data-param="${parameter.id}">
@@ -526,6 +528,10 @@ export function rackWorkbench() {
       const metadata = { version: 2 as const, id: crypto.randomUUID(), name: track.native?.name ?? definition.name };
       const patch: NativePatch = track.type === "acid"
         ? { ...metadata, instrument: "acid", settings: acidParameters(track.parameters) }
+        : track.native?.instrument === "sampler"
+          ? { ...track.native, ...metadata }
+        : track.type === "riff"
+          ? { ...metadata, instrument: "riff", settings: track.native?.instrument === "riff" ? track.native.settings : riffPresets[0] }
         : track.type === "physical"
           ? { ...metadata, instrument: "physical", settings: track.native?.instrument === "physical" ? track.native.settings : physicalDefault }
         : track.type === "drums"
@@ -535,6 +541,7 @@ export function rackWorkbench() {
           : { ...metadata, instrument: "synth", settings: synthParameters(track.parameters,
             track.native?.instrument === "synth" ? track.native.settings : undefined) };
       openNative(patch, updated => {
+        if (!fitsRackAudio(config.tracks.filter(item => item !== track), updated)) throw Error("Rack audio exceeds 12 MiB.");
         const replacement = trackFromPatch(updated, track.id);
         track.native = replacement.native;
         track.parameters = replacement.parameters;
@@ -615,8 +622,13 @@ export function rackWorkbench() {
     card.querySelector<HTMLButtonElement>("[name=reset]")!.onclick = () => {
       const defaults = initial.tracks.find(item => item.id === track.id && item.type === track.type)
         ?? ((track.patch ?? track.native) ? trackFromPatch((track.patch ?? track.native)!, track.id) : instrumentState(track.type, track.id));
-      const { patch, ...settings } = defaults;
-      Object.assign(track, structuredClone(settings), { patch });
+      const replacementState = copyRackTrack(defaults);
+      if (replacementState.native?.instrument === "sampler" &&
+          !fitsRackAudio(config.tracks.filter(item => item !== track), replacementState.native)) {
+        error.textContent = "Rack audio exceeds 12 MiB.";
+        return;
+      }
+      Object.assign(track, replacementState);
       player?.reset(track.id);
       const replacement = renderTrack(track);
       replacement.querySelectorAll("details").forEach((details, index) => {
