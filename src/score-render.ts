@@ -1,4 +1,4 @@
-import { scoreTime } from "./music-score.js";
+import { scorePhrase, scoreTime } from "./music-score.js";
 import { createRackSession, type RackConfig } from "./rack-session.js";
 import { soundAsset } from "./workspace.js";
 
@@ -27,7 +27,18 @@ export async function renderScoreCandidate(rack: RackConfig, name: string) {
       const rendered = await audio.startRendering();
       const left = rendered.getChannelData(0), right = rendered.getChannelData(1);
       const mono = left.map((sample, i) => .5 * (sample + right[i]));
-      return soundAsset(name, mono, renderRate, "experiment", undefined, "Rendered Score selection with a two-second tail");
+      const track = rack.tracks[0];
+      const performance = track?.score;
+      const phrase = performance && scorePhrase(performance.document, performance.phrase);
+      const source = track?.native;
+      const history = [
+        performance && phrase ? `Score ${performance.document.title} / ${phrase.name}` : "Score selection",
+        source ? `Patch ${source.name} (${source.instrument}, ${source.id})` : undefined,
+        `Ticks ${clock.from}–${clock.to} at ${Math.round(100 * (clock.speed ?? 1))}%`,
+        track && track.insert !== "Off" && !track.bypass ? track.insert : "Dry",
+        "Two-second render tail",
+      ].filter(Boolean).join(" · ");
+      return soundAsset(name, mono, renderRate, "experiment", undefined, history);
     } finally { session.dispose(); }
   } finally { rendering = false; }
 }

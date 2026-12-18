@@ -5,8 +5,9 @@ whistle, clap or struck object as A and a second take or processed sound as B.
 Trim each waveform to its event. Switch A and B while the loop runs, then
 turn off level matching to hear how much difference comes from signal level.
 To audition the shipped example, choose Rising chirp in Microscope, attenuate
-a band and use **Compare processed sound**. Open the unprocessed sound as A
-from a local file, or use two local takes to exercise the same workflow.
+a band and use **Compare processed sound**, then choose **Use candidate’s
+original as reference**. A workspace candidate with a retained original
+offers the same shortcut for a local voice or found sound.
 
 Microscope can hand over a source selection or processed result. Score can
 render its selected instrument, phrase, loop, speed and effect into B through

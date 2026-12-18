@@ -44,6 +44,8 @@ function traces(id: string, lines: Point[][]) {
 
 export function referenceComparison() {
   const signal = routeSignal();
+  const transfer = workspace();
+  const candidate = transfer?.target === "Microscope/Compare" ? transfer : undefined;
   $("content").innerHTML = `
     <h1>Reference comparison</h1>
     <div class="row transport" role="group" aria-label="Comparison playback">
@@ -58,6 +60,9 @@ export function referenceComparison() {
     <div class="synth-controls">
       ${sides.map((side, i) => `<section aria-label="${side}">
         <h2>${side}</h2><label>Open local audio <input id="${keys[i]}file" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg"></label>
+        ${i === 0 && candidate && candidate.sound.id !== candidate.original.id &&
+          candidate.sound.originId === candidate.original.id
+          ? '<button id="compare-original">Use candidate’s original as reference</button>' : ''}
         <p id="${keys[i]}name"></p><div class="row"><button id="${keys[i]}clear" hidden>Clear ${side.toLowerCase()}</button>
         <button id="${keys[i]}inspect" hidden>Inspect ${side.toLowerCase()} selection</button></div>
         <div id="${keys[i]}region" hidden>${waveformRegionMarkup(keys[i])}</div>
@@ -209,6 +214,9 @@ export function referenceComparison() {
   }
   controls.forEach((button, i) => { button.onclick = () => play(i); });
   $("compare-loop").onchange = $("compare-match").onchange = update;
-  const transfer = workspace();
-  if (transfer?.target === "Microscope/Compare") load(1, transfer.sound);
+  if (candidate) {
+    load(1, candidate.sound);
+    const original = $("compare-original");
+    if (original) original.onclick = () => load(0, candidate.original);
+  }
 }
