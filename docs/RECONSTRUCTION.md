@@ -152,9 +152,9 @@ Each patch has an independently editable input high-pass, biased saturator, DC b
 
 ### Audition and handoffs
 
-Use Dry or Processed, then play A, B or C. The six mono takes use identical note pitches, onsets, velocities and durations from the shared Score and Rack scheduler. The comparison renders at 48 kHz, measures RMS and peak over the same fixed window including rests, then applies one scalar per take toward a shared quiet target of at most 0.009 RMS and 0.105 peak. RMS controls a level bias. Perceived loudness may still differ with bandwidth and transients.
+In **Timbre**, play A, B or C dry. In **Production**, select a candidate and compare its dry and processed takes. **Score** shows the shared phrase, and **Performance** compares written and uniform velocity with guided practice. The six mono takes use identical note pitches, onsets, velocities and durations from the shared Score and Rack scheduler. The comparison renders at 48 kHz, measures RMS and peak over the same fixed window including rests, then applies one scalar per take toward a shared quiet target of at most 0.009 RMS and 0.105 peak. RMS controls a level bias. Perceived loudness may still differ with bandwidth and transients.
 
-Open **Play and edit patch** for the keyboard and editable components. Save a native patch or apply the changes to the listening candidate. **Open phrase in Rack** carries the score and current patch, including bypass, into one editable lane. **Inspect in Microscope** hands off the rendered take. A processed handoff also carries its matched dry render as the source in the workspace history.
+Open **Edit lead patch** for the keyboard and editable components. Save a native patch or apply the changes to the listening candidate. In **Arrangement**, **Open in Rack** carries the score and current patch, including bypass, into one editable lane. In **Timbre** or **Production**, **Inspect in Microscope** hands off the rendered take. A processed handoff also carries its matched dry render as the source in the workspace history.
 
 ### Listening acceptance
 

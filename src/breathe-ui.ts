@@ -1,15 +1,18 @@
-import { breatheCandidates, breatheRack, breatheRate, breatheReference, matchBreathe, renderBreathe } from "./breathe.js";
+import { breatheCandidates, breatheRack, breatheRate, breatheReference, breatheScore, matchBreathe, renderBreathe } from "./breathe.js";
+import { pitchName, scorePhrase } from "./music-score.js";
 import { openNative } from "./native-patch-ui.js";
 import { previewQueue } from "./preview-queue.js";
 import { openArrangement } from "./rack-ui.js";
 import { riffEffectsPath, riffPaths } from "./riff.js";
-import { studies } from "./studies.js";
+import { playScore } from "./score-player.js";
+import { scorePractice } from "./score-practice.js";
+import { bindStudyStages, studyLayout, type Checkpoint } from "./study-layout.js";
 import { $, context, player, routeSignal } from "./ui.js";
 import { handoff, soundAsset } from "./workspace.js";
 
 let candidates: ReturnType<typeof breatheCandidates> | undefined;
 let selected = 0;
-let processed = true;
+let processed = false;
 
 export function breatheStudy() {
   const voices = candidates ??= breatheCandidates();
@@ -18,72 +21,35 @@ export function breatheStudy() {
   let revision = 0;
   let takes: ReturnType<typeof matchBreathe> | undefined;
 
-  $("content").innerHTML = `
-    <h1>005 · Breathe</h1>
-    <p>Compare the pick attack, metallic ring and note cutoff on the same original phrase.</p>
-    <h2>Audition</h2>
-    <div class="row" role="group" aria-label="Processing">
-      <button id="breathe-dry">Dry</button><button id="breathe-wet">Processed</button>
-    </div>
-    <div class="row" id="breathe-candidates" role="group" aria-label="Play candidate"></div>
-    <div class="row"><button id="breathe-stop">Stop</button><span id="breathe-status" role="status"></span></div>
-    <p>One phrase at 120 BPM. The first three notes compare two pick strengths and a longer hold. The last two change register. All six takes share a quiet RMS target.</p>
-    <details><summary>Signal chain</summary>
-      <p id="breathe-source"></p><p id="breathe-effects"></p>
-      <p>Score velocity and key-up shape each note. Monitor gain is applied after rendering.</p>
-    </details>
-    <div class="row">
-      <button id="edit">Play and edit patch</button><button id="breathe-rack">Open phrase in Rack</button>
-      <button id="breathe-micro">Inspect in Microscope</button>
-    </div>
-    <details><summary>Reference listening checkpoints</summary>
-      <p>Use the 5:36 album version from <i>The Fat of the Land</i>.
-        <a href="${breatheReference}" target="_blank" rel="noopener">The Prodigy · Breathe</a></p>
-      <ol>
-        <li>Near the opening, listen for a short scraping attack followed by a pitched, raspy body. Compare the attack and decay dry.</li>
-        <li>As the groove fills in, focus on the edge that remains audible between drum hits. Compare processed takes at matched level.</li>
-        <li>On repetitions, listen for changes in pitch, pick strength and abrupt damping. Check whether each candidate changes character with velocity and across registers.</li>
-      </ol>
-      <p>Spotify documents the version and runtime. The exact riff source and recording chain remain unverified. A directly excited string, a transposed one-shot and inharmonic FM are three production hypotheses. Human fidelity review is tracked in <a href="https://github.com/stephencoe/fourier/issues/83">#83</a>.</p>
-    </details>
-    <nav class="row study-links" aria-label="Production studies">${Object.values(studies).map(s =>
-      `<a href="#${s.route}">${s.title}</a>`).join("")}</nav>`;
-
-  const status = $("breathe-status");
+  let stage: Checkpoint = "Timbre";
+  let guide: AbortController | undefined;
+  let live: ReturnType<typeof playScore> | undefined;
+  const panel = studyLayout("005 · Breathe", '<a href="#Instruments">Saved patches</a>');
+  const status = $("study-status");
   const audio = player(() => new Float32Array(0), () => breatheRate, false, {
     controls: false, level: 1, statusElement: status,
   });
   const letters = "ABC";
-  const buttons = voices.map((voice, index) => {
-    const button = document.createElement("button");
-    button.textContent = `${letters[index]} · ${voice.name}`;
-    button.onclick = () => {
-      stop();
-      selected = index;
-      update();
-      // Unlock during the gesture before waiting on any offline render.
-      void context().resume().catch(() => {});
-      prepare((take, label) => {
-        audio.play(take.data);
-        if (status.textContent === "Playing") status.textContent = `Playing ${label}`;
-      });
-    };
-    return button;
-  });
-  $("breathe-candidates").append(...buttons);
+  const patch = () => voices[selected];
 
   function stop() {
     revision++;
     audio.stop();
-    status.textContent = "Stopped";
+    live?.dispose();
+    live = undefined;
+    status.textContent = "";
   }
-  function update() {
-    $("breathe-dry").setAttribute("aria-pressed", String(!processed));
-    $("breathe-wet").setAttribute("aria-pressed", String(processed));
-    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(selected === index)));
-    $("breathe-source").textContent = riffPaths[voices[selected].settings.source];
-    $("breathe-effects").textContent = processed ? riffEffectsPath : "Processing bypassed.";
+
+  function play(wet: boolean) {
+    stop();
+    processed = wet;
+    void context().resume().catch(() => {});
+    prepare((take, label) => {
+      audio.play(take.data);
+      if (status.textContent === "Playing") status.textContent = `Playing ${label}`;
+    });
   }
+
   function prepare(use: (take: NonNullable<typeof takes>[number], label: string, index: number) => void) {
     const index = selected * 2 + Number(processed);
     const label = `${letters[selected]} · ${processed ? "processed" : "dry"}`;
@@ -108,21 +74,19 @@ export function breatheStudy() {
     });
   }
 
-  $("breathe-dry").onclick = () => { stop(); processed = false; update(); };
-  $("breathe-wet").onclick = () => { stop(); processed = true; update(); };
-  $("breathe-stop").onclick = stop;
+  $("study-stop").onclick = () => { stop(); $("quiet")?.click(); };
   $("edit").onclick = () => {
     const index = selected;
-    const patch = structuredClone(voices[index]);
-    patch.settings.processed = processed;
-    openNative(patch, next => {
+    const draft = structuredClone(patch());
+    draft.settings.processed = processed;
+    openNative(draft, next => {
       if (next.instrument !== "riff") return;
       voices[index] = next;
       processed = next.settings.processed;
-    }, "Breathe", "Apply to listening candidate");
+    }, `Breathe/${stage}`, "Apply to listening candidate");
   };
-  $("breathe-rack").onclick = () => openArrangement(breatheRack(voices[selected], processed));
-  $("breathe-micro").onclick = () => {
+
+  function inspect() {
     stop();
     prepare((take, _label, index) => {
       const patch = voices[selected];
@@ -133,9 +97,123 @@ export function breatheStudy() {
         "experiment", original, `${riffEffectsPath} · matched gain ${take.gain.toFixed(3)}×`) : original;
       handoff(result, "Microscope", original);
     });
+  }
+
+  function showReference() {
+    panel.innerHTML = `<h2>Reference</h2>
+      <p>Follow the guitar-like riff from the opening into the first full groove of the 5:36 album version.</p>
+      <p><a href="${breatheReference}" target="_blank" rel="noopener">The Prodigy · Breathe · licensed player</a></p>
+      <dl>
+        <dt>Documented</dt><dd>Spotify identifies the recording on <i>The Fat of the Land</i> and its runtime.</dd>
+        <dt>Listening hypothesis</dt><dd>A directly excited string, a transposed one-shot or inharmonic FM could account for the relationship between scrape and pitched rasp.</dd>
+        <dt>Original study</dt><dd>One original test phrase isolates pick strength, hold time and register across three sources.</dd>
+        <dt>Unverified</dt><dd>The riff source, exact edits and recording chain remain open.</dd>
+      </dl>
+      <ol>
+        <li>Compare the opening scrape and pitched decay with the dry candidates.</li>
+        <li>As the groove fills in, compare the edge between drum hits with the processed takes.</li>
+        <li>On repetitions, listen for pitch movement, pick strength and abrupt damping. Record observations in <a href="https://github.com/stephencoe/fourier/issues/83">#83</a>.</li>
+      </ol>`;
+  }
+
+  const part = scorePhrase(breatheScore.document, breatheScore.phrase);
+  function showScore() {
+    const { ppq } = breatheScore.document;
+    panel.innerHTML = `<h2>Score</h2>
+      <p>One bar at 120 BPM. The first three notes compare two pick strengths and a longer hold. The last two change register.</p>
+      <div class="study-timeline"><table>
+        <caption>Neutral test phrase shared by all candidates</caption>
+        <thead><tr><th scope="col">Note</th><th scope="col">Beat</th><th scope="col">Length (beats)</th><th scope="col">Velocity</th></tr></thead>
+        <tbody>${part.notes.map(note => `<tr><th scope="row">${pitchName(note.pitch)}</th><td>${1 + note.tick / ppq}</td>
+          <td>${Number((note.duration / ppq).toFixed(3))}</td><td>${note.velocity}</td></tr>`).join("")}</tbody>
+      </table></div>`;
+  }
+
+  function showTimbre() {
+    processed = false;
+    panel.innerHTML = `<h2>Timbre</h2>
+      <p>Compare the three dry sources on the same phrase. All six dry and processed takes share a quiet RMS target.</p>
+      <div class="row" id="study-candidates" role="group" aria-label="Play candidate"></div>
+      <details><summary>Synthesis parameters</summary><p id="study-path"></p></details>
+      <button id="breathe-micro">Inspect in Microscope</button>`;
+    const buttons = voices.map((voice, index) => {
+      const button = document.createElement("button");
+      button.textContent = `${letters[index]} · ${voice.name}`;
+      button.onclick = () => { selected = index; update(); play(false); };
+      return button;
+    });
+    function update() {
+      buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(selected === index)));
+      $("study-path").textContent = riffPaths[patch().settings.source];
+    }
+    $("study-candidates").append(...buttons);
+    $("breathe-micro").onclick = inspect;
+    update();
+  }
+
+  function showPerformance() {
+    panel.innerHTML = `<h2>Performance</h2>
+      <p>Compare the written pick strengths with equal velocity on the selected candidate, then practise the phrase.</p>
+      <div class="row"><button id="study-uniform">Hear uniform phrase</button><button id="study-expressive">Hear written expression</button></div>
+      <div id="study-guided"></div>`;
+    guide = new AbortController();
+    const config = breatheRack(patch(), processed);
+    scorePractice($("study-guided"), breatheScore, config.tracks[0].native!, guide.signal);
+    for (const id of ["hear", "perform"]) $(id).addEventListener("click", stop, { capture: true, signal: guide.signal });
+    $("study-uniform").onclick = () => {
+      $("quiet").click();
+      stop();
+      config.tracks[0].score = { ...breatheScore, uniform: true };
+      live = playScore(config, () => {}, { loop: false, onEnd: stop });
+      status.textContent = "Playing with uniform velocity";
+    };
+    $("study-expressive").onclick = () => { $("quiet").click(); play(processed); };
+  }
+
+  function showProduction() {
+    panel.innerHTML = `<h2>Production</h2>
+      <p>Compare dry and processed playback at matched levels.</p>
+      <div class="row"><label for="breathe-candidate">Candidate</label><select id="breathe-candidate"></select>
+        <button id="study-dry">Hear dry</button><button id="study-wet">Hear processed</button></div>
+      <p>${riffEffectsPath}</p>
+      <button id="breathe-micro">Inspect in Microscope</button>`;
+    const choice = $<HTMLSelectElement>("breathe-candidate");
+    voices.forEach((voice, index) => choice.add(new Option(`${letters[index]} · ${voice.name}`, String(index))));
+    choice.value = String(selected);
+    choice.onchange = () => { stop(); selected = Number(choice.value); };
+    $("study-dry").onclick = () => play(false);
+    $("study-wet").onclick = () => play(true);
+    $("breathe-micro").onclick = inspect;
+  }
+
+  function showArrangement() {
+    panel.innerHTML = `<h2>Arrangement</h2>
+      <p>Take the selected sound and its original phrase into one Rack lane.</p>
+      <div class="row"><button id="mix">Play phrase</button><button id="send">Open in Rack</button></div>
+      <div class="study-timeline"><table>
+        <thead><tr><th scope="col">Layer</th><th scope="col">Bar 1</th></tr></thead>
+        <tbody><tr><th scope="row" id="breathe-lane"></th><td>${part.notes.map(note => pitchName(note.pitch)).join(" ")}</td></tr></tbody>
+      </table></div>`;
+    $("breathe-lane").textContent = patch().name;
+    $("mix").onclick = () => play(processed);
+    $("send").onclick = () => openArrangement(breatheRack(patch(), processed));
+  }
+
+  const panels = {
+    Reference: showReference, Score: showScore, Timbre: showTimbre,
+    Performance: showPerformance, Production: showProduction, Arrangement: showArrangement,
   };
-  window.addEventListener("pagehide", stop, { signal });
-  window.addEventListener("blur", stop, { signal });
+  function release() {
+    stop();
+    guide?.abort();
+    guide = undefined;
+  }
+  signal.addEventListener("abort", release, { once: true });
+  for (const name of ["pagehide", "blur"]) window.addEventListener(name, stop, { signal });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });
-  update();
+  bindStudyStages(next => {
+    release();
+    stage = next;
+    panels[stage]();
+  });
 }

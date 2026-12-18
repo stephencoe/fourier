@@ -16,8 +16,8 @@ import { listeningCandidates, studies, studyArrangement, studyScores, type Study
 import { referenceNotes } from "./study-references.js";
 import { $, context, routeSignal } from "./ui.js";
 
-const checkpoints = ["Reference", "Score", "Timbre", "Performance", "Production", "Arrangement"] as const;
-type Checkpoint = typeof checkpoints[number];
+import { bindStudyStages, studyLayout, type Checkpoint } from "./study-layout.js";
+
 const sessions = new Map<Study, { score: ScoreSelection; patches: NativePatch[]; chosen: number }>();
 
 function signalPath(patch: NativePatch) {
@@ -48,11 +48,9 @@ export function study(id: Study) {
   const state = sessions.get(id) ?? { score: { document: structuredClone(initial), phrase: initial.phrases[0].id },
     patches: listeningCandidates(id), chosen: 0 };
   sessions.set(id, state);
-  const title = item.title;
   const signal = routeSignal();
   const compare = previewQueue(signal, 0);
-  const linked = location.hash.split("/")[1];
-  let stage: Checkpoint = checkpoints.find(name => name.toLowerCase() === linked?.toLowerCase()) ?? "Timbre";
+  let stage: Checkpoint = "Timbre";
   let listening: ReturnType<typeof playScore> | undefined;
   let editor: ReturnType<typeof scoreEditor> | undefined;
   let guide: AbortController | undefined;
@@ -63,26 +61,12 @@ export function study(id: Study) {
   const patch = () => state.patches[state.chosen];
   const tell = (message: string) => { $("study-status").textContent = message; };
 
-  $("content").innerHTML = `
-    <h1>${title}</h1>
-    <p>Original production study · human reference review pending</p>
-    <nav class="row study-links" aria-label="Production studies">${Object.values(studies).map(s =>
-      `<a href="#${s.route}">${s.title}</a>`).join("")}<a href="#Breathe">005 · Breathe</a></nav>
-    <div class="row transport" role="group" aria-label="Study playback">
-      <button id="study-stop">Stop</button><button id="edit">Edit lead patch</button>
-      <span id="study-status" role="status"></span>
-    </div>
-    <nav class="row study-stages" aria-label="Reconstruction stages">${checkpoints.map(name =>
-      `<button data-checkpoint="${name}" type="button">${name}</button>`).join("")}</nav>
-    <section id="study-panel" aria-live="off"></section>
-    <details><summary>Original study and connected tools</summary>
-      <div class="row"><button id="original-study">Open original in Rack</button>
+  const panel = studyLayout(item.title, `
+      <button id="original-study">Open original in Rack</button>
       ${id === "acid" ? '<a href="#AcidStudy">Acid spectrum study and WAV</a>' : ""}
       ${id === "canopy" ? '<a href="#Breaks">Slice the break</a><a href="#Bass">Shape the sub</a>' : ""}
       <a href="#Effects">Effects Workbench</a><a href="#MIDI${id === "dream" ? "/dream" : ""}">Import a local MIDI part</a>
-      <a href="#Instruments">Saved patches</a></div>
-    </details>`;
-  const panel = $("study-panel");
+      <a href="#Instruments">Saved patches</a>`);
 
   function stop() {
     request++;
@@ -321,8 +305,6 @@ export function study(id: Study) {
   function show(next: Checkpoint) {
     release();
     stage = next;
-    for (const button of $("content").querySelectorAll<HTMLButtonElement>("[data-checkpoint]"))
-      button.setAttribute("aria-pressed", String(button.dataset.checkpoint === stage));
     switch (stage) {
       case "Reference": showReference(); break;
       case "Score": showScore(); break;
@@ -332,7 +314,5 @@ export function study(id: Study) {
       case "Arrangement": showArrangement();
     }
   }
-  for (const button of $("content").querySelectorAll<HTMLButtonElement>("[data-checkpoint]"))
-    button.onclick = () => show(button.dataset.checkpoint as Checkpoint);
-  show(stage);
+  bindStudyStages(show);
 }
