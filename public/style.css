@@ -840,3 +840,6 @@ html { scroll-padding-top: 5rem; }
   justify-content: space-between;
   font-size: .85rem;
 }
+
+#sampler-credit { overflow-wrap: anywhere; }
+#sampler-zone, #sampler-recording, #sampler-library { max-width: 100%; }

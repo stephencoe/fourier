@@ -75,3 +75,23 @@ with common saturation, then hear whether altered force and gate explain
 the remaining differences. Send a take to Microscope for measurements.
 The test explores source, processing and performance rather than identifying
 the recording used in the song. Human listening remains in #83.
+
+Chromium offline renders of the first three attacks gave these power-weighted
+spectral centroids. The measurement used sixteen overlapping 4,096-sample
+windows from 35 ms into the 48 kHz render, plus the same Rack monitor chain
+on every take. Values are rounded to the nearest hertz.
+
+| Source | Dry, written velocity | Shared saturation | Dry, uniform velocity |
+| --- | ---: | ---: | ---: |
+| Picked wire | 382 | 381 | 377 |
+| Resampled scrape | 428 | 425 | 428 |
+| Inharmonic FM | 369 | 369 | 369 |
+| Recorded guitar | 1,432 | 1,600 | 1,432 |
+
+For this passage and setting, selecting the recorded source moved the
+centroid farther than changing the saturation or velocity. The measured
+centroid is especially sensitive to the higher partials and pick noise.
+It does not measure identity or perceived similarity. The velocity control
+also changes level and may alter the amplitude contour even when the centroid
+hardly moves. The comparison uses the original study phrase, without a
+licensed reference recording loaded during validation.
