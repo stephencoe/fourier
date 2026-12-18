@@ -177,7 +177,13 @@ export function rackWorkbench() {
       <button id="rack-add">${icon("plus")} Add track</button><a href="#Instruments">Instrument library</a>
     </div>
     <section class="rack-workspace" aria-labelledby="rack-track-title">
-      <h2 id="rack-track-title"></h2>
+      <div class="rack-track-heading">
+        <h2 id="rack-track-title"></h2>
+        <div id="rack-track-actions" role="group" aria-label="Track actions" hidden>
+          <button type="button" id="rack-track-reset" aria-label="Reset instrument" title="Reset instrument">${icon("reset")}</button>
+          <button type="button" id="rack-track-remove" aria-label="Remove track" title="Remove track">${icon("trash")}</button>
+        </div>
+      </div>
       <div id="rack-views" class="surface-segments" role="group" aria-label="Track view">
         ${Object.entries(rackViews).map(([id, name]) =>
           `<button data-rack-view="${id}">${icon(({ pattern: "pattern", sound: "wave", effects: "effects", mix: "mix" } as const)[id as RackView])} ${name}</button>`).join("")}
@@ -324,6 +330,7 @@ export function rackWorkbench() {
     $("rack-track-title").textContent = track ? trackName(track) : "Tracks";
     $("rack-empty").hidden = !!track;
     $("rack-views").hidden = !track;
+    $("rack-track-actions").hidden = !track;
     $("rack-routing").hidden = !track || panel !== "effects";
     for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.rackView === panel));
     for (const card of tracks.querySelectorAll<HTMLElement>(".rack-track")) {
@@ -511,10 +518,7 @@ export function rackWorkbench() {
         ${slider(`rack-gain-${track.id}`, "Gain", 0, 1, track.gain, 0.01)}
         <label><input name="mute" type="checkbox" ${track.mute ? "checked" : ""}> Mute</label>
         <label><input name="solo" type="checkbox" ${track.solo ? "checked" : ""}> Solo</label>
-      </div>
-      <details><summary>Manage track</summary>
-        <button name="reset">Reset instrument</button><button name="remove">Remove track</button>
-      </details></div>
+      </div></div>
       <div data-rack-panel="sound">
         <div class="row"><button name="audition-sound">${icon("play")} Audition sound</button>
         <small>${identityFor(track).mapping}</small></div>
@@ -687,40 +691,48 @@ export function rackWorkbench() {
       renderArrangement();
       labels();
     };
-    card.querySelector<HTMLButtonElement>("[name=reset]")!.onclick = () => {
-      const defaults = initial.tracks.find(item => item.id === track.id && item.type === track.type)
-        ?? ((track.patch ?? track.native) ? trackFromPatch((track.patch ?? track.native)!, track.id) : instrumentState(track.type, track.id));
-      const replacementState = copyRackTrack(defaults);
-      if (replacementState.native?.instrument === "sampler" &&
-          !fitsRackAudio(config.tracks.filter(item => item !== track), replacementState.native)) {
-        error.textContent = "Rack audio exceeds 12 MiB.";
-        return;
-      }
-      Object.assign(track, replacementState);
-      auditionSound.stop();
-      player?.reset(track.id);
-      const replacement = renderTrack(track);
-      replacement.querySelectorAll("details").forEach((details, index) => {
-        details.open = card.querySelectorAll("details")[index].open;
-      });
-      card.replaceWith(replacement);
-      drawWave(track);
-      renderArrangement();
-      replacement.querySelector<HTMLButtonElement>("[name=reset]")!.focus();
-      labels();
-    };
-    card.querySelector<HTMLButtonElement>("[name=remove]")!.onclick = () => {
-      auditionSound.stop();
-      config.tracks.splice(config.tracks.indexOf(track), 1);
-      patternViews.delete(track.id);
-      player?.sync();
-      card.remove();
-      renderArrangement();
-      updateAdd();
-      (add.disabled ? type : add).focus();
-    };
     return card;
   }
+
+  $("rack-track-reset").onclick = () => {
+    const track = config.tracks.find(track => track.id === selected);
+    const card = tracks.querySelector<HTMLElement>(".rack-track:not([hidden])");
+    if (!track || !card || !confirm(`Reset ${trackName(track)} to its starting settings?`)) return;
+    const defaults = initial.tracks.find(item => item.id === track.id && item.type === track.type)
+      ?? ((track.patch ?? track.native) ? trackFromPatch((track.patch ?? track.native)!, track.id) : instrumentState(track.type, track.id));
+    const replacementState = copyRackTrack(defaults);
+    if (replacementState.native?.instrument === "sampler" &&
+        !fitsRackAudio(config.tracks.filter(item => item !== track), replacementState.native)) {
+      message.textContent = "Rack audio exceeds 12 MiB.";
+      return;
+    }
+    Object.assign(track, replacementState);
+    auditionSound.stop();
+    player?.reset(track.id);
+    const replacement = renderTrack(track);
+    replacement.querySelectorAll("details").forEach((details, index) => {
+      details.open = card.querySelectorAll("details")[index].open;
+    });
+    card.replaceWith(replacement);
+    drawWave(track);
+    renderArrangement();
+    labels();
+  };
+
+  $("rack-track-remove").onclick = () => {
+    const index = config.tracks.findIndex(track => track.id === selected);
+    const track = config.tracks[index];
+    if (!track || !confirm(`Remove ${trackName(track)} from Rack?`)) return;
+    auditionSound.stop();
+    config.tracks.splice(index, 1);
+    patternViews.delete(track.id);
+    player?.sync();
+    tracks.querySelector(".rack-track:not([hidden])")?.remove();
+    selected = (config.tracks[index] ?? config.tracks.at(-1))?.id;
+    renderArrangement();
+    updateAdd();
+    (timeline.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? add).focus({ preventScroll: true });
+  };
 
   function hasWave(track: InstrumentState) {
     return track.patch || (track.native?.instrument === "sampler" && track.native.settings.zones.length > 0);

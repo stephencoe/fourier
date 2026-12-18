@@ -7,6 +7,8 @@ const paths = {
   stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
   record: '<circle cx="12" cy="12" r="6"/>',
   edit: '<path d="m15 4 5 5M4 20l5-1L21 7l-4-4L5 15z"/>',
+  reset: '<path d="M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7"/>',
+  trash: '<path d="M3 6h18M5 6l1 14h12l1-14M9 6V3h6v3m-5 4v6m4-6v6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   keys: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14m6-14v14M7 5v8m6-8v8"/>',
   pads: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',

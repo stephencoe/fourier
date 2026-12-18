@@ -12,11 +12,13 @@ Each pair is **before → after**. Portrait is 390 × 844, landscape is 844 × 3
 | Rack overview | [Before](before/light/rack-portrait.png) · [After](after/light/rack-portrait.png) | [Before](before/dark/rack-portrait.png) · [After](after/dark/rack-portrait.png) | [Before](before/light/rack-landscape.png) · [After](after/light/rack-landscape.png) | [Before](before/dark/rack-landscape.png) · [After](after/dark/rack-landscape.png) | [Before](before/light/rack-desktop.png) · [After](after/light/rack-desktop.png) | [Before](before/dark/rack-desktop.png) · [After](after/dark/rack-desktop.png) |
 | Rack pattern grid | [Before](before/light/rack-editor-portrait.png) · [After](after/light/rack-editor-portrait.png) | [Before](before/dark/rack-editor-portrait.png) · [After](after/dark/rack-editor-portrait.png) | [Before](before/light/rack-editor-landscape.png) · [After](after/light/rack-editor-landscape.png) | [Before](before/dark/rack-editor-landscape.png) · [After](after/dark/rack-editor-landscape.png) | [Before](before/light/rack-editor-desktop.png) · [After](after/light/rack-editor-desktop.png) | [Before](before/dark/rack-editor-desktop.png) · [After](after/dark/rack-editor-desktop.png) |
 
+[Mix on a dark phone screen, with Reset and Remove in the track header](after/dark/rack-mix-portrait.png)
+
 ## Review paths
 
 - In Instruments, switch between My instruments and Factory, search by name or type, audition a card or open its workspace. In a recorded kit, switch to Edit, rename a pad, inspect it and return. Make a beat and check the same sound name in the Rack pattern row.
 - Select Acid, Kick and a drum kit in Rack. The editors are a piano roll, a single trigger row and a named grid. Scroll the grid in both directions. Beat numbers stay at the top and pitch or pad labels stay at the leading edge. Use arrow keys to move between cells and Enter or Space to toggle.
-- In Rack, try Pattern, Sound, Effects and Mix. Audition Sound separately from the arrangement. Open the Acid instrument and return to the same track and view. Change the octave before leaving and check it on return. Play and stop to check the editor cursor and arrangement position.
+- In Rack, try Pattern, Sound, Effects and Mix. Use the reset arrow and bin in the track header to restore or remove the selected track. Cancel either confirmation to keep the current track. Audition Sound separately from the arrangement. Open the Acid instrument and return to the same track and view. Change the octave before leaving and check it on return. Play and stop to check the editor cursor and arrangement position.
 - In Explore, open Laboratory and Rebuild. Existing links such as `#Reconstructions`, `#InstrumentAcid`, and `#InstrumentBuilder/new` continue to work.
 
 ## Verification
