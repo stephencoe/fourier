@@ -36,6 +36,9 @@ export interface SamplerZone {
   gain?: number;
 }
 
+export const performanceViews = ["pads", "keyboard"] as const;
+export type PerformanceView = typeof performanceViews[number];
+
 export interface SamplerSettings {
   recordings: SamplerRecording[];
   zones: SamplerZone[];
@@ -45,6 +48,7 @@ export interface SamplerSettings {
   credit?: string;
   auditionOctave?: number;
   builderView?: "pads" | "keyboard";
+  performanceView?: PerformanceView;
 }
 
 export function samplerSettings(): SamplerSettings {
@@ -141,12 +145,14 @@ export function readSampler(value: unknown): SamplerSettings {
         zones.some(zone => zone.low !== zone.high || zone.low < 60 || zone.low > 67))
       throw Error("Invalid drum pad mapping.");
   }
+  const performanceView = performanceViews.find(view => view === p.performanceView);
   const envelope = record(p.envelope);
   const filter = record(p.filter);
   if (typeof filter.bypass !== "boolean") throw Error("Invalid sampler filter.");
   return {
     recordings, zones,
     ...(builderView !== undefined && { builderView }),
+    ...(performanceView && { performanceView }),
     ...(p.auditionOctave !== undefined && { auditionOctave: integer(p.auditionOctave, 0, 9) }),
     polyphony: integer(p.polyphony, 1, samplerVoices),
     envelope: {

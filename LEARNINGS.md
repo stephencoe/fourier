@@ -595,3 +595,7 @@ Make a beat seeds a one-bar Rack pattern with named rows for the populated pads.
 The Rack Patch disclosure was present even for Kick and Hi-hat, which have no editable inline parameters or dedicated patch workbench. A Sound view can still make those voices discoverable through explicit audition. Choosing the pattern grid by playable mapping makes Kick, an eight-voice kit, a pad sampler and Acid recognisable before editing. The same pattern text and native patch contracts support these views.
 
 The 16-step editor needs horizontal scrolling on a narrow phone to preserve usable targets. Keep labels and beat markers in the scrolling grid so scrolling never separates a note from its context. Owner review and physical touch and listening checks remain in #83.
+
+## Contextual audition and assignment (#138)
+
+The original builder audition kept the assignment intact, but selecting a preview stopped browsing and committed the user to a temporary take workflow. Independent preview controls let the player compare sounds and leave the pad untouched until they choose Add. Recording and loading a file still benefit from a review step because they create a new take. Both journeys now stay with the destination pad and use the same audio preview.

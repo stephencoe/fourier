@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { namedSound, soundColour } from "../dist/context-sound-picker.js";
 import { assignPad, padNotes, starterBeat } from "../dist/builder-settings.js";
 import { packPatch, readPatch, samplePatch } from "../dist/patch-library.js";
 import { parseRackPattern } from "../dist/rack-instruments.js";
@@ -26,10 +27,14 @@ test("builder replaces a mapping while preserving untrimmed original audio", () 
 
 test("audition octave round trips independently from pitch, pad mapping and beat", () => {
   const initial = assignPad({ ...samplerSettings(), builderView: "keyboard" }, padNotes[0], recording, 0, 5);
-  const settings = { ...initial, auditionOctave: 6, zones: [{ ...initial.zones[0], root: 58, tune: -100 }] };
+  const settings = { ...initial, performanceView: "pads", auditionOctave: 6, zones: [{ ...initial.zones[0], root: 58, tune: -100 }] };
   const patch = { version: 2, name: "Kitchen Drum Kit", id: "kitchen", instrument: "sampler", settings };
   const restored = readPatch(JSON.parse(JSON.stringify(packPatch(patch))));
   assert.deepEqual(restored, patch);
+  assert.equal(restored.settings.builderView, "keyboard");
+  assert.equal(restored.settings.performanceView, "pads");
+  assert.deepEqual(readPatch(packPatch({ ...patch, settings: { ...settings, performanceView: "future" } })).settings,
+    readPatch(packPatch({ ...patch, settings: { ...settings, performanceView: undefined } })).settings);
   assert.equal(starterBeat(settings), starterBeat(initial));
   assert.deepEqual(parseRackPattern("sampler", starterBeat(settings)).filter(step => step.note !== null).map(step => step.note),
     Array(4).fill(padNotes[0]));
@@ -41,4 +46,14 @@ test("old single-sample patches still open and an added audition octave survives
   assert.deepEqual(readPatch(packPatch(legacy)), legacy);
   const edited = { ...legacy, auditionOctave: 3 };
   assert.deepEqual(readPatch(packPatch(edited)), edited);
+});
+
+test("friendly names preserve the audio, source identity and a legacy filename", () => {
+  const raw = soundAsset("desk_snap_01.wav", original.data, original.rate, "file");
+  const friendly = namedSound(raw);
+  assert.equal(friendly.name, "Desk snap 01");
+  assert.equal(friendly.id, raw.id);
+  assert.equal(friendly.data, raw.data);
+  assert.equal(soundColour(friendly.id), soundColour(raw.id));
+  assert.deepEqual(namedSound(friendly, "Desk snap").history, ["Imported file: desk_snap_01.wav"]);
 });
