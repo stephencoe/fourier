@@ -1,7 +1,7 @@
 import { midiLimit, readMidi, scoreFromMidi, writeMidi } from "./midi.js";
 import { emptyScore, pitchName, readScore, scoreGrid, scoreLimit, scorePhrase, type MusicScore, type ScoreNote } from "./music-score.js";
 import type { NativePatch } from "./native-patch.js";
-import { downloadJSON } from "./patch-library.js";
+import { downloadJSON, savedSamplers } from "./patch-library.js";
 import { defaultDelay, type EffectSettings } from "./effects.js";
 import { room } from "./room.js";
 import { physicalPresets } from "./physical.js";
@@ -51,7 +51,7 @@ export function scoreEditor(root: HTMLElement, options: ScoreEditorOptions = {})
   const undo: MusicScore[] = [], redo: MusicScore[] = [];
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, routeSignal()]);
-  const patches = options.instruments ?? scoreAuditionPatches();
+  const patches = [...(options.instruments ?? scoreAuditionPatches())];
   const rowHeight = 28, pitchHeight = 25;
   let topPitch = 77;
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-score="${key}"]`)!;
@@ -144,6 +144,14 @@ export function scoreEditor(root: HTMLElement, options: ScoreEditorOptions = {})
     <div data-score="guide" hidden></div>`;
   select("instrument").replaceChildren(...patches.map(item => new Option(item.name)));
   select("instrument").selectedIndex = options.preferred ?? 0;
+  void savedSamplers().then(saved => {
+    if (signal.aborted) return;
+    for (const sampler of saved) {
+      if (patches.some(item => item.id === sampler.id)) continue;
+      patches.push(sampler);
+      select("instrument").add(new Option(sampler.name));
+    }
+  }).catch(() => { /* The built-in audition patches remain available. */ });
   select("pitch").replaceChildren(...Array.from({ length: 12 }, (_, i) => new Option(pitchName(i + 60).slice(0, -1), String(i))));
   const initialPitch = phrase().notes[0]?.pitch;
   if (initialPitch !== undefined) topPitch = Math.max(24, Math.min(127, initialPitch + 8));

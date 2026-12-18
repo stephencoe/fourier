@@ -1,3 +1,4 @@
+import { savedSamplers } from "./patch-library.js";
 import { openScore } from "./score-workbench.js";
 import { dreamCandidate } from "./dream.js";
 import { fmPresets } from "./fm.js";
@@ -32,6 +33,18 @@ export function midiLab() {
   const instrument = $<HTMLSelectElement>("instrument");
   instrument.selectedIndex = dreamStart ? presets.length + fmPresets.length : 5;
   const signal = routeSignal();
+  const samplers = new Map<string, NativePatch>();
+  void savedSamplers().then(saved => {
+    if (signal.aborted || !saved.length) return;
+    const group = document.createElement("optgroup");
+    group.label = "Saved samplers";
+    for (const patch of saved) {
+      const value = "sampler:" + patch.id;
+      samplers.set(value, patch);
+      group.append(new Option(patch.name, value));
+    }
+    instrument.append(group);
+  }).catch(() => { /* MIDI can still use the built-in instruments. */ });
   let active: AbortController | undefined;
   signal.addEventListener("abort", () => active?.abort(), { once: true });
   let revision = 0;
@@ -61,7 +74,7 @@ export function midiLab() {
           const candidate = dream[instrument.selectedIndex - presets.length - fmPresets.length];
           const fm = fmPresets[instrument.selectedIndex - presets.length]?.settings;
           const meta = { version: 2 as const, id: crypto.randomUUID(), name: instrument.value };
-          const patch: NativePatch = candidate ?? (fm ? { ...meta, instrument: "fm", settings: fm } :
+          const patch: NativePatch = samplers.get(instrument.value) ?? candidate ?? (fm ? { ...meta, instrument: "fm", settings: fm } :
             { ...meta, instrument: "synth", settings: { ...presetPatch(instrument.selectedIndex), mono: false } });
           scorePractice($("guide"), score, patch, active.signal);
           $("midi-score").onclick = () => openScore(score, patch);

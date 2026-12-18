@@ -65,7 +65,7 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
 <button id="repeat">Apply seed</button>
 <p>At +12 semitones we read twice as fast, doubling pitch and halving duration. Robot flips the sign 110 times a second. Alien multiplies by a 171 Hz cosine. Echo adds one copy 160 ms later. Reverse reads samples backwards.</p>
 <p>Four steps per beat means 15 / BPM seconds per step. All eight rows add together. We scale peaks down before playing or saving at 12% gain. Song WAV contains four repeats.</p></details>
-<div class="row"><button id="original">Original WAV</button><button id="inspect-source">Inspect source</button><button id="grain-source">Granular source</button><button id="send-loop">Inspect loop</button></div></fieldset>`;
+<div class="row"><button id="original">Original WAV</button><button id="inspect-source">Inspect source</button><button id="map-source">Map in Sampler 01</button><button id="grain-source">Granular source</button><button id="send-loop">Inspect loop</button></div></fieldset>`;
   let asset = builtinSound(0);
   let rate = asset.rate,
     x = asset.data,
@@ -278,6 +278,7 @@ ${chart("raw", "ORIGINAL")}${chart("cooked", "SELECTED HIT")}
   $("patch-raw").onclick = () => makeInstrument(asset);
   $("patch-pad").onclick = () => makeInstrument(soundAsset(names[selected], kit[selected], rate,
     "experiment", asset, `Sample Pads: ${names[selected]}, ${voices[selected]}, pitch ${value("tune")} st, decay ${value("decay")}%, cutoff ${value("tone")}%, seed ${value("seed")}`), asset);
+  $("map-source").onclick = () => handoff(asset, "InstrumentSampler");
   $("inspect-source").onclick = () => handoff(asset, "Microscope");
   $("grain-source").onclick = () => handoff(asset, "Granular");
   $("send-loop").onclick = () => handoff(

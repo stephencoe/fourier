@@ -1,5 +1,6 @@
 import { addPatchToRack } from "./rack-ui.js";
-import { downloadJSON, savePatch } from "./patch-library.js";
+import { downloadJSON, packPatch, savePatch } from "./patch-library.js";
+import { copySampler } from "./sampler-settings.js";
 import type { NativePatch } from "./native-patch.js";
 import { $, routeSignal } from "./ui.js";
 
@@ -9,8 +10,8 @@ let pendingApply: { apply: (patch: NativePatch) => void; route: string; label: s
 export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => void,
   route = "Rack", label = "Apply to Rack instance") {
   pendingApply = apply && { apply, route, label };
-  pending = structuredClone(patch);
-  location.hash = { synth: "InstrumentSynth", drums: "InstrumentDrums", fm: "InstrumentFM", acid: "InstrumentAcid", physical: "InstrumentPhysical" }[patch.instrument];
+  pending = patch.instrument === "sampler" ? { ...patch, settings: copySampler(patch.settings) } : structuredClone(patch);
+  location.hash = { synth: "InstrumentSynth", drums: "InstrumentDrums", fm: "InstrumentFM", acid: "InstrumentAcid", physical: "InstrumentPhysical", sampler: "InstrumentSampler" }[patch.instrument];
 }
 export function takeNative(type: NativePatch["instrument"]) {
   const result = pending?.instrument === type ? pending : undefined;
@@ -35,7 +36,10 @@ export function bindNativeActions(name: string, make: (id: string, name: string)
   if (apply) {
     $("native-apply").hidden = false;
     $("native-apply").textContent = apply.label;
-    $("native-apply").onclick = () => { apply.apply(current()); location.hash = apply.route; };
+    $("native-apply").onclick = () => {
+      try { apply.apply(current()); location.hash = apply.route; }
+      catch (error) { message.textContent = (error as Error).message; }
+    };
   }
   const signal = routeSignal();
   const save = $<HTMLButtonElement>("native-save");
@@ -52,5 +56,5 @@ export function bindNativeActions(name: string, make: (id: string, name: string)
     }
     catch (error) { message.textContent = (error as Error).message; }
   };
-  $("native-export").onclick = () => downloadJSON(current().name, current());
+  $("native-export").onclick = () => downloadJSON(current().name, packPatch(current()));
 }

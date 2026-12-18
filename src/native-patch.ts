@@ -1,3 +1,4 @@
+import { readSampler, type SamplerSettings } from "./sampler-settings.js";
 import { drumFilters, drumNames, drumRanges, drumWaves, type DrumKit } from "./drum-kit.js";
 import { type FMPatch } from "./fm.js";
 import { acidPatch, type AcidPatch } from "./acid.js";
@@ -7,7 +8,7 @@ import { waveforms } from "./synth-voice.js";
 
 export type NativePatch = {
   version: 2; id: string; name: string;
-} & ({ instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch } | { instrument: "drums"; settings: DrumKit } | { instrument: "physical"; settings: PhysicalPatch });
+} & ({ instrument: "sampler"; settings: SamplerSettings } | { instrument: "synth"; settings: SynthPatch } | { instrument: "acid"; settings: AcidPatch } | { instrument: "fm"; settings: FMPatch } | { instrument: "drums"; settings: DrumKit } | { instrument: "physical"; settings: PhysicalPatch });
 
 export function readNativePatch(input: Record<string, unknown>, id: string, name: string): NativePatch {
   function object(value: unknown) {
@@ -28,6 +29,8 @@ export function readNativePatch(input: Record<string, unknown>, id: string, name
     if (match === undefined) throw Error("Invalid synthesis mode.");
     return match;
   }
+  if (input.instrument === "sampler")
+    return { version: 2, id, name, instrument: "sampler", settings: readSampler(input.settings) };
   const p = object(input.settings);
   if (input.instrument === "physical") {
     if (!Array.isArray(p.strings) || p.strings.length !== 3 ||

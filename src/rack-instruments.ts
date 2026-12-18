@@ -1,3 +1,4 @@
+import { createSampler } from "./sampler.js";
 import type { MusicScore } from "./music-score.js";
 import type { EffectSettings } from "./effects.js";
 import { createDrums, defaultDrumKit, drumPatterns } from "./drum-kit.js";
@@ -14,8 +15,8 @@ import { synth } from "./score.js";
 import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
 import { waveforms } from "./synth-voice.js";
 
-export const scoreInstruments = ["acid", "synth", "fm", "physical"] as const;
-export type InstrumentType = "acid" | "synth" | "fm" | "physical" | "drums" | "kick" | "hat" | "sample" | "sample-patch";
+export const scoreInstruments = ["acid", "synth", "fm", "physical", "sampler"] as const;
+export type InstrumentType = "acid" | "synth" | "fm" | "physical" | "sampler" | "drums" | "kick" | "hat" | "sample" | "sample-patch";
 type Parameter = {
   id: string;
   label: string;
@@ -88,6 +89,7 @@ export const instruments: Record<InstrumentType, {
     ],
   },
   drums: { name: "Drum kit", pitched: false, pattern: drumPatterns[0].text, parameters: [] },
+  sampler: { name: "Sampler 01", pitched: true, pattern: "60 . . . 64 . . . 67 . . . 64 . . .", parameters: [] },
   physical: { name: "Physical Modelling", pitched: true, pattern: "57 . . . 60 . . . 64 . . . 62 . . .", parameters: [] },
   fm: { name: "Synth 02 · FM", pitched: true, pattern: "57 . . . 60 . . . 64 . . . 62 . . .", parameters: [] },
   kick: { name: "Kick", pitched: false, pattern: "1000100010001000", parameters: [] },
@@ -164,6 +166,17 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
         engine.trigger(kit, note, step, time, duration, accent);
       };
       dispose = engine.dispose;
+      break;
+    }
+    case "sampler": {
+      if (state.native?.instrument !== "sampler") throw Error("The Rack lane needs a sampler patch.");
+      const voice = createSampler(audio, output, state.native.settings);
+      scheduleNote = voice.scheduleNote;
+      schedule = (events, step, time, duration) => {
+        const { note, accent } = events[step];
+        if (note !== null) voice.scheduleNote(note, time, duration * .82, accent ? .94 : .62);
+      };
+      dispose = voice.dispose;
       break;
     }
     case "physical": {

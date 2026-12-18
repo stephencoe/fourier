@@ -31,7 +31,7 @@ export function patchWorkbench() {
   const transfer = workspace();
   $("content").innerHTML = `
     <h1>Instruments</h1><div class="row"><a href="#Score">Edit a musical score</a><a href="#MIDI">Import local MIDI and practise</a></div>
-    <p><a href="#InstrumentSynth">Play Synth 01</a> · <a href="#InstrumentAcid">Play Acid</a> · <a href="#InstrumentFM">Play Synth 02</a> · <a href="#InstrumentPhysical">Play physical models</a> · <a href="#InstrumentDrums">Play drums</a></p>
+    <p><a href="#InstrumentSynth">Play Synth 01</a> · <a href="#InstrumentAcid">Play Acid</a> · <a href="#InstrumentFM">Play Synth 02</a> · <a href="#InstrumentPhysical">Play physical models</a> · <a href="#InstrumentDrums">Play drums</a> · <a href="#InstrumentSampler">Play Sampler 01</a></p>
     <div class="row">
       <label>Saved patches <select id="patches"></select></label>
       <button id="recall-patch">Recall</button>
