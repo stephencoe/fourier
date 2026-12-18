@@ -18,6 +18,13 @@ Definitions describe parameter domains and the default pattern. Every track has 
 
 The arrangement loops one to four bars. Pattern text uses sixteen events per bar and a vertical bar between pattern bars. Shorter patterns repeat from the arrangement's first step, and the loop boundary restarts every lane. The clock latches tempo at each bar. The view holds scheduled steps until their audio timestamp arrives, with display precision limited by the animation frame. The highlighted lane indicates a scheduled note or trigger onset. The enabled label follows stage, gain, mute and solo.
 
+The Rack editor fills 150 ms of lookahead on a 20 ms timer. If a
+browser stall exceeds the available scheduling headroom, Rack advances
+past elapsed steps and keeps the remaining events on the musical clock.
+The score loop can end partway through a sixteenth. Delay follows the
+tempo at that position, so a short final window leaves the echo rate
+steady through the loop boundary.
+
 Reconstruction 001 can open its edited acid patch in a staged arrangement. Start with kick, then bring in percussion, acid and a Synth 01 layer. The original Reconstruction comparison and WAV export use their own controls. Use the stage selector to revisit a layer, or solo a single enabled track.
 
 ## Automation and routing

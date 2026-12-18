@@ -25,6 +25,7 @@ export function playScore(rack: RackConfig, onTick: (tick: number) => void,
   const timing = scoreTime(clock);
   const offset = timing.at(clock.from);
   const speed = clock.speed ?? 1;
+  const length = timing.at(clock.to) - offset;
   let start = Infinity, frame = 0, stopped = false;
   const queued: number[] = [];
   const player = startRack(audio, rack, (step, at) => { if (!step) queued.push(at); }, loop, monitor);
@@ -37,7 +38,8 @@ export function playScore(rack: RackConfig, onTick: (tick: number) => void,
   }
   function draw() {
     while (queued.length && queued[0] <= audio.currentTime) start = queued.shift()!;
-    const tick = timing.tick(offset + (audio.currentTime - start) * speed);
+    const elapsed = Math.max(0, (audio.currentTime - start) * speed);
+    const tick = timing.tick(offset + (loop ? elapsed % length : elapsed));
     if (!loop && tick >= clock.to) {
       onTick(clock.to);
       if (timing.at(tick) - timing.at(clock.to) >= speed * .5) {
