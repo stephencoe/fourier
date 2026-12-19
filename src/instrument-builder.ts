@@ -34,6 +34,21 @@ function dirty(draft: Draft) {
     : !!draft.working.settings.zones.length || draft.working.name !== "Untitled instrument";
 }
 
+export function builderDrafts() {
+  return [...libraryDrafts.values()].filter(dirty).map(draft => ({
+    id: draft.working.id,
+    name: draft.working.name,
+  }));
+}
+
+export function resumeBuilderDraft(id: string) {
+  const draft = libraryDrafts.get(id);
+  if (!draft) return;
+  library = draft;
+  exploration = undefined;
+  location.hash = "InstrumentBuilder";
+}
+
 export function builderReturn(route: string) {
   if (exploration?.route !== route || exploration.sound !== workspace()?.sound.id) return;
   const { working, selected } = exploration.draft;

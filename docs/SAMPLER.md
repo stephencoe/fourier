@@ -63,7 +63,8 @@ derive the label from the recording name. Pads that reuse a recording can
 share PCM, and their lineage colour follows the original source.
 
 The Instruments builder retains unsaved kits by kit ID for the current app
-session. Rack lanes edit their own snapshots. Leaving a lane edit retains
+session. Use Resume in Instruments to reopen an unsaved kit and its
+selected pad. Rack lanes edit their own snapshots. Leaving a lane edit retains
 its draft and selection for reopening that lane. Apply replaces the
 selected lane's settings, Cancel discards its draft, and Save as instrument
 copy creates a separate library entry. Instrument and arrangement exports
