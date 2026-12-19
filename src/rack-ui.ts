@@ -1,3 +1,5 @@
+import { contextSoundPicker } from "./context-sound-picker.js";
+import { soundAsset } from "./workspace.js";
 import { icon, instrumentAudition, instrumentIdentity } from "./instrument-surface.js";
 import { rackScoreClock } from "./rack-score.js";
 import { openScore } from "./score-workbench.js";
@@ -13,7 +15,7 @@ import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { patternEditor, type PatternView } from "./pattern-editor.js";
-import { downloadJSON, type EditablePatch } from "./patch-library.js";
+import { downloadJSON, samplePatch, type EditablePatch } from "./patch-library.js";
 import { openPatch } from "./patch-ui.js";
 import { articulation } from "./acid.js";
 import { automationSegment, automationTargets, readLane } from "./rack-automation.js";
@@ -174,7 +176,8 @@ export function rackWorkbench() {
     <div class="row rack-tools rack-add">
       <label>Instrument <select id="rack-type">${Object.entries(instruments).filter(([type]) => type !== "sample-patch" && type !== "sampler").map(([type, definition]) =>
         `<option value="${type}">${definition.name}</option>`).join("")}</select></label>
-      <button id="rack-add">${icon("plus")} Add track</button><a href="#Instruments">Instrument library</a>
+      <button id="rack-add">${icon("plus")} Add track</button>
+      <button id="rack-voice">${icon("record")} Add voice</button><a href="#Instruments">Instrument library</a>
     </div>
     <section class="rack-workspace" aria-labelledby="rack-track-title">
       <div class="rack-track-heading">
@@ -222,6 +225,8 @@ export function rackWorkbench() {
   let panel: RackView = view?.panel ?? "pattern";
   const patternViews = view?.patternViews ?? new Map<number, PatternView>();
   const auditionSound = instrumentAudition();
+  const voicePicker = contextSoundPicker(root);
+  const voiceButton = $<HTMLButtonElement>("rack-voice");
   const viewButtons = [...$("rack-views").querySelectorAll<HTMLButtonElement>("button")];
   for (const button of viewButtons) button.onclick = () => {
     auditionSound.stop();
@@ -280,6 +285,7 @@ export function rackWorkbench() {
   }, { passive: false });
 
   function updateAdd() {
+    voiceButton.disabled = !canAddInstrument(config.tracks, "sample-patch");
     add.disabled = !canAddInstrument(config.tracks, type.value as InstrumentType);
     $("rack-assets").hidden = !config.tracks.some(track => track.patch);
   }
@@ -833,6 +839,35 @@ export function rackWorkbench() {
     config.stage = Number(stage.value);
     player?.sync();
     renderArrangement();
+  };
+  voiceButton.onclick = () => {
+    stop();
+    auditionSound.stop();
+    voicePicker.open({
+      title: "Add voice to Rack",
+      recordingName: "Voice recording",
+      addLabel: "Add voice",
+      closed: () => (voiceButton.disabled ? timeline : voiceButton).focus({ preventScroll: true }),
+      choose({ sound, original }, start, end) {
+        if (!canAddInstrument(config.tracks, "sample-patch")) throw Error("Rack is full. Remove a track to make room.");
+        const source = original ?? sound;
+        if (source.id !== sound.originId) throw Error("The original sound is unavailable. Record or import a new sound.");
+        const clip = start === 0 && end === sound.data.length ? sound :
+          soundAsset(sound.name, sound.data.slice(start, end), sound.rate, "experiment", sound, "Trim voice for Rack");
+        const patch = samplePatch(clip.name, clip, source);
+        if (!fitsRackAudio(config.tracks, patch)) throw Error("Rack audio exceeds 12 MiB. Remove a sample track to make room.");
+        const track = trackFromPatch(patch, allocateTrackId());
+        track.pattern = String(patch.root) + " .".repeat(15) +
+          " | ".concat(Array(16).fill(".").join(" ")).repeat(config.bars - 1);
+        config.tracks.push(track);
+        selected = track.id;
+        panel = "pattern";
+        tracks.append(renderTrack(track));
+        renderArrangement();
+        updateAdd();
+        message.textContent = "Voice added at the start of the loop. Press Play to hear it with the beat.";
+      },
+    });
   };
   type.onchange = updateAdd;
   add.onclick = () => {
