@@ -22,6 +22,7 @@ export function recordingAsset(recording: SamplerRecording): SoundAsset {
 }
 
 export interface SamplerZone {
+  name?: string;
   recording: number;
   root: number;
   low: number;
@@ -127,6 +128,7 @@ export function readSampler(value: unknown): SamplerSettings {
     const zone: SamplerZone = {
       recording, start, end, low, quiet, root: integer(z.root, 0, 127),
       high: integer(z.high, low, 127), loud: integer(z.loud, quiet, 127), cycle: integer(z.cycle, 0, 128),
+      ...(z.name !== undefined && { name: label(z.name, 80) }),
       ...(z.tune !== undefined && { tune: number(z.tune, -1200, 1200) }),
       ...(z.gain !== undefined && { gain: number(z.gain, 0, 4) }),
     };
@@ -145,7 +147,6 @@ export function readSampler(value: unknown): SamplerSettings {
   if (builderView !== undefined) {
     if (builderView !== "pads" && builderView !== "keyboard") throw Error("Invalid instrument presentation.");
     if (zones.length > 8 ||
-        new Set(zones.map(zone => zone.recording)).size !== zones.length ||
         new Set(zones.map(zone => zone.low)).size !== zones.length ||
         zones.some(zone => zone.low !== zone.high || zone.low < 60 || zone.low > 67))
       throw Error("Invalid drum pad mapping.");

@@ -57,3 +57,23 @@ test("friendly names preserve the audio, source identity and a legacy filename",
   assert.equal(soundColour(friendly.id), soundColour(raw.id));
   assert.deepEqual(namedSound(friendly, "Desk snap").history, ["Imported file: desk_snap_01.wav"]);
 });
+
+test("pads share immutable audio with independent portable display names and shaping", async () => {
+  const { assignSoundToPad } = await import("../dist/builder-settings.js");
+  const { trackFromPatch, newRack, packRack, readRack } = await import("../dist/rack-session.js");
+  let settings = assignSoundToPad({ ...samplerSettings(), builderView: "pads" }, padNotes[0], original, 0, 5);
+  settings = assignSoundToPad(settings, padNotes[1], original, 1, 4);
+  assert.equal(settings.recordings.length, 1);
+  const patch = { version: 2, instrument: "sampler", id: "clank", name: "Clank", settings };
+  const first = trackFromPatch(patch, 1);
+  const second = trackFromPatch(patch, 2);
+  first.native.settings.zones[0] = { ...first.native.settings.zones[0], name: "Low clank", tune: -1200, gain: .5 };
+  assert.equal(first.native.settings.recordings[0].data, second.native.settings.recordings[0].data);
+  const rack = readRack(JSON.stringify(packRack({ ...newRack(), tracks: [first, second] })));
+  assert.equal(rack.tracks[0].native.settings.zones[0].name, "Low clank");
+  assert.equal(rack.tracks[0].native.settings.zones[0].root, padNotes[0]);
+  assert.equal(rack.tracks[0].native.settings.zones[1].name, undefined);
+  assert.equal(rack.tracks[1].native.settings.zones[0].tune, undefined);
+  assert.equal(patch.settings.zones[0].tune, undefined);
+  assert.equal(rack.tracks[0].native.settings.recordings[0].source.originId, original.id);
+});

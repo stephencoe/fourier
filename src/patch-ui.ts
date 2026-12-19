@@ -1,4 +1,4 @@
-import { capturePadTargets } from "./instrument-builder.js";
+import { builderDrafts, capturePadTargets, resumeBuilderDraft } from "./instrument-builder.js";
 import { padNotes } from "./builder-settings.js";
 import { contextSoundPicker } from "./context-sound-picker.js";
 import { captureMatches, renderCapturedNote } from "./note-capture.js";
@@ -64,12 +64,22 @@ export function instrumentLibrary() {
       </div>
       <label class="library-search">Search instruments <input id="library-search" type="search" placeholder="Name or type"></label>
     </div>
+    <div class="row" id="library-drafts" role="group" aria-label="Unsaved instrument drafts" hidden></div>
     <p id="library-status" role="status"></p>
     <div id="library-cards" class="instrument-cards"></div>
     <details class="library-utilities"><summary>Import and tools</summary>
       <label>Import patch JSON <input id="import-patch" type="file" accept=".json,application/json"></label>
       <div class="row"><a href="#InstrumentSample">Open sample workspace</a><a href="#Score">Score editor</a><a href="#MIDI">Import MIDI</a></div>
     </details>`;
+  const drafts = $("library-drafts");
+  for (const { id, name } of builderDrafts()) {
+    const resume = document.createElement("button");
+    resume.type = "button";
+    resume.textContent = `Resume ${name}`;
+    resume.onclick = () => resumeBuilderDraft(id);
+    drafts.append(resume);
+  }
+  drafts.hidden = !drafts.childElementCount;
   const search = $<HTMLInputElement>("library-search");
   const status = $("library-status");
   let saved: EditablePatch[] = [];

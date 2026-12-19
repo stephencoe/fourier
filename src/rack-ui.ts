@@ -375,7 +375,7 @@ export function rackWorkbench() {
       const events = parseRackPattern(track.type, track.pattern);
       const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
       const padNames = new Map(sampler?.builderView
-        ? sampler.zones.map(zone => [zone.low, padName(sampler.recordings[zone.recording])]) : []);
+        ? sampler.zones.map(zone => [zone.low, zone.name ?? padName(sampler.recordings[zone.recording])]) : []);
       const lane = document.createElement("div");
       lane.className = "rack-lane";
       const identity = identityFor(track);
@@ -612,7 +612,7 @@ export function rackWorkbench() {
       const patch: NativePatch = track.type === "acid"
         ? { ...metadata, instrument: "acid", settings: acidParameters(track.parameters) }
         : track.native?.instrument === "sampler"
-          ? { ...track.native, ...metadata }
+          ? track.native
         : track.type === "riff"
           ? { ...metadata, instrument: "riff", settings: track.native?.instrument === "riff" ? track.native.settings : riffPresets[0] }
         : track.type === "physical"
@@ -628,7 +628,7 @@ export function rackWorkbench() {
         const replacement = trackFromPatch(updated, track.id);
         track.native = replacement.native;
         track.parameters = replacement.parameters;
-      });
+      }, "Rack", "Apply to Rack instance", track);
     };
     card.querySelector<HTMLButtonElement>("[name=edit-effect]")!.onclick = () => {
       const settings = track.effect ?? (track.insert === "Compression" ? compressor : track.insert === "Sidechain" ? duck : track.insert === "Reverb" ? room : track.insert === "Saturation" ? defaultSaturation : defaultDelay);
@@ -640,7 +640,7 @@ export function rackWorkbench() {
     pattern.value = track.pattern;
     const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
     const padRows = sampler?.builderView === "pads" && sampler.zones.length ? [...sampler.zones].sort((a, b) => a.low - b.low)
-      .map(zone => ({ note: zone.low, name: padName(sampler.recordings[zone.recording]) })) : undefined;
+      .map(zone => ({ note: zone.low, name: zone.name ?? padName(sampler.recordings[zone.recording]) })) : undefined;
     const patternView = patternViews.get(track.id) ?? {};
     patternViews.set(track.id, patternView);
     const refreshPattern = patternEditor(card.querySelector("[data-pattern-editor]")!, track.type, track.pattern, text => {

@@ -6,8 +6,10 @@ export const padNotes = [60, 61, 62, 63, 64, 65, 66, 67] as const;
 
 export function assignPad(settings: SamplerSettings, note: number, recording: SamplerRecording, start: number, end: number, oneShot = false, original?: SamplerRecording) {
   const existing = settings.zones.find(zone => zone.low === note);
-  const index = settings.recordings.length;
-  const recordings = [...settings.recordings, recording];
+  const recordings = [...settings.recordings];
+  let index = recording.source ? recordings.findIndex(item =>
+    item.data === recording.data && item.name === recording.name && item.source?.id === recording.source?.id) : -1;
+  if (index < 0) index = recordings.push(recording) - 1;
   if (original && !recordings.some(item => item.source?.id === original.source?.id)) recordings.push(original);
   const zone = { ...samplerZone(index, end, note), low: note, high: note, start, ...(oneShot && { oneShot: true as const }) };
   const zones = existing ? settings.zones.map(item => item === existing ? zone : item) : [...settings.zones, zone];
