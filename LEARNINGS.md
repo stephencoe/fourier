@@ -615,3 +615,30 @@ cancellation, audition, shaping, sequencing and arrangement recall.
 Physical input level, touch interaction and the five-minute journey still
 need testing under #83. The source-draft and Rack-instance identity
 questions are tracked in #147.
+
+## Capture a played sample note (#149)
+
+Capture snapshots the source PCM, root, played MIDI note and sample shape from
+the last keyboard audition. Changing octave moves the viewport. Changing the
+sound, root or shape requires replay. A released key supplies the measured
+audio-clock gate. Capture with a key still held uses the natural sample
+length. The shared sample voice renders the source at the resulting playback
+rate with its filter, envelope and release. A clip longer than 12 seconds
+requires a shorter note or source. Capture is 48 kHz mono. The output removes
+the fixed audition headroom so the clip can be reused at the destination's
+playback level. Rack effects and mix are outside the sample voice.
+
+The rendered PCM has a new sound identity. Its parent identifies the input
+sound, its origin identifies the original recording, and its history records
+the notes, speed, gate, source frames and shape. A pad assignment embeds the
+original once per kit and maps the rendered PCM at unity speed. Captured pad
+hits play to their natural end even when a Rack step is shorter. Further
+sample capture remains ordinary PCM playback. Draft and shared asset
+management across workbenches stays tracked in #147.
+
+Chromium verification used a deterministic audio fixture. A3 to E6, A3 to A3
+and A3 to A2 were checked against the frequency implied by the playback rate
+within 2.5% and against the shared audition graph within 0.000002 amplitude
+at 48 kHz. A short note and the render bound were also checked. Real-phone
+listening should compare the transient, envelope and release against the
+captured preview and check equal playback pitch on different pads.

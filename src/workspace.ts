@@ -90,8 +90,9 @@ export function listSounds() {
     request.onsuccess = () => result(request.result);
   });
 }
-export function saveSound(sound: SoundAsset) {
-  const original = sound.id === sound.originId ? undefined : findSound(sound.originId);
+export function saveSound(sound: SoundAsset, source?: SoundAsset) {
+  const original = sound.id === sound.originId ? undefined : source ?? findSound(sound.originId);
+  if (source && source.id !== sound.originId) return Promise.reject(Error("The original recording does not match this sound."));
   return soundTransaction<void>("readwrite", (store, result, fail) => {
     const request = store.getAll();
     request.onsuccess = () => {

@@ -60,14 +60,16 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     const { attack, decay, sustain, release } = settings.envelope;
     const naturalEnd = zone.loop ? Infinity : time + (zone.end - zone.start) / (recording.rate * speed);
     const gain = amp.gain;
-    gain.setValueAtTime(0, time);
-    gain.linearRampToValueAtTime(level, time + attack);
-    gain.linearRampToValueAtTime(level * sustain, time + attack + decay);
+    gain.setValueAtTime(zone.oneShot ? level : 0, time);
+    if (!zone.oneShot) {
+      gain.linearRampToValueAtTime(level, time + attack);
+      gain.linearRampToValueAtTime(level * sustain, time + attack + decay);
+    }
 
     const voice: Voice = {
       source, amp, start: time, end: naturalEnd, token,
       release(at) {
-        if (at >= voice.end || voice.token === undefined && duration === undefined) return;
+        if (zone.oneShot || at >= voice.end || voice.token === undefined && duration === undefined) return;
         voice.token = undefined;
         const elapsed = Math.max(0, at - time);
         const current = elapsed < attack ? elapsed / attack :
@@ -84,7 +86,8 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     sources.add(voice);
     source.onended = () => { voices.delete(voice); sources.delete(voice); source.disconnect(); amp.disconnect(); };
     source.start(time, zone.start / recording.rate);
-    if (duration !== undefined && time + duration < naturalEnd) voice.release(time + duration);
+    if (zone.oneShot) source.stop(naturalEnd);
+    else if (duration !== undefined && time + duration < naturalEnd) voice.release(time + duration);
     else if (!zone.loop) {
       const fade = Math.max(time, naturalEnd - .005);
       if (fade < time + attack + decay) {

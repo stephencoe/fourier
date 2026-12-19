@@ -1,3 +1,8 @@
+import { capturePadTargets } from "./instrument-builder.js";
+import { padNotes } from "./builder-settings.js";
+import { contextSoundPicker } from "./context-sound-picker.js";
+import { captureMatches, renderCapturedNote } from "./note-capture.js";
+import { pitchName } from "./music-score.js";
 import { bindInstrumentViews, instrumentViewButtons, icon, instrumentAudition, instrumentIdentity, waveformThumbnail } from "./instrument-surface.js";
 import { instrumentState, type InstrumentType } from "./rack-instruments.js";
 import { trackFromPatch } from "./rack-session.js";
@@ -11,7 +16,7 @@ import { grainSettingsForSource } from "./grain-provenance.js";
 import { addPatchToRack } from "./rack-ui.js";
 import { deletePatch, downloadJSON, listPatches, packPatch, readPatch, samplePatch, sampleSpeed, savePatch, type SamplePatch, type EditablePatch } from "./patch-library.js";
 import { $, chart, plot, player, routeSignal, slider } from "./ui.js";
-import { findSound, handoff, workspace, type SoundAsset } from "./workspace.js";
+import { findSound, handoff, saveSound, workspace, type SoundAsset } from "./workspace.js";
 
 let draft: SamplePatch | undefined;
 let fromRack = false;
@@ -224,6 +229,11 @@ export function patchWorkbench() {
         <label>Keyboard octave <select id="sample-octave">${[2, 3, 4, 5, 6].map(n => `<option ${n === 4 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       </div>
       <div class="synth-keys" id="sample-keys" role="group" aria-label="Sample keyboard">${keyboardMarkup()}</div>
+      <div class="surface-toolbar">
+        <button id="capture-note" aria-describedby="capture-summary" disabled>${icon("record")} Capture sound</button>
+        <small id="capture-summary" role="status">Play a note to capture it.</small>
+        <button id="capture-kit" hidden>Open kit</button>
+      </div>
       </div><fieldset data-instrument-panel="shape"><legend>Shape</legend><div class="grid">
         ${sampleShapeControls.map(([key, label, min, max, step]) => slider("sample-" + key, label, min, max, defaultSampleShape[key], step)).join("")}
         <label>Filter <select id="sample-filter">${sampleFilters.map(mode => `<option>${mode}</option>`).join("")}</select></label>
@@ -253,6 +263,22 @@ export function patchWorkbench() {
     </section>
     <details id="sample-picker"><summary>Choose a source sound</summary>${soundPicker}</details>`;
   const editor = $("patch-editor");
+  const picker = contextSoundPicker($("content"));
+  const capture = $<HTMLButtonElement>("capture-note");
+  const kitLink = $<HTMLButtonElement>("capture-kit");
+  let last: { patch: SamplePatch; note: number; held?: number; started: boolean; stale: boolean } | undefined;
+  let captureBusy = false;
+  function showCapture() {
+    const current = last && !last.stale;
+    capture.disabled = captureBusy || !current || !last?.started;
+    $("capture-summary").textContent = current && last?.started ?
+      `Last played: ${pitchName(last.note)} · root ${pitchName(last.patch.root)} · ${last.note - last.patch.root >= 0 ? "+" : ""}${last.note - last.patch.root} semitones` :
+      last ? "Play again to capture the current sound and settings." : "Play a note to capture it.";
+  }
+  function checkCaptureSettings() {
+    if (last && !captureMatches(last.patch, draft)) last.stale = true;
+    showCapture();
+  }
   const name = $<HTMLInputElement>("patch-name");
   const status = $("patch-status");
   const controls = [...editor.querySelectorAll("button")];
@@ -274,6 +300,7 @@ export function patchWorkbench() {
   function show(patch?: SamplePatch) {
     stop();
     draft = patch;
+    checkCaptureSettings();
     editor.hidden = !patch;
     $("sample-title").textContent = patch?.name ?? "Sample workspace";
     ($("sample-picker") as HTMLDetailsElement).open = !patch;
@@ -307,6 +334,7 @@ export function patchWorkbench() {
   function updateControls(busy: boolean) {
     for (const button of controls) button.disabled = busy;
     $<HTMLButtonElement>("delete-patch").disabled = busy || !saved.some(item => item.id === draft?.id);
+    if (!busy) showCapture();
   }
   async function refresh() { saved = await listPatches(); }
   async function act(action: () => Promise<void>) {
@@ -359,7 +387,7 @@ export function patchWorkbench() {
     stop();
     envelopeDemo.stop();
     filterDemo.stop();
-    preview.play(undefined, 0, note === undefined ? 1 : sampleSpeed(note, draft!.root));
+    return preview.play(undefined, 0, note === undefined ? 1 : sampleSpeed(note, draft!.root));
   }
   function shapeChange() {
     if (!draft) return;
@@ -369,19 +397,94 @@ export function patchWorkbench() {
       $("sample-" + key + "Out").textContent = String(shape[key]);
     }
     draft = { ...draft, shape };
+    checkCaptureSettings();
     envelopeDemo.draw();
     filterDemo.draw();
   }
   for (const [key] of sampleShapeControls) $("sample-" + key).oninput = shapeChange;
   $("sample-filter").onchange = shapeChange;
-  root.onchange = () => { draft = { ...draft!, root: Number(root.value) }; stop(); };
-  let activeKey = "";
-  bindKeyboard($("sample-keys"), () => Number($<HTMLSelectElement>("sample-octave").value), signal,
-    (token, note) => {
-      if (!draft) return;
-      activeKey = token;
-      play(note);
-    }, token => { if (activeKey === token) preview.release(); }, stop);
+  root.onchange = () => {
+    if (!draft) return;
+    draft = { ...draft, root: Number(root.value) };
+    stop();
+    checkCaptureSettings();
+  };
+  let releaseKey: ((token: string) => void) | undefined;
+  bindKeyboard($("sample-keys"), () => Number(octave.value), signal, (token, note) => {
+    if (!draft || editor.hidden || $("sample-keys").closest("[hidden]")) return;
+    const played = play(note);
+    if (!played) return;
+    const playedNote = { patch: draft, note, started: false, stale: false, held: undefined as number | undefined };
+    last = playedNote;
+    releaseKey = released => {
+      if (token !== released) return;
+      playedNote.held = Math.max(0, played.now() - played.time);
+      releaseKey = undefined;
+      preview.release();
+    };
+    void played.started.then(() => {
+      if (!signal.aborted && last === playedNote) { playedNote.started = true; showCapture(); }
+    }, () => { if (!signal.aborted && last === playedNote) showCapture(); });
+    showCapture();
+  }, token => releaseKey?.(token), stop);
+  capture.onclick = async () => {
+    if (!last?.started || last.stale || captureBusy) return;
+    const played = last;
+    const { patch, note, held } = played;
+    captureBusy = true;
+    showCapture();
+    stop();
+    try {
+      const [take, { targets, assign }] = await Promise.all([renderCapturedNote(patch, note, held), capturePadTargets()]);
+      if (signal.aborted || last !== played || played.stale) return;
+      const fields = document.createElement("div");
+      fields.innerHTML = `<p><small>Capture includes the sample voice. Rack effects and mix are outside this capture.</small></p>
+        <div class="row"><label>Kit <select data-capture-kit></select></label><label>Pad <select data-capture-pad></select></label></div>`;
+      const kit = fields.querySelector<HTMLSelectElement>("[data-capture-kit]")!;
+      const pad = fields.querySelector<HTMLSelectElement>("[data-capture-pad]")!;
+      for (const target of targets) kit.add(new Option(target.name, target.id));
+      kit.add(new Option("New kit · Captured sounds", ""));
+      function updatePads() {
+        const settings = targets.find(target => target.id === kit.value)?.settings;
+        pad.replaceChildren();
+        const choices = padNotes.map((note, i) => {
+          const zone = settings?.zones.find(zone => zone.low === note);
+          pad.add(new Option(`Pad ${i + 1} · ${zone ? settings?.recordings[zone.recording].name : "Empty"}`, String(note)));
+          return zone ? undefined : note;
+        });
+        pad.value = String(choices.find(note => note !== undefined) ?? padNotes[0]);
+      }
+      kit.onchange = updatePads;
+      updatePads();
+      picker.open({
+        title: `Capture ${pitchName(note)}`,
+        addLabel: "Save to library",
+        take,
+        async choose({ sound }) {
+          await saveSound(sound, take.original);
+          if (!signal.aborted) {
+            void sources.refresh();
+            status.textContent = `${sound.name} saved to the sound library.`;
+          }
+        },
+        padDestination: {
+          controls: fields,
+          async choose({ sound }) {
+            const target = await assign(kit.value, Number(pad.value), sound, take.original);
+            if (signal.aborted) return;
+            kitLink.hidden = false;
+            kitLink.onclick = target.open;
+            status.textContent = `${sound.name} assigned in ${target.name}.`;
+          },
+        },
+        closed: () => { captureBusy = false; showCapture(); capture.focus({ preventScroll: true }); },
+      });
+    } catch (error) {
+      if (!signal.aborted) status.textContent = (error as Error).message;
+    } finally {
+      if (!signal.aborted && !$("content").querySelector("dialog[open]")) { captureBusy = false; showCapture(); }
+    }
+  };
   $("preview-patch").onclick = () => play();
   $("stop-patch").onclick = stop;
   $("play-original").onclick = () => { stop(); original.play(); };
@@ -394,7 +497,7 @@ export function patchWorkbench() {
   $("modify-patch").onclick = () => inspect("Granular", draft!.sound, draft!.original);
   const paintView = bindInstrumentViews(editor, sampleView, view => { stop(); sampleView = view; });
   const previous = draft;
-  soundSelector(draft?.sound ?? transfer?.sound ?? builtinSound(0), sound => {
+  const sources = soundSelector(draft?.sound ?? transfer?.sound ?? builtinSound(0), sound => {
     if (!draft) sampleView = "play";
     show(samplePatch(sound.name, sound, findSound(sound.originId) ?? sound));
     paintView(sampleView);
