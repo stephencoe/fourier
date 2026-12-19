@@ -25,6 +25,12 @@ import { arrangementStep, audibleTracks, canAddInstrument, copyRack, copyRackTra
 import { acidParameters, instrumentState, instruments, parseRackPattern, rackPatternLimit, synthParameters, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import type { Reconstruction } from "./reconstruction.js";
 import { $, context, labels, onRouteExit, chart, plot, routeSignal, slider } from "./ui.js";
+import { soundDisplayName } from "./context-sound-picker.js";
+import type { SamplerRecording } from "./sampler-settings.js";
+
+function padName(recording: SamplerRecording) {
+  return soundDisplayName({ name: recording.name, provenance: recording.source?.provenance ?? "file" });
+}
 
 let transfer: { source: Reconstruction; buildUp: boolean } | undefined;
 
@@ -261,7 +267,8 @@ export function rackWorkbench() {
     pendingPatch = undefined;
   }
   function trackName(track: InstrumentState) {
-    return `${track.patch?.name ?? track.native?.name ?? instruments[track.type].name}`;
+    if (track.patch) return soundDisplayName({ name: track.patch.name, provenance: track.patch.sound.provenance });
+    return track.native?.name ?? instruments[track.type].name;
   }
   function select(id: number) {
     auditionSound.stop();
@@ -342,6 +349,8 @@ export function rackWorkbench() {
     for (const card of tracks.querySelectorAll<HTMLElement>(".rack-track")) {
       card.hidden = Number(card.dataset.id) !== selected;
       for (const region of card.querySelectorAll<HTMLElement>("[data-rack-panel]")) region.hidden = region.dataset.rackPanel !== panel;
+      if (!card.hidden && panel === "pattern" && !track?.score)
+        card.querySelector("[data-pattern-editor]")?.dispatchEvent(new Event("pattern-show"));
     }
   }
 
@@ -366,7 +375,7 @@ export function rackWorkbench() {
       const events = parseRackPattern(track.type, track.pattern);
       const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
       const padNames = new Map(sampler?.builderView
-        ? sampler.zones.map(zone => [zone.low, sampler.recordings[zone.recording].name]) : []);
+        ? sampler.zones.map(zone => [zone.low, padName(sampler.recordings[zone.recording])]) : []);
       const lane = document.createElement("div");
       lane.className = "rack-lane";
       const identity = identityFor(track);
@@ -631,7 +640,7 @@ export function rackWorkbench() {
     pattern.value = track.pattern;
     const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
     const padRows = sampler?.builderView === "pads" && sampler.zones.length ? [...sampler.zones].sort((a, b) => a.low - b.low)
-      .map(zone => ({ note: zone.low, name: sampler.recordings[zone.recording].name })) : undefined;
+      .map(zone => ({ note: zone.low, name: padName(sampler.recordings[zone.recording]) })) : undefined;
     const patternView = patternViews.get(track.id) ?? {};
     patternViews.set(track.id, patternView);
     const refreshPattern = patternEditor(card.querySelector("[data-pattern-editor]")!, track.type, track.pattern, text => {
@@ -948,5 +957,10 @@ export function rackWorkbench() {
   window.addEventListener("pagehide", stop, { signal });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); }, { signal });
   render();
-  if (view) timeline.scrollLeft = view.scroll;
+  // The route renderer wraps the workbench after this function returns.
+  queueMicrotask(() => {
+    if (signal.aborted) return;
+    showWorkspace();
+    if (view) timeline.scrollLeft = view.scroll;
+  });
 }
