@@ -675,3 +675,7 @@ hits and their independent flags. Clearing a single row removes its hits
 while keeping the other hits at that onset. An audition loop can remap
 the transport step to one arrangement bar at the scheduling boundary
 without changing either the pattern length or portable arrangement.
+
+Keys now uses the selected pad as a chromatic audition voice. Matching C4
+to the pad's current pitch retains captured tuning and leaves the fixed
+drum triggers used by Pads and Rack intact.

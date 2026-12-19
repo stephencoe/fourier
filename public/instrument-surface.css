@@ -400,7 +400,7 @@
   align-items: center;
   gap: .35rem .7rem;
 }
-.instrument-surface .builder-view:has(> [hidden] + [hidden]) { display: none; }
+.instrument-surface .builder-view:not(:has(> :not([hidden]))) { display: none; }
 .instrument-surface .builder-pad[data-empty] strong {
   display: inline-flex;
   align-items: center;
@@ -604,3 +604,6 @@ html:has(.context-sound-picker[open]) { overflow: hidden; }
 .pattern-actions .row { margin-block: .35rem; }
 .pattern-actions p:empty { display: none; }
 .pattern-navigation button { min-width: 44px; font-size: 1.15rem; }
+
+#builder-key-sound-label { min-width: 0; max-width: 100%; }
+#builder-key-sound { min-width: 0; max-width: 100%; }

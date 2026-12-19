@@ -86,3 +86,8 @@ memory for the app session. Save reusable variant in the sound editor
 stores a separate one-pad instrument with its audio, mapping and available
 original. Source and shaping shows the stored lineage and allows comparison
 with the original when the PCM is available.
+
+In Keys mode, pick a pad sound and play it across the keyboard. C4 matches
+the pad's current pitch, and the octave selector changes only the
+keyboard pitch. Use the semitone field or octave buttons in the contextual
+editor to save a tuning change on the pad itself.

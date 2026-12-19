@@ -111,3 +111,19 @@ test("duplicating and branching a pad history preserves its source, root interva
   for (let tune = 0; tune < 20; tune++) rememberZone(history, next, variant, { ...variant, tune });
   assert.equal(history.get(next).undo.length, 12);
 });
+
+test("Keys audition transposes the selected pad without changing its stored mapping", async () => {
+  const { keyboardAuditionSettings } = await import("../dist/builder-settings.js");
+  const kit = assignPad({ ...samplerSettings(), builderView: "pads" }, padNotes[2], recording, 0, 5, true);
+  const pad = { ...kit.zones[0], root: 58, tune: -200 };
+  const audition = keyboardAuditionSettings(kit, pad);
+  const selected = zoneSelector(audition.zones);
+  for (const note of [48, 60, 64, 72]) {
+    const key = selected(note, 90);
+    assert.equal(note - key.root + key.tune / 100, pad.low - pad.root + pad.tune / 100 + note - 60);
+    assert.equal(key.oneShot, true);
+  }
+  assert.equal(audition.recordings, kit.recordings);
+  assert.equal(kit.zones[0].low, 62);
+  assert.equal(kit.zones[0].high, 62);
+});
