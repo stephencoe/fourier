@@ -172,7 +172,7 @@ export function synthParameters(p: InstrumentState["parameters"], source?: Synth
   return patch;
 }
 
-export function createInstrument(audio: BaseAudioContext, state: InstrumentState, start: number): InstrumentInstance {
+export function createInstrument(audio: BaseAudioContext, state: InstrumentState, start: number, samplerUnavailable?: (reason: string) => void): InstrumentInstance {
   const output = audio.createGain();
   let automation: InstrumentInstance["automation"];
   let update = () => {};
@@ -194,7 +194,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
     case "sampler": {
       if (state.native?.instrument !== "sampler") throw Error("The Rack lane needs a sampler patch.");
-      const voice = createSampler(audio, output, state.native.settings);
+      const voice = createSampler(audio, output, state.native.settings, samplerUnavailable);
       setSamplerZones = voice.setZones;
       scheduleNote = (note, time, duration, velocity) => voice.scheduleNote(note, time, duration, velocity);
       schedule = (events, step, time, duration) => {

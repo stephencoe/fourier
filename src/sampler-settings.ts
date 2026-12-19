@@ -1,3 +1,4 @@
+import { preservePitchIssue } from "./sample-pitch.js";
 import { soundAsset, type SoundAsset } from "./workspace.js";
 
 export const samplerBytes = 6 * 1024 ** 2;
@@ -35,6 +36,7 @@ export interface SamplerZone {
   cycle: number;
   tune?: number;
   oneShot?: true;
+  pitchMode?: "preserve";
   gain?: number;
 }
 
@@ -141,6 +143,12 @@ export function readSampler(value: unknown): SamplerSettings {
       const first = integer(loop.start, start, end - 2);
       zone.loop = { start: first, end: integer(loop.end, first + 2, end) };
     }
+    if (z.pitchMode !== undefined) {
+      if (z.pitchMode !== "preserve") throw Error("Invalid sampler pitch processing mode.");
+      const issue = preservePitchIssue(end - start, recordings[recording].rate, 1, !!zone.loop);
+      if (issue) throw Error(issue);
+      zone.pitchMode = "preserve";
+    }
     return zone;
   });
   const builderView = p.builderView;
@@ -193,4 +201,9 @@ export function singleZoneSettings(settings: SamplerSettings, zone: SamplerZone)
 
 export function samplerPitchRatio(zone: SamplerZone, note: number) {
   return 2 ** ((note - zone.root + (zone.tune ?? 0) / 100) / 12);
+}
+
+export function samplerRegionSeconds(recording: SamplerRecording, zone: SamplerZone, note: number) {
+  return (zone.end - zone.start) / recording.rate /
+    (zone.pitchMode === "preserve" ? 1 : samplerPitchRatio(zone, note));
 }

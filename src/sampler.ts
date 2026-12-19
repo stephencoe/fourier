@@ -1,4 +1,5 @@
-import { samplerPitchRatio, zoneSelector, type SamplerRecording, type SamplerSettings } from "./sampler-settings.js";
+import { preservePitch, preservePitchIssue } from "./sample-pitch.js";
+import { samplerPitchRatio, samplerRegionSeconds, zoneSelector, type SamplerRecording, type SamplerSettings } from "./sampler-settings.js";
 
 const buffers = new WeakMap<SamplerRecording, AudioBuffer>();
 function bufferFor(audio: BaseAudioContext, recording: SamplerRecording) {
@@ -11,6 +12,36 @@ function bufferFor(audio: BaseAudioContext, recording: SamplerRecording) {
   return buffer;
 }
 
+const shiftedBuffers = new Map<string, AudioBuffer>();
+const recordingKeys = new WeakMap<Float32Array, number>();
+let nextRecordingKey = 0;
+let shiftedBytes = 0;
+const shiftedByteLimit = 12 * 1024 ** 2;
+
+function shiftedBuffer(audio: BaseAudioContext, recording: SamplerRecording, start: number, end: number, ratio: number) {
+  let id = recordingKeys.get(recording.data);
+  if (id === undefined) { id = nextRecordingKey++; recordingKeys.set(recording.data, id); }
+  const key = `${id}/${recording.rate}/${start}/${end}/${ratio}`;
+  const cached = shiftedBuffers.get(key);
+  if (cached) {
+    shiftedBuffers.delete(key);
+    shiftedBuffers.set(key, cached);
+    return cached;
+  }
+  const data = preservePitch(recording.data.subarray(start, end), recording.rate, ratio);
+  const buffer = audio.createBuffer(1, data.length, recording.rate);
+  buffer.getChannelData(0).set(data);
+  const bytes = buffer.length * Float32Array.BYTES_PER_ELEMENT;
+  while (shiftedBuffers.size >= 48 || shiftedBytes + bytes > shiftedByteLimit) {
+    const oldest = shiftedBuffers.keys().next().value!;
+    shiftedBytes -= shiftedBuffers.get(oldest)!.length * Float32Array.BYTES_PER_ELEMENT;
+    shiftedBuffers.delete(oldest);
+  }
+  shiftedBuffers.set(key, buffer);
+  shiftedBytes += bytes;
+  return buffer;
+}
+
 interface Voice {
   source: AudioBufferSourceNode;
   amp: GainNode;
@@ -20,7 +51,7 @@ interface Voice {
   release(time: number): void;
 }
 
-export function createSampler(audio: BaseAudioContext, destination: AudioNode, settings: SamplerSettings) {
+export function createSampler(audio: BaseAudioContext, destination: AudioNode, settings: SamplerSettings, unavailable?: (reason: string) => void) {
   const filter = audio.createBiquadFilter();
   filter.type = "lowpass";
   filter.frequency.value = settings.filter.cutoff;
@@ -36,6 +67,23 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     if (disposed || velocity <= 0) return;
     const zone = zoneAt(note, Math.max(1, Math.min(127, Math.round(velocity * 127))));
     if (!zone) return;
+    const recording = settings.recordings[zone.recording];
+    const ratio = samplerPitchRatio(zone, note);
+    const preserve = zone.pitchMode === "preserve";
+    if (preserve) {
+      const issue = preservePitchIssue(zone.end - zone.start, recording.rate, ratio, !!zone.loop);
+      if (issue) { unavailable?.(issue); return; }
+    }
+    const shifted = preserve && ratio !== 1;
+    let buffer: AudioBuffer;
+    try {
+      buffer = shifted ? shiftedBuffer(audio, recording, zone.start, zone.end, ratio) : bufferFor(audio, recording);
+    } catch (error) {
+      if (!preserve) throw error;
+      unavailable?.("This browser could not prepare duration-preserving audio for the note.");
+      return;
+    }
+    if (shifted) time = Math.max(time, audio.currentTime);
     for (const voice of voices) if (voice.end <= time) voices.delete(voice);
     if (voices.size >= settings.polyphony) {
       // Keep already queued notes and bound allocations for dense simultaneous chords.
@@ -44,11 +92,9 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
       oldest.source.stop(time);
       voices.delete(oldest);
     }
-    const recording = settings.recordings[zone.recording];
     const source = audio.createBufferSource();
-    source.buffer = bufferFor(audio, recording);
-    const speed = samplerPitchRatio(zone, note);
-    source.playbackRate.value = speed;
+    source.buffer = buffer;
+    source.playbackRate.value = shifted ? 1 : ratio;
     if (zone.loop) {
       source.loop = true;
       source.loopStart = zone.loop.start / recording.rate;
@@ -58,7 +104,7 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     source.connect(amp).connect(output);
     const level = Math.min(1, velocity) * .28 * (zone.gain ?? 1);
     const { attack, decay, sustain, release } = settings.envelope;
-    const naturalEnd = zone.loop ? Infinity : time + (zone.end - zone.start) / (recording.rate * speed);
+    const naturalEnd = zone.loop ? Infinity : time + samplerRegionSeconds(recording, zone, note);
     const gain = amp.gain;
     gain.setValueAtTime(zone.oneShot ? level : 0, time);
     if (!zone.oneShot) {
@@ -85,7 +131,7 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     voices.add(voice);
     sources.add(voice);
     source.onended = () => { voices.delete(voice); sources.delete(voice); source.disconnect(); amp.disconnect(); ended?.(); };
-    source.start(time, zone.start / recording.rate);
+    source.start(time, shifted ? 0 : zone.start / recording.rate);
     if (zone.oneShot) {
       const fade = Math.min(.005, (naturalEnd - time) * .1);
       gain.setValueAtTime(level, naturalEnd - fade);

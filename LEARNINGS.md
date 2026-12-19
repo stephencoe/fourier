@@ -697,3 +697,22 @@ original with a single chromatic zone. Mapping a pad's heard sound to
 a keyboard reference must carry any existing trigger-to-root offset
 as well as its fine tuning. Rack keeps using its MIDI pattern and
 simultaneous-hit representation.
+
+## Pitch with the word length held fixed (#163)
+
+The existing seeded grain and slicing tools rearrange the source for
+texture or rhythm. For speech, short overlap-aligned grains kept the word
+in order and preserved exact frame count. A 440 Hz tone tracked the
+target frequency within 4 Hz from half to double pitch. The 0.805 s
+synthetic banana held 38,640 frames at +4, +7 and +11 semitones, with
+energy in every third. The final third lost some energy as the shift
+grew. These measurements establish timing and signal presence. Human
+intelligibility and consonants remain listening checks in #83.
+
+A six-second 48 kHz tone rendered in 11–34 ms in the Cloud Node probe.
+The sampler bounds trim length and pitch ratio, reuses processed notes
+through a bounded cache, and reports unsupported notes. The first
+render and several simultaneous cold notes still need CPU and latency
+checks on a physical phone. Separate time stretching would require
+advancing the output clock independently, evaluating transient timing,
+and choosing duration bounds. The current mode holds the original clock.

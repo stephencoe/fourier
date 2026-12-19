@@ -328,15 +328,16 @@ export function contextSoundPicker(host: HTMLElement) {
       ...(padPlaysFullRegion(sound) && { oneShot: true as const }),
       ...(choice.shape && { start: choice.shape.start, end: choice.shape.end, gain: choice.shape.gain, tune: choice.shape.tune }),
     };
+    const pitchMode = choice.shape?.pitchMode;
     if (choice.shape?.oneShot === false) delete zone.oneShot;
     if (choice.shape?.oneShot === true) zone.oneShot = true;
     editor.open({
       name: name.value.trim() || soundDisplayName(sound),
       label: destination.title,
       sound, settings: { ...settings, recordings: [samplerRecording(sound)] },
-      zone, trigger: control("shape"), applyLabel: "Keep draft",
-      apply({ start, end, gain, tune, oneShot }) {
-        candidate = { ...choice, shape: { start, end, gain, tune, oneShot: !!oneShot } };
+      zone: { ...zone, ...(pitchMode === "preserve" && { pitchMode }) }, trigger: control("shape"), applyLabel: "Keep draft",
+      apply({ start, end, gain, tune, oneShot, pitchMode }) {
+        candidate = { ...choice, shape: { start, end, gain, tune, oneShot: !!oneShot, pitchMode: pitchMode ?? "resample" } };
         region.setSeconds(start / sound.rate, end / sound.rate);
         announce("Draft ready to assign.");
       },

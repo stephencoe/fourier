@@ -108,3 +108,21 @@ work without pitch detection. Play the keyboard or add the voice to
 Rack and use named note rows such as C4, E4 and G4. The kit remains
 available through Return to kit. Resample playback changes both pitch
 and duration.
+
+### Keep a word the same length across notes
+
+Choose **Preserve duration** under Pitch processing. One-shot plays the
+same number of frames at each supported pitch. Gate still releases with
+the note. Resample remains the default for older files. Preserve duration
+accepts unlooped trims up to six seconds and notes within one octave of the
+recording's pitch, including fine tuning and the root-to-note interval.
+Keys and Rack report notes outside that range.
+
+The sampler resamples short grains and aligns their overlaps while keeping
+the original output length. It keeps the source immutable and regenerates
+the processed note from the portable recipe. Up to 48 processed notes
+share a 12 MiB cache. New trims or transpositions require a new render.
+The first trigger takes longer than a cache hit. Formants move with pitch,
+and overlapping grains can change consonants or transients. The output
+time stays tied to the trim. Independent time stretching needs a separate
+control over the grain clock and its own artifact checks.

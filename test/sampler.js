@@ -47,7 +47,7 @@ function testAudio() {
     currentTime: 0,
     createGain: () => ({ ...node(), gain: param() }),
     createBiquadFilter: () => ({ ...node(), frequency: {}, Q: {} }),
-    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createBuffer: (_, length) => ({ length, getChannelData: () => new Float32Array(length) }),
     createBufferSource() {
       const source = { ...node(), playbackRate: {}, start(...args) { this.started = args; }, stop(time) { this.stopped = time; } };
       sources.push(source);
@@ -152,4 +152,68 @@ test("a one-shot keeps a 0.78-second trim across fast steps, with simultaneous h
   voice.scheduleNote(60, .15, .20, .62);
   assert.equal(sources[0].stopped, .15);
   assert.equal(sources[2].stopped, .15 + natural);
+});
+
+test("preserve duration keeps unity exact and shifts tone pitch at unchanged frame length", async () => {
+  const { preservePitch } = await import("../dist/sample-pitch.js");
+  const rate = 24000;
+  const tone = Float32Array.from({ length: rate }, (_, i) => .6 * Math.sin(2 * Math.PI * 440 * i / rate));
+  const original = tone.slice();
+  assert.equal(preservePitch(tone, rate, 1), tone);
+  for (const ratio of [.5, .75, 1.25, 1.5, 2]) {
+    const shifted = preservePitch(tone, rate, ratio);
+    let periods = 0;
+    for (let i = 2401; i < 21600; i++) if (shifted[i - 1] <= 0 && shifted[i] > 0) periods++;
+    assert.ok(Math.abs(periods / .8 - 440 * ratio) < 4);
+    assert.equal(shifted.length, tone.length);
+    assert.ok(shifted.every(frame => Number.isFinite(frame) && Math.abs(frame) <= .601));
+  }
+  assert.deepEqual(tone, original);
+  assert.throws(() => preservePitch(tone, rate, 2.01), /one octave/);
+  assert.throws(() => preservePitch(new Float32Array(rate * 7), rate, 1.1), /6 seconds/);
+});
+
+test("duration-preserving grains retain the onset and all three speech-like events", async () => {
+  const { preservePitch } = await import("../dist/sample-pitch.js");
+  const rate = 24000;
+  const audio = Float32Array.from({ length: 18720 }, (_, i) => {
+    const syllable = Math.floor(i / 6240);
+    const position = i % 6240;
+    if (i === 0) return .7;
+    return position < 3840 ? .3 * Math.sin(i * (.07 + syllable * .03)) * Math.sin(Math.PI * position / 3840) : 0;
+  });
+  const output = preservePitch(audio, rate, 2 ** (7 / 12));
+  assert.equal(output.length, audio.length);
+  assert.equal(output[0], audio[0]);
+  for (const position of [0, 6240, 12480]) {
+    const energy = output.subarray(position + 480, position + 3360).reduce((sum, frame) => sum + frame * frame, 0);
+    assert.ok(energy > 8, `event at ${position}: energy ${energy}`);
+  }
+});
+
+test("the sampler uses the portable preserve-duration recipe through repeated Rack notes", () => {
+  const { audio, node, sources } = testAudio();
+  const recording = { ...sample, data: Float32Array.from({ length: 6400 }, (_, i) => .3 * Math.sin(i / 10)) };
+  const zone = { ...samplerZone(0, 6320), start: 80, oneShot: true, pitchMode: "preserve" };
+  const patch = { version: 2, instrument: "sampler", id: "banana-voice", name: "Banana voice",
+    settings: { ...settings, recordings: [recording], zones: [zone] } };
+  const track = trackFromPatch(patch, 1);
+  track.pattern = "60 . . . 64 . . . 67 . . . 64 . . .";
+  const [restored] = readRack(JSON.stringify(packRack({ ...newRack(), tracks: [track] }))).tracks;
+  const errors = [];
+  const engine = createInstrument(audio, restored, 0, reason => errors.push(reason));
+  const events = parseRackPattern("sampler", restored.pattern);
+  for (const [i, step] of [0, 4, 8, 12].entries()) engine.schedule(events, step, i * .15, .10);
+  assert.deepEqual(sources.map(source => source.playbackRate.value), [1, 1, 1, 1]);
+  for (const source of sources) assert.ok(Math.abs(source.stopped - source.started[0] - .78) < 1e-12);
+  assert.equal(sources[0].started[1], .01);
+  assert.equal(sources[1].started[1], 0);
+  assert.equal(sources[1].buffer, sources[3].buffer);
+  engine.scheduleNote(84, 1, .1, .7, false, false);
+  assert.equal(sources.length, 4);
+  assert.match(errors[0], /one octave/);
+  const gate = createSampler(audio, node(), { ...patch.settings, zones: [{ ...zone, oneShot: undefined }] });
+  gate.scheduleNote(67, 1, .1, .7);
+  assert.ok(Math.abs(sources.at(-1).stopped - 1.26) < 1e-12);
+  assert.deepEqual(restored.native.settings, patch.settings);
 });

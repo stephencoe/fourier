@@ -225,7 +225,10 @@ export function readRack(text: string): RackConfig {
   return { arrangement: typeof value.arrangement === "string" ? value.arrangement : undefined, version: 2, bpm: value.bpm, bars, scoreClock, stage, buildUp, echo, tracks };
 }
 
-export function createRackSession(audio: BaseAudioContext, config: RackConfig, start: number, monitor = 1) {
+type SamplerUnavailable = (track: InstrumentState, reason: string) => void;
+
+export function createRackSession(audio: BaseAudioContext, config: RackConfig, start: number, monitor = 1,
+  samplerUnavailable?: SamplerUnavailable) {
   const bus = audio.createGain();
   bus.gain.value = Math.max(.03, Math.min(12, monitor));
   const ceiling = audio.createWaveShaper();
@@ -246,7 +249,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
   let effectStep: number | undefined;
 
   function createChannel(state: InstrumentState) {
-    const instrument = createInstrument(audio, state, Math.max(start, audio.currentTime));
+    const instrument = createInstrument(audio, state, Math.max(start, audio.currentTime), reason => samplerUnavailable?.(state, reason));
     const gain = audio.createGain();
     gain.gain.value = 0;
     if (state.type === "kick") instrument.output.connect(key);
@@ -384,8 +387,8 @@ export function rackPlaybackStep(step: number, bar?: number) {
   return bar === undefined ? step : bar * 16 + step % 16;
 }
 
-export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true, monitor = 1, loopBar?: number) {
-  const session = createRackSession(audio, config, audio.currentTime, monitor);
+export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true, monitor = 1, loopBar?: number, samplerUnavailable?: SamplerUnavailable) {
+  const session = createRackSession(audio, config, audio.currentTime, monitor, samplerUnavailable);
   const start = audio.currentTime + 0.05;
   let requestedBar = config.scoreClock ? undefined : loopBar;
   let activeBar = requestedBar;

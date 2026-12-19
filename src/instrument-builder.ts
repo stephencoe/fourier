@@ -223,7 +223,7 @@ export function instrumentBuilder(fresh: boolean) {
       bus = audio.createGain();
       bus.gain.value = .3;
       bus.connect(audio.destination);
-      live = createSampler(audio, bus, settings);
+      live = createSampler(audio, bus, settings, tell);
     }
     void audio.resume().catch(() => { stop(); tell("Audio unavailable."); });
     return live;

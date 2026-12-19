@@ -6,7 +6,7 @@ import { emptyScore, pitchName } from "./music-score.js";
 import { bindNativeActions, nativeActions, takeNative } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { createSampler } from "./sampler.js";
-import { readSampler, recordingAsset, recordingBytes, samplerRecording, samplerBytes, samplerCount, samplerSettings, samplerVoices, samplerZone,
+import { readSampler, recordingAsset, recordingBytes, samplerRecording, samplerBytes, samplerCount, samplerRegionSeconds, samplerSettings, samplerVoices, samplerZone,
   zoneSelector, type SamplerRecording, type SamplerZone } from "./sampler-settings.js";
 import { openScore } from "./score-workbench.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
@@ -124,7 +124,7 @@ export function samplerInstrument() {
       bus = audio.createGain();
       bus.gain.value = .3;
       bus.connect(audio.destination);
-      live = createSampler(audio, bus, settings);
+      live = createSampler(audio, bus, settings, tell);
     }
     void audio.resume().catch(() => { stop(); tell("Audio unavailable."); });
     return { audio, live };
@@ -153,7 +153,7 @@ export function samplerInstrument() {
       : recording;
     editor.open({
       name: zone.name ?? recording.name, label: "Sampler voice", sound: recordingAsset(recording),
-      origin: original && recordingAsset(original), settings, zone, pitched: true, trigger: button("context-edit"),
+      origin: original && recordingAsset(original), settings, zone, pitched: true, velocity: velocity(), trigger: button("context-edit"),
       apply(updated) {
         settings = readSampler({ ...settings, zones: settings.zones.map(item => item === zone ? updated : item) });
         show();
@@ -344,8 +344,11 @@ export function samplerInstrument() {
       const played = zoneSelector(current.settings.zones)(note, Math.round(127 * force));
       if (!played) throw Error("The note and velocity do not match a zone.");
       const original = recordingAsset(current.settings.recordings[played.recording]);
-      const audio = new OfflineAudioContext(1, rate * 5, rate);
-      createSampler(audio, audio.destination, current.settings).scheduleNote(note, 0, .7, force);
+      const duration = played.oneShot && played.pitchMode === "preserve"
+        ? samplerRegionSeconds(current.settings.recordings[played.recording], played, note)
+        : 5;
+      const audio = new OfflineAudioContext(1, Math.max(1, Math.ceil(rate * duration)), rate);
+      createSampler(audio, audio.destination, current.settings, reason => { throw Error(reason); }).scheduleNote(note, 0, .7, force);
       const buffer = await audio.startRendering();
       if (!signal.aborted) {
         rememberSound(original);
