@@ -52,3 +52,21 @@ to the same sampler. A sampler recording can also return to Factory for
 pad assignment. Saved sampler patches include the mapped PCM and lineage
 metadata. An ancestor outside the patch can be recovered while it is still
 in the workspace or if it was explicitly saved.
+
+### Ownership in Instruments and Rack
+
+Source recordings and their provenance are immutable. A sampler recipe maps
+a recording to a trigger and root note and specifies trim, gain and tuning.
+Builder pads are identified by their fixed trigger notes inside a kit ID.
+An optional pad display name belongs to that assignment. Older patches
+derive the label from the recording name. Pads that reuse a recording can
+share PCM, and their lineage colour follows the original source.
+
+The Instruments builder retains unsaved kits by kit ID for the current app
+session. Rack lanes edit their own snapshots. Leaving a lane edit retains
+its draft and selection for reopening that lane. Apply replaces the
+selected lane's settings, Cancel discards its draft, and Save as instrument
+copy creates a separate library entry. Instrument and arrangement exports
+still include the audio and accept legacy files. Retained takes continue
+to count toward the sampler cap. Explicit take management and per-step
+expression are outside this iteration.

@@ -642,3 +642,11 @@ within 2.5% and against the shared audition graph within 0.000002 amplitude
 at 48 kHz. A short note and the render bound were also checked. Real-phone
 listening should compare the transient, envelope and release against the
 captured preview and check equal playback pitch on different pads.
+
+## Sampler draft identity (#147)
+
+A trigger note is stable within a builder kit, while a recording index is
+only a lookup into its audio. Moving the display name to the zone allows
+two assignments to share PCM and still read independently in Rack.
+Keeping lane drafts scoped to the live Rack instance also prevents imports
+that reuse track numbers from reviving a draft from a different session.

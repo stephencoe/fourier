@@ -5,11 +5,11 @@ import type { NativePatch } from "./native-patch.js";
 import { $, routeSignal } from "./ui.js";
 
 let pending: NativePatch | undefined;
-let pendingApply: { apply: (patch: NativePatch) => void; route: string; label: string } | undefined;
+let pendingApply: { apply: (patch: NativePatch) => void; route: string; label: string; target?: object } | undefined;
 
 export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => void,
-  route = "Rack", label = "Apply to Rack instance") {
-  pendingApply = apply && { apply, route, label };
+  route = "Rack", label = "Apply to Rack instance", target?: object) {
+  pendingApply = apply && { apply, route, label, target };
   pending = patch.instrument === "sampler" ? { ...patch, settings: copySampler(patch.settings) } : structuredClone(patch);
   location.hash = patch.instrument === "sampler" && patch.settings.builderView ? "InstrumentBuilder" : { synth: "InstrumentSynth", drums: "InstrumentDrums", fm: "InstrumentFM", acid: "InstrumentAcid", physical: "InstrumentPhysical", sampler: "InstrumentSampler", riff: "InstrumentRiff" }[patch.instrument];
 }

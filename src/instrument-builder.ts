@@ -1,12 +1,12 @@
 import { icon, waveformThumbnail } from "./instrument-surface.js";
-import { contextSoundPicker, namedSound, soundColour, soundDisplayName } from "./context-sound-picker.js";
+import { contextSoundPicker, soundColour, soundDisplayName } from "./context-sound-picker.js";
 import { assignSoundToPad, padNotes, starterBeat } from "./builder-settings.js";
 import { openNative, takeNative, takeNativeApply } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { downloadJSON, listPatches, packPatch, savePatch } from "./patch-library.js";
 import { addPatchToRack } from "./rack-ui.js";
 import { createSampler } from "./sampler.js";
-import { performanceViews, readSampler, samplerRecording, samplerSettings, type PerformanceView } from "./sampler-settings.js";
+import { performanceViews, readSampler, samplerSettings, type PerformanceView } from "./sampler-settings.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { $, context, routeSignal } from "./ui.js";
 import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
@@ -18,14 +18,25 @@ const performanceControls = {
   pads: { label: "Pads", glyph: "pads" },
   keyboard: { label: "Keys", glyph: "keys" },
 } as const satisfies Record<PerformanceView, { label: string; glyph: "pads" | "keys" }>;
-let working: Kit | undefined;
-let saved: Kit | undefined;
-let selected: number = padNotes[0];
-let apply: ReturnType<typeof takeNativeApply>;
-let exploration: { route: "Microscope" | "Granular"; sound: string; mode: Mode } | undefined;
+type Apply = ReturnType<typeof takeNativeApply>;
+type Draft = { working: Kit; saved?: Kit; selected: number; mode: Mode; apply?: Apply };
+const libraryDrafts = new Map<string, Draft>();
+const laneDrafts = new WeakMap<object, Draft>();
+let library: Draft | undefined;
+let exploration: { route: "Microscope" | "Granular"; sound: string; draft: Draft } | undefined;
+
+function newDraft(working: Kit, saved?: Kit, apply?: Apply): Draft {
+  return { working, saved, selected: padNotes[0], mode: "play", apply };
+}
+
+function dirty(draft: Draft) {
+  return draft.saved ? draft.working !== draft.saved
+    : !!draft.working.settings.zones.length || draft.working.name !== "Untitled instrument";
+}
 
 export function builderReturn(route: string) {
-  if (exploration?.route !== route || exploration.sound !== workspace()?.sound.id || !working) return;
+  if (exploration?.route !== route || exploration.sound !== workspace()?.sound.id) return;
+  const { working, selected } = exploration.draft;
   const link = document.createElement("a");
   link.href = "#InstrumentBuilder";
   link.textContent = `Return to ${working.name} · Pad ${padNotes.findIndex(note => note === selected) + 1}`;
@@ -38,30 +49,29 @@ function emptyKit(name = "Untitled instrument"): Kit {
 }
 
 export async function capturePadTargets() {
-  const active = apply ? undefined : working;
+  const active = library;
   const kits = (await listPatches()).filter((patch): patch is Kit =>
-    patch.instrument === "sampler" && !!patch.settings.builderView && patch.id !== active?.id);
-  const targets = [...(active ? [active] : []), ...kits];
+    patch.instrument === "sampler" && !!patch.settings.builderView && patch.id !== active?.working.id);
+  const targets = [...(active ? [active.working] : []), ...kits];
   return {
     targets,
     async assign(id: string, note: number, sound: SoundAsset, original: SoundAsset) {
-      const current = id === active?.id ? working : id ? (await listPatches()).find(patch => patch.id === id) : emptyKit("Captured sounds");
+      const current = active && id === active.working.id ? active.working : id ? (await listPatches()).find(patch => patch.id === id) : emptyKit("Captured sounds");
       if (current?.instrument !== "sampler" || !current.settings.builderView || !padNotes.some(pad => pad === note))
         throw Error("That kit or pad is unavailable.");
       const filled = current.settings.zones.find(zone => zone.low === note);
       if (filled && !confirm(`Replace ${current.settings.recordings[filled.recording].name} on Pad ${note - padNotes[0] + 1}?`))
         throw Error("Pad kept. Choose another pad or close the capture.");
       const next = { ...current, settings: assignSoundToPad(current.settings, note, sound, 0, sound.data.length, original) };
-      if (id === active?.id) {
-        working = next;
-        return { name: next.name, open: () => { location.hash = "InstrumentBuilder"; } };
+      if (active && id === active.working.id) {
+        active.working = next;
+        libraryDrafts.set(next.id, active);
+        return { name: next.name, open: () => { library = active; location.hash = "InstrumentBuilder"; } };
       }
       await savePatch(next);
       return {
         name: next.name,
         open() {
-          if (working?.settings.zones.length && working !== saved && working.id !== next.id &&
-              !confirm("Open the saved kit and discard the current kit's unsaved changes?")) return;
           openNative(next);
         },
       };
@@ -72,16 +82,25 @@ export async function capturePadTargets() {
 export function instrumentBuilder(fresh: boolean) {
   if (fresh) history.replaceState(history.state, "", "#InstrumentBuilder");
   const recalled = takeNative("sampler");
-  if (recalled?.instrument === "sampler" || fresh || !working) {
-    const pendingApply = takeNativeApply();
-    saved = recalled?.instrument === "sampler" ? recalled : undefined;
-    working = saved ?? emptyKit();
-    selected = padNotes[0];
-    apply = pendingApply;
+  let draft: Draft;
+  if (recalled?.instrument === "sampler") {
+    const action = takeNativeApply();
+    if (action) {
+      draft = (action.target && laneDrafts.get(action.target)) || newDraft(recalled, recalled);
+      draft.apply = action;
+      if (action.target) laneDrafts.set(action.target, draft);
+    } else {
+      draft = libraryDrafts.get(recalled.id) ?? newDraft(recalled, recalled);
+      library = draft;
+    }
+  } else if (fresh) {
+    draft = library = newDraft(emptyKit());
+  } else {
+    draft = exploration?.draft ?? (library ??= newDraft(emptyKit()));
   }
-  let mode: Mode = !fresh && !recalled ? exploration?.mode ?? "play" : "play";
   exploration = undefined;
-  let kit = working;
+  const apply = draft.apply;
+  let kit = draft.working;
   let busy = false;
   let live: ReturnType<typeof createSampler> | undefined;
   let bus: GainNode | undefined;
@@ -141,10 +160,11 @@ export function instrumentBuilder(fresh: boolean) {
           <button id="builder-inspect">Inspect sound</button><button id="builder-grains">Explore with grains</button>
         </div>
         <div class="row builder-actions">
-          <button id="builder-save">Save instrument</button>
+          <button id="builder-save">${apply ? "Save as instrument copy" : "Save instrument"}</button>
           <button id="builder-revert">Revert changes</button>
           <button id="builder-beat">Make a beat</button>
           <button id="builder-apply-rack" hidden></button>
+          <button id="builder-cancel-rack" ${apply ? "" : "hidden"}>Cancel Rack edit</button>
         </div>
         <details><summary>Instrument file</summary>
           <button id="builder-export">Export instrument with audio</button>
@@ -160,9 +180,8 @@ export function instrumentBuilder(fresh: boolean) {
     live = bus = undefined;
   };
   signal.addEventListener("abort", stop, { once: true });
-  const zone = () => kit.settings.zones.find(item => item.low === selected);
-  const source = () => kit.settings.recordings[zone()!.recording];
-  const padNumber = () => padNotes.findIndex(note => note === selected) + 1;
+  const zone = () => kit.settings.zones.find(item => item.low === draft.selected);
+  const padNumber = () => padNotes.findIndex(note => note === draft.selected) + 1;
   const performance = () => kit.settings.performanceView ?? kit.settings.builderView ?? "pads";
   const performanceButtons = [...element("view").querySelectorAll<HTMLButtonElement>("[data-performance]")];
   function localSound(index: number): SoundAsset {
@@ -176,7 +195,10 @@ export function instrumentBuilder(fresh: boolean) {
     const index = kit.settings.recordings.findIndex(recording => recording.source?.id === sound.originId);
     return index >= 0 ? localSound(index) : findSound(sound.originId);
   }
-  function change(next: Kit) { kit = working = next; }
+  function change(next: Kit) {
+    kit = draft.working = next;
+    if (!apply) libraryDrafts.set(next.id, draft);
+  }
 
   function engine(settings = kit.settings) {
     const audio = context();
@@ -191,8 +213,8 @@ export function instrumentBuilder(fresh: boolean) {
   }
   const panic = bindKeyboard(element("keyboard"), () => +choice("octave").value, signal,
     (token, note) => {
-      if (!busy && mode === "play" && kit.settings.zones.some(zone => zone.low === note)) {
-        selected = note;
+      if (!busy && draft.mode === "play" && kit.settings.zones.some(zone => zone.low === note)) {
+        draft.selected = note;
         engine().noteOn(token, note);
       }
     }, token => live?.noteOff(token), stop);
@@ -200,36 +222,36 @@ export function instrumentBuilder(fresh: boolean) {
   function sync() {
     const hasSound = !!zone();
     const filled = kit.settings.zones.length;
-    const dirty = saved ? kit !== saved : filled > 0 || kit.name !== "Untitled instrument";
+    const modified = dirty(draft);
     const blocked = busy;
     element("title").textContent = kit.name;
     element("count").textContent = `${filled} of ${padNotes.length} sounds`;
-    element("dirty").textContent = dirty ? "Unsaved changes" : saved ? apply ? "Rack lane" : "Saved on this device" : "New instrument";
+    element("dirty").textContent = modified ? "Unsaved changes" : draft.saved ? apply ? "Rack lane" : "Saved on this device" : "New instrument";
     for (const value of ["play", "edit"] as const) {
-      button(value).setAttribute("aria-pressed", String(mode === value));
+      button(value).setAttribute("aria-pressed", String(draft.mode === value));
       button(value).disabled = blocked;
     }
-    const keyboard = performance() === "keyboard" && mode === "play";
-    element("view").hidden = mode !== "play";
+    const keyboard = performance() === "keyboard" && draft.mode === "play";
+    element("view").hidden = draft.mode !== "play";
     for (const control of performanceButtons) {
       control.disabled = blocked;
       control.setAttribute("aria-pressed", String(control.dataset.performance === performance()));
     }
     button("record").disabled = blocked;
-    button("replace").hidden = mode !== "edit" || !hasSound;
+    button("replace").hidden = draft.mode !== "edit" || !hasSound;
     button("replace").disabled = blocked;
     choice("octave").value = String(kit.settings.auditionOctave ?? 4);
     element("octave-label").hidden = element("keyboard").hidden = !keyboard;
     element("pads").hidden = keyboard;
     for (const pad of element("pads").querySelectorAll<HTMLButtonElement>("button")) {
       pad.disabled = blocked;
-      pad.setAttribute("aria-pressed", String(Number(pad.dataset.note) === selected));
+      pad.setAttribute("aria-pressed", String(Number(pad.dataset.note) === draft.selected));
     }
-    element("editing").hidden = mode !== "edit";
+    element("editing").hidden = draft.mode !== "edit";
     element("shaping").hidden = !hasSound;
     element("explore").hidden = !hasSound || blocked;
-    button("save").disabled = !filled || blocked || (!dirty && !apply);
-    button("revert").disabled = !dirty || blocked;
+    button("save").disabled = !filled || blocked || (!modified && !apply);
+    button("revert").disabled = !modified || blocked;
     button("beat").disabled = button("export").disabled = !filled || blocked;
     button("apply-rack").disabled = !filled || blocked;
   }
@@ -252,8 +274,8 @@ export function instrumentBuilder(fresh: boolean) {
       if (!current) name.innerHTML = `${icon("plus")} Add sound`;
       else {
         const sound = localSound(current.recording);
-        pad.dataset.family = soundColour(sound.id);
-        name.textContent = soundDisplayName(sound);
+        pad.dataset.family = soundColour(sound.originId);
+        name.textContent = current.name ?? soundDisplayName(sound);
       }
       pad.append(label, name);
       if (current) {
@@ -270,10 +292,10 @@ export function instrumentBuilder(fresh: boolean) {
       }
       pad.onclick = () => {
         if (busy) return;
-        selected = note;
+        draft.selected = note;
         if (!current) { openPicker(pad); return; }
-        if (mode === "play") engine().noteOn("pad-" + note, note);
-        if (mode === "edit") loadShape();
+        if (draft.mode === "play") engine().noteOn("pad-" + note, note);
+        if (draft.mode === "edit") loadShape();
         sync();
       };
       return pad;
@@ -286,10 +308,10 @@ export function instrumentBuilder(fresh: boolean) {
     $<HTMLFieldSetElement>("builder-shape").disabled = true;
     const current = zone();
     if (!current) return;
-    const recording = source();
+    const recording = kit.settings.recordings[current.recording];
     const sound = localSound(current.recording);
     const original = originFor(sound);
-    field("pad-name").value = soundDisplayName(sound);
+    field("pad-name").value = current.name ?? soundDisplayName(sound);
     element("source").textContent = original ? `Original · ${soundDisplayName(original)} · ${original.provenance}` : `Source · ${soundDisplayName(sound)}`;
     button("original").hidden = !original || original.id === sound.id || original.rate > 48000;
     element("history").replaceChildren(...sound.history.map(text => {
@@ -308,7 +330,7 @@ export function instrumentBuilder(fresh: boolean) {
   function setMode(next: Mode) {
     if (busy) return;
     panic();
-    mode = next;
+    draft.mode = next;
     tell("");
     if (next === "edit") { field("name").value = kit.name; loadShape(); }
     sync();
@@ -334,19 +356,17 @@ export function instrumentBuilder(fresh: boolean) {
   };
   field("pad-name").onchange = () => {
     const current = zone();
-    if (mode !== "edit" || !current) return;
-    const name = field("pad-name").value.trim() || source().name;
-    field("pad-name").value = name;
-    if (name === source().name) return;
-    const recordings = kit.settings.recordings.map((recording, index) =>
-      index === current.recording ? samplerRecording(namedSound(localSound(index), name)) : recording);
-    change({ ...kit, settings: { ...kit.settings, recordings } });
+    if (draft.mode !== "edit" || !current) return;
+    const name = field("pad-name").value.trim() || undefined;
+    if (name === current.name) return;
+    const zones = kit.settings.zones.map(item => item === current ? { ...item, name } : item);
+    change({ ...kit, settings: { ...kit.settings, zones } });
     drawPads();
     sync();
   };
   field("unlock").onchange = () => { $<HTMLFieldSetElement>("builder-shape").disabled = !field("unlock").checked; };
   button("apply-shape").onclick = () => {
-    if (mode !== "edit" || !field("unlock").checked || !zone()) return;
+    if (draft.mode !== "edit" || !field("unlock").checked || !zone()) return;
     const [start, end] = shapeRegion.frames();
     if (["volume", "pitch"].some(key => !field(key).checkValidity() || !Number.isFinite(field(key).valueAsNumber))) {
       tell("Enter volume from 0 to 100 and pitch from −12 to 12.");
@@ -358,7 +378,7 @@ export function instrumentBuilder(fresh: boolean) {
     try {
       change({ ...kit, settings: readSampler({ ...kit.settings, zones }) });
       panic(); loadShape(); drawPads(); sync();
-      engine().noteOn("shape", selected);
+      engine().noteOn("shape", draft.selected);
       tell("Shaping applied to the draft.");
     } catch (error) { tell((error as Error).message); }
   };
@@ -367,7 +387,7 @@ export function instrumentBuilder(fresh: boolean) {
     if (busy) return;
     panic();
     sync();
-    const target = selected;
+    const target = draft.selected;
     const label = `Pad ${padNumber()}`;
     const existing = zone();
     let assigned = false;
@@ -402,21 +422,26 @@ export function instrumentBuilder(fresh: boolean) {
     busy = true; sync();
     const snapshot = kit;
     try {
-      await savePatch(currentPatch());
-      if (!signal.aborted || working === snapshot) saved = snapshot;
-      if (!signal.aborted) tell("Instrument saved on this device.");
+      const patch = currentPatch();
+      await savePatch(apply ? { ...patch, id: crypto.randomUUID() } : patch);
+      if (!apply) {
+        draft.saved = snapshot;
+        if (draft.working === snapshot) libraryDrafts.delete(snapshot.id);
+      }
+      if (!signal.aborted) tell(apply ? "Instrument copy saved on this device." : "Instrument saved on this device.");
     } catch (error) { if (!signal.aborted) tell((error as Error).message); }
     finally { busy = false; if (!signal.aborted) sync(); }
   };
   button("revert").onclick = () => {
     if (busy || !confirm("Revert unsaved changes to this instrument?")) return;
-    change(saved ?? emptyKit());
+    if (!apply) libraryDrafts.delete(kit.id);
+    kit = draft.working = draft.saved ?? { ...emptyKit(), id: kit.id };
     setMode("play"); drawPads(); sync();
     tell("Changes reverted.");
   };
   function explore(route: "Microscope" | "Granular", sound = localSound(zone()!.recording)) {
     if (sound.rate > 48000) { tell("This source exceeds the workspace sample rate."); return; }
-    exploration = { route, sound: sound.id, mode };
+    exploration = { route, sound: sound.id, draft };
     handoff(sound, route, originFor(sound) ?? sound);
   }
   button("original").onclick = () => {
@@ -434,12 +459,17 @@ export function instrumentBuilder(fresh: boolean) {
     const action = apply;
     button("apply-rack").hidden = false;
     button("apply-rack").textContent = action.label;
+    function closeRackEdit() {
+      if (action.target) laneDrafts.delete(action.target);
+      location.hash = action.route;
+    }
+    button("cancel-rack").onclick = closeRackEdit;
     button("apply-rack").onclick = () => {
-      try { action.apply(currentPatch()); location.hash = action.route; }
+      try { action.apply(currentPatch()); closeRackEdit(); }
       catch (error) { tell((error as Error).message); }
     };
   }
   drawPads();
-  if (mode === "edit") { field("name").value = kit.name; loadShape(); }
+  if (draft.mode === "edit") { field("name").value = kit.name; loadShape(); }
   sync();
 }
