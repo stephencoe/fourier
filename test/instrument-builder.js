@@ -77,3 +77,37 @@ test("pads share immutable audio with independent portable display names and sha
   assert.equal(patch.settings.zones[0].tune, undefined);
   assert.equal(rack.tracks[0].native.settings.recordings[0].source.originId, original.id);
 });
+
+test("duplicating and branching a pad history preserves its source, root interval and siblings", async () => {
+  const { zoneFor, duplicateZone, rememberZone, moveZoneHistory, replaceZone } = await import("../dist/sample-history.js");
+  const [first, next, sibling] = padNotes;
+  let settings = assignPad({ ...samplerSettings(), builderView: "pads" }, first, recording, 1, 4, true);
+  const source = { ...settings.zones[0], root: first - 3, name: "Snap", gain: .5, tune: -400 };
+  settings = replaceZone(settings, first, source);
+  settings = duplicateZone(settings, source, next);
+  settings = duplicateZone(settings, source, sibling);
+  const variant = zoneFor(settings, next);
+  assert.equal(next - variant.root, first - source.root);
+  assert.equal(variant.recording, source.recording);
+  assert.equal(settings.recordings.length, 1);
+  assert.equal(variant.oneShot, true);
+  const history = new Map();
+  rememberZone(history, next, undefined, variant);
+  const changed = { ...variant, name: "Click", start: 2, tune: 1200 };
+  rememberZone(history, next, variant, changed);
+  settings = replaceZone(settings, next, changed);
+  settings = moveZoneHistory(history, settings, next, "undo");
+  assert.equal(zoneFor(settings, next), variant);
+  settings = moveZoneHistory(history, settings, next, "redo");
+  assert.equal(zoneFor(settings, next), changed);
+  settings = moveZoneHistory(history, settings, next, "undo");
+  settings = moveZoneHistory(history, settings, next, "undo");
+  assert.equal(zoneFor(settings, next), undefined);
+  assert.equal(zoneFor(settings, first), source);
+  assert.equal(zoneFor(settings, sibling).tune, source.tune);
+  assert.equal(settings.recordings[0].data, original.data);
+  rememberZone(history, next, undefined, { ...variant, name: "Branch" });
+  assert.equal(history.get(next).redo.length, 0);
+  for (let tune = 0; tune < 20; tune++) rememberZone(history, next, variant, { ...variant, tune });
+  assert.equal(history.get(next).undo.length, 12);
+});

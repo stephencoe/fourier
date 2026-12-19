@@ -1,3 +1,4 @@
+import { moveZoneHistory, rememberZone, type SoundHistory } from "./sample-history.js";
 import { contextSoundEditor } from "./context-sound-editor.js";
 import { contextSoundPicker } from "./context-sound-picker.js";
 import { soundAsset } from "./workspace.js";
@@ -16,7 +17,7 @@ import { fmDefault } from "./fm.js";
 import { openNative } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { patternEditor, type PatternView } from "./pattern-editor.js";
-import { downloadJSON, samplePatch, type EditablePatch } from "./patch-library.js";
+import { downloadJSON, samplePatch, savePadVariant, type EditablePatch } from "./patch-library.js";
 import { openPatch } from "./patch-ui.js";
 import { articulation } from "./acid.js";
 import { automationSegment, automationTargets, readLane } from "./rack-automation.js";
@@ -32,6 +33,8 @@ import { recordingAsset, type SamplerRecording } from "./sampler-settings.js";
 function padName(recording: SamplerRecording) {
   return soundDisplayName({ name: recording.name, provenance: recording.source?.provenance ?? "file" });
 }
+
+const samplerHistories = new WeakMap<InstrumentState, SoundHistory>();
 
 let transfer: { source: Reconstruction; buildUp: boolean } | undefined;
 
@@ -630,6 +633,7 @@ export function rackWorkbench() {
         const replacement = trackFromPatch(updated, track.id);
         track.native = replacement.native;
         track.parameters = replacement.parameters;
+        samplerHistories.delete(track);
       }, "Rack", "Apply to Rack instance", track);
     };
     card.querySelector<HTMLButtonElement>("[name=edit-effect]")!.onclick = () => {
@@ -652,10 +656,21 @@ export function rackWorkbench() {
             const target = patch.settings.zones.find(zone => zone.low === note);
             if (!target) return;
             const zones = (draft: typeof target) => patch.settings.zones.map(zone => zone === target ? draft : zone);
+            const history: SoundHistory = samplerHistories.get(track) ?? new Map();
+            samplerHistories.set(track, history);
+            const entries = history.get(note);
+            const historyAction = (direction: "undo" | "redo") => entries?.[direction].length ? () => {
+              track.native = { ...patch, settings: moveZoneHistory(history, patch.settings, note, direction) };
+            } : undefined;
+            const recording = patch.settings.recordings[target.recording];
+            const source = recording.source;
+            const original = !source ? recording : patch.settings.recordings.find(item => item.source?.id === source.originId);
             soundEditor.open({
               name: name(target), label: `Rack lane ${config.tracks.indexOf(track) + 1} · ${patch.name}`,
-              sound: recordingAsset(patch.settings.recordings[target.recording]),
+              sound: recordingAsset(recording), origin: original && recordingAsset(original),
               settings: patch.settings, zone: target, trigger,
+              save(draft) { return savePadVariant(patch.settings, draft, name(draft)); },
+              history: { undo: historyAction("undo"), redo: historyAction("redo") },
               beat: {
                 duration: () => (60 / config.bpm / 4) * .82,
                 preview(draft) {
@@ -664,6 +679,7 @@ export function rackWorkbench() {
                 },
               },
               apply(draft) {
+                rememberZone(history, note, target, draft);
                 track.native = { ...patch, settings: { ...patch.settings, zones: zones(draft) } };
               },
             });

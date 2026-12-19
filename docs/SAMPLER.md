@@ -71,3 +71,18 @@ copy creates a separate library entry. Instrument and arrangement exports
 still include the audio and accept legacy files. Retained takes continue
 to count toward the sampler cap. Explicit take management and per-step
 expression are outside this iteration.
+
+### Build variations from one sound
+
+In Edit mode select a populated pad, choose a destination in Duplicate to,
+and select Duplicate sound. An occupied pad asks for confirmation. The
+duplicate starts with the same heard pitch, trim, gain and name and keeps
+the same recording. Its trigger and root move together to the new pad.
+Each destination can then be shaped or renamed independently.
+
+Undo and redo apply to the selected pad. Rack offers the same actions for
+committed shapes on its own rows. History holds up to 12 edits per sound in
+memory for the app session. Save reusable variant in the sound editor
+stores a separate one-pad instrument with its audio, mapping and available
+original. Source and shaping shows the stored lineage and allows comparison
+with the original when the PCM is available.

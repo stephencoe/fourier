@@ -1,6 +1,6 @@
 import { icon } from "./instrument-surface.js";
 import { createSampler } from "./sampler.js";
-import type { SamplerSettings, SamplerZone } from "./sampler-settings.js";
+import { samplerRecording, samplerSettings, samplerZone, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
 import { context, routeSignal } from "./ui.js";
 import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
 import type { SoundAsset } from "./workspace.js";
@@ -27,6 +27,9 @@ type Target = {
   apply: (zone: SamplerZone) => void;
   trigger: HTMLElement;
   applyLabel?: string;
+  origin?: SoundAsset;
+  save?: (zone: SamplerZone) => Promise<void>;
+  history?: { undo?: () => void; redo?: () => void };
 };
 
 let serial = 0;
@@ -55,10 +58,20 @@ export function contextSoundEditor(host: HTMLElement) {
         <button type="button" data-draft>${icon("play")} Draft</button>
         <label data-beat-label hidden><input type="checkbox" data-beat> Hear draft in beat</label>
       </div>
+      <details data-source>
+        <summary>Source and shaping</summary>
+        <p data-source-name></p><ol data-lineage></ol>
+        <p data-shaping></p>
+        <button type="button" data-original>${icon("play")} Original source</button>
+      </details>
       <p data-status role="status"></p>
     </div>
     <div class="sound-picker-footer">
       <button type="button" data-reset>Reset draft</button>
+      <button type="button" data-unshape hidden>Reset shaping</button>
+      <button type="button" data-undo hidden>Undo sound edit</button>
+      <button type="button" data-redo hidden>Redo sound edit</button>
+      <button type="button" data-save hidden>Save reusable variant</button>
       <button type="button" data-apply></button>
     </div>`;
   host.append(dialog);
@@ -89,7 +102,11 @@ export function contextSoundEditor(host: HTMLElement) {
     if (!target || loading) return;
     stop();
     try {
-      target.beat?.preview(beat.checked ? draft() : undefined);
+      const shaped = draft();
+      const { start, end, tune = 0, gain = 1 } = shaped;
+      field("shaping").textContent =
+        `Trim ${(start / target.sound.rate).toFixed(3)}–${(end / target.sound.rate).toFixed(3)} s · ${tune / 100} semitones · ${Math.round(gain * 100)}% gain`;
+      target.beat?.preview(beat.checked ? shaped : undefined);
       field("status").textContent = "";
     } catch (error) {
       target.beat?.preview();
@@ -116,22 +133,26 @@ export function contextSoundEditor(host: HTMLElement) {
     if (restore) previous?.trigger.focus({ preventScroll: true });
   }
 
-  function audition(before: boolean) {
+  function audition(which: "before" | "draft" | "original") {
     if (!target) return;
     stop();
     try {
-      const zone = before ? target.zone : draft();
+      const original = which === "original" ? target.origin : undefined;
+      const zone = original
+        ? { ...samplerZone(0, original.data.length), oneShot: true as const }
+        : which === "before" ? target.zone : draft();
+      const settings = original ? { ...samplerSettings(), recordings: [samplerRecording(original)] } : target.settings;
       const audio = context();
       bus = audio.createGain();
       bus.gain.value = .24;
       bus.connect(audio.destination);
-      const voice = sampler = createSampler(audio, bus, { ...target.settings, zones: [zone] });
+      const voice = sampler = createSampler(audio, bus, { ...settings, zones: [zone] });
       const duration = target.beat?.duration() ?? .45;
       voice.scheduleNote(zone.low, audio.currentTime + .02, duration, target.beat ? .62 : .7);
-      timer = window.setTimeout(stop, Math.ceil((duration + target.settings.envelope.release + .1) * 1000) +
-        (zone.oneShot ? Math.ceil(1000 * (zone.end - zone.start) / target.sound.rate /
+      timer = window.setTimeout(stop, Math.ceil((duration + settings.envelope.release + .1) * 1000) +
+        (zone.oneShot ? Math.ceil(1000 * (zone.end - zone.start) / settings.recordings[zone.recording].rate /
           2 ** ((zone.low - zone.root + (zone.tune ?? 0) / 100) / 12)) : 0));
-      field("status").textContent = before ? "Playing before edit." : "Playing draft.";
+      field("status").textContent = { before: "Playing before edit.", draft: "Playing draft.", original: "Playing original source." }[which];
       void audio.resume().catch(() => {
         if (sampler === voice) { stop(); field("status").textContent = "Audio unavailable."; }
       });
@@ -139,9 +160,35 @@ export function contextSoundEditor(host: HTMLElement) {
   }
 
   pitch.oninput = gain.oninput = beat.onchange = updateBeat;
-  field("before").onclick = () => audition(true);
-  field("draft").onclick = () => audition(false);
+  field("before").onclick = () => audition("before");
+  field("draft").onclick = () => audition("draft");
+  field("original").onclick = () => audition("original");
   field("reset").onclick = reset;
+  field("unshape").onclick = () => {
+    if (!target) return;
+    loading = true;
+    pitch.value = "0";
+    gain.value = "100";
+    region.setSeconds(0, target.sound.duration);
+    loading = false;
+    updateBeat();
+  };
+  for (const direction of ["undo", "redo"] as const) field(direction).onclick = () => {
+    target?.history?.[direction]?.();
+    close();
+  };
+  field<HTMLButtonElement>("save").onclick = async () => {
+    const current = target;
+    if (!current?.save) return;
+    const save = field<HTMLButtonElement>("save");
+    save.disabled = true;
+    try {
+      await current.save(draft());
+      if (target === current) field("status").textContent = "Variant saved to Instruments.";
+    } catch (error) {
+      if (target === current) field("status").textContent = (error as Error).message;
+    } finally { save.disabled = false; }
+  };
   field("cancel").onclick = () => close();
   dialog.oncancel = event => { event.preventDefault(); close(); };
   field("apply").onclick = () => {
@@ -161,6 +208,18 @@ export function contextSoundEditor(host: HTMLElement) {
       field("apply").textContent = next.applyLabel ?? "Apply to sound";
       field("beat-label").hidden = !next.beat;
       beat.checked = !!next.beat;
+      field("source").hidden = !next.save && !next.origin;
+      field<HTMLDetailsElement>("source").open = false;
+      field("source-name").textContent = next.origin ? next.origin.name : `${next.sound.name} · Original audio unavailable`;
+      field("original").hidden = !next.origin;
+      field("lineage").replaceChildren(...next.sound.history.map(step => {
+        const item = document.createElement("li");
+        item.textContent = step;
+        return item;
+      }));
+      field("save").hidden = field("unshape").hidden = !next.save;
+      field("undo").hidden = !next.history?.undo;
+      field("redo").hidden = !next.history?.redo;
       loading = true;
       dialog.showModal();
       region.load(next.sound);
