@@ -1,9 +1,9 @@
 import { icon, waveformThumbnail } from "./instrument-surface.js";
 import { contextSoundPicker, namedSound, soundColour, soundDisplayName } from "./context-sound-picker.js";
-import { assignPad, padNotes, starterBeat } from "./builder-settings.js";
-import { takeNative, takeNativeApply } from "./native-patch-ui.js";
+import { assignSoundToPad, padNotes, starterBeat } from "./builder-settings.js";
+import { openNative, takeNative, takeNativeApply } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
-import { downloadJSON, packPatch, savePatch } from "./patch-library.js";
+import { downloadJSON, listPatches, packPatch, savePatch } from "./patch-library.js";
 import { addPatchToRack } from "./rack-ui.js";
 import { createSampler } from "./sampler.js";
 import { performanceViews, readSampler, samplerRecording, samplerSettings, type PerformanceView } from "./sampler-settings.js";
@@ -32,9 +32,41 @@ export function builderReturn(route: string) {
   return link;
 }
 
-function emptyKit(): Kit {
-  return { version: 2, instrument: "sampler", name: "Untitled instrument", id: crypto.randomUUID(),
+function emptyKit(name = "Untitled instrument"): Kit {
+  return { version: 2, instrument: "sampler", name, id: crypto.randomUUID(),
     settings: { ...samplerSettings(), auditionOctave: 4, builderView: "pads" } };
+}
+
+export async function capturePadTargets() {
+  const active = apply ? undefined : working;
+  const kits = (await listPatches()).filter((patch): patch is Kit =>
+    patch.instrument === "sampler" && !!patch.settings.builderView && patch.id !== active?.id);
+  const targets = [...(active ? [active] : []), ...kits];
+  return {
+    targets,
+    async assign(id: string, note: number, sound: SoundAsset, original: SoundAsset) {
+      const current = id === active?.id ? working : id ? (await listPatches()).find(patch => patch.id === id) : emptyKit("Captured sounds");
+      if (current?.instrument !== "sampler" || !current.settings.builderView || !padNotes.some(pad => pad === note))
+        throw Error("That kit or pad is unavailable.");
+      const filled = current.settings.zones.find(zone => zone.low === note);
+      if (filled && !confirm(`Replace ${current.settings.recordings[filled.recording].name} on Pad ${note - padNotes[0] + 1}?`))
+        throw Error("Pad kept. Choose another pad or close the capture.");
+      const next = { ...current, settings: assignSoundToPad(current.settings, note, sound, 0, sound.data.length, original) };
+      if (id === active?.id) {
+        working = next;
+        return { name: next.name, open: () => { location.hash = "InstrumentBuilder"; } };
+      }
+      await savePatch(next);
+      return {
+        name: next.name,
+        open() {
+          if (working?.settings.zones.length && working !== saved && working.id !== next.id &&
+              !confirm("Open the saved kit and discard the current kit's unsaved changes?")) return;
+          openNative(next);
+        },
+      };
+    },
+  };
 }
 
 export function instrumentBuilder(fresh: boolean) {
@@ -99,6 +131,9 @@ export function instrumentBuilder(fresh: boolean) {
               ${waveformRegionMarkup("shape-")}
               <button id="builder-apply-shape">Apply shaping</button>
             </fieldset>
+            <details><summary>Source</summary><p id="builder-source"></p><ol id="builder-history"></ol>
+              <button id="builder-original" hidden>Inspect original</button>
+            </details>
             <details><summary>Pitch and mapping</summary><p id="builder-mapping"></p></details>
           </div>
         </div>
@@ -135,6 +170,11 @@ export function instrumentBuilder(fresh: boolean) {
     const id = `fourier/kit/${kit.id.slice(0, 100)}/${index}`;
     return { name, rate, data, channels: 1, duration: data.length / rate,
       ...(source ?? { id, originId: id, provenance: "file", history: [] }) };
+  }
+  function originFor(sound: SoundAsset) {
+    if (sound.id === sound.originId) return sound;
+    const index = kit.settings.recordings.findIndex(recording => recording.source?.id === sound.originId);
+    return index >= 0 ? localSound(index) : findSound(sound.originId);
   }
   function change(next: Kit) { kit = working = next; }
 
@@ -247,7 +287,16 @@ export function instrumentBuilder(fresh: boolean) {
     const current = zone();
     if (!current) return;
     const recording = source();
-    field("pad-name").value = soundDisplayName(localSound(current.recording));
+    const sound = localSound(current.recording);
+    const original = originFor(sound);
+    field("pad-name").value = soundDisplayName(sound);
+    element("source").textContent = original ? `Original · ${soundDisplayName(original)} · ${original.provenance}` : `Source · ${soundDisplayName(sound)}`;
+    button("original").hidden = !original || original.id === sound.id || original.rate > 48000;
+    element("history").replaceChildren(...sound.history.map(text => {
+      const step = document.createElement("li");
+      step.textContent = text;
+      return step;
+    }));
     element("mapping").textContent =
       `Original pitch reference: note ${current.root}. Trigger note: ${current.low}. Keyboard octave changes which notes the keys play.`;
     field("volume").value = String(Math.round((current.gain ?? 1) * 100));
@@ -328,7 +377,7 @@ export function instrumentBuilder(fresh: boolean) {
       sounds: kit.settings.recordings.map((_, index) => localSound(index)),
       recordingName: `Recording ${padNumber()}`,
       choose({ sound, original }, start, end) {
-        const settings = assignPad(kit.settings, target, samplerRecording(sound), start, end);
+        const settings = assignSoundToPad(kit.settings, target, sound, start, end, original ?? originFor(sound));
         if (original) rememberSound(original);
         if (sound.rate <= 48000) rememberSound(sound);
         change({ ...kit, settings });
@@ -365,12 +414,15 @@ export function instrumentBuilder(fresh: boolean) {
     setMode("play"); drawPads(); sync();
     tell("Changes reverted.");
   };
-  function explore(route: "Microscope" | "Granular") {
-    const sound = localSound(zone()!.recording);
+  function explore(route: "Microscope" | "Granular", sound = localSound(zone()!.recording)) {
     if (sound.rate > 48000) { tell("This source exceeds the workspace sample rate."); return; }
     exploration = { route, sound: sound.id, mode };
-    handoff(sound, route, findSound(sound.originId) ?? sound);
+    handoff(sound, route, originFor(sound) ?? sound);
   }
+  button("original").onclick = () => {
+    const original = originFor(localSound(zone()!.recording));
+    if (original) explore("Microscope", original);
+  };
   button("inspect").onclick = () => explore("Microscope");
   button("grains").onclick = () => explore("Granular");
   button("beat").onclick = () => {

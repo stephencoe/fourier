@@ -1,4 +1,5 @@
-import { sampleEnvelope, sampleFilters, type SampleShape } from "./sample-shape.js";
+import type { SampleShape } from "./sample-shape.js";
+import { startSampleVoice, stopSampleVoice, sampleMonitorLevel } from "./sample-voice.js";
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 export const value = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
@@ -78,16 +79,14 @@ export function player(
   data: () => Float32Array,
   rate: () => number,
   loop = false,
-  { controls = true, level = 0.12, statusElement, shape }: { shape?: () => SampleShape | undefined; controls?: boolean; level?: number; statusElement?: HTMLElement } = {},
+  { controls = true, level = sampleMonitorLevel, statusElement, shape }: { shape?: () => SampleShape | undefined; controls?: boolean; level?: number; statusElement?: HTMLElement } = {},
 ) {
   const status = statusElement ?? (controls ? $("status") : document.createElement("span"));
   let current: AudioBufferSourceNode | undefined, volume: GainNode;
   function stop() {
     if (!current) return;
     const t = ctx.currentTime;
-    volume.gain.cancelScheduledValues(t);
-    volume.gain.setTargetAtTime(0, t, 0.005);
-    current.stop(t + 0.03);
+    stopSampleVoice(current, volume, t);
     current = undefined;
     noteRelease = undefined;
     status.textContent = "Stopped";
@@ -99,59 +98,12 @@ export function player(
     try {
       const ac = context();
       const resumed = ac.resume();
-      const samples = preview ?? data(),
-        buf = ac.createBuffer(1, samples.length, rate());
-      buf.getChannelData(0).set(samples);
-      const source = ac.createBufferSource();
-      source.buffer = buf;
-      source.playbackRate.value = speed;
-      source.loop = loop && !preview;
-      volume = ac.createGain();
-      volume.gain.value = 0;
-      const t = ac.currentTime,
-        duration = (buf.duration - offset) / speed,
-        fade = Math.min(0.02, duration / 3);
-      const articulation = shape?.();
-      volume.gain.linearRampToValueAtTime(level, t + fade);
-      if (!source.loop) {
-        volume.gain.setValueAtTime(level, t + duration - fade);
-        volume.gain.linearRampToValueAtTime(0, t + duration);
-      }
-      const gain = volume;
-      const filter = articulation && ac.createBiquadFilter();
-      const ceiling = articulation && ac.createWaveShaper();
-      if (filter && articulation) {
-        filter.type = sampleFilters[articulation.mode];
-        filter.frequency.value = articulation.cutoff;
-        filter.Q.value = articulation.resonance;
-        const release = Math.min(articulation.release, duration / 3);
-        gain.gain.cancelScheduledValues(t);
-        sampleEnvelope(gain.gain, { ...articulation, release }, t, duration - release, level * .65);
-        source.connect(filter).connect(gain);
-        const gate = duration - release;
-        noteRelease = () => {
-          const now = ac.currentTime;
-          if (current !== source || now >= t + gate) return;
-          const elapsed = Math.max(0, now - t);
-          const { attack, decay, sustain } = articulation;
-          const atRelease = elapsed < attack ? elapsed / attack :
-            1 - (1 - sustain) * Math.min(1, (elapsed - attack) / decay);
-          gain.gain.cancelScheduledValues(now);
-          gain.gain.setValueAtTime(level * .65 * atRelease, now);
-          const end = Math.min(t + duration, now + articulation.release);
-          gain.gain.linearRampToValueAtTime(0, end);
-          source.stop(end);
-        };
-      } else source.connect(gain);
-      if (ceiling) {
-        ceiling.curve = Float32Array.from({ length: 257 }, (_, i) => Math.min(.14, Math.max(-.14, i / 128 - 1)));
-        gain.connect(ceiling).connect(ac.destination);
-      } else gain.connect(ac.destination);
+      const voice = startSampleVoice(ac, preview ?? data(), rate(), { speed, offset, level, loop: loop && !preview, shape: shape?.() });
+      const { source } = voice;
+      volume = voice.gain;
+      noteRelease = voice.release && (() => voice.release!(ac.currentTime));
       source.onended = () => {
-        source.disconnect();
-        gain.disconnect();
-        filter?.disconnect();
-        ceiling?.disconnect();
+        voice.disconnect();
         if (current === source) {
           current = undefined;
           noteRelease = undefined;
@@ -159,7 +111,6 @@ export function player(
         }
       };
       started = ac.currentTime - offset;
-      source.start(0, offset);
       current = source;
       void resumed.catch(() => {
         if (current !== source) return;
@@ -167,6 +118,7 @@ export function player(
         status.textContent = "Audio unavailable";
       });
       status.textContent = "Playing";
+      return { started: resumed, time: voice.time, now: () => ac.currentTime };
     } catch {
       status.textContent = "Unable to play this sound";
     }

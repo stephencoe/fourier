@@ -33,6 +33,7 @@ export interface SamplerZone {
   loop?: { start: number; end: number };
   cycle: number;
   tune?: number;
+  oneShot?: true;
   gain?: number;
 }
 
@@ -129,6 +130,10 @@ export function readSampler(value: unknown): SamplerSettings {
       ...(z.tune !== undefined && { tune: number(z.tune, -1200, 1200) }),
       ...(z.gain !== undefined && { gain: number(z.gain, 0, 4) }),
     };
+    if (z.oneShot !== undefined) {
+      if (z.oneShot !== true || z.loop !== undefined) throw Error("Invalid one-shot mapping.");
+      zone.oneShot = true;
+    }
     if (z.loop !== undefined) {
       const loop = record(z.loop);
       const first = integer(loop.start, start, end - 2);

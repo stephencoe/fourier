@@ -162,5 +162,5 @@ export function soundSelector(initial: SoundAsset, change: (sound: SoundAsset) =
   };
   load(initial, "", false);
   void storage(async () => {});
-  return { load, stop: audio.stop };
+  return { load, stop: audio.stop, refresh: () => storage(async () => {}) };
 }

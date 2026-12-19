@@ -1,14 +1,27 @@
-import { readSampler, samplerZone, type SamplerRecording, type SamplerSettings } from "./sampler-settings.js";
+import { captureHistory } from "./note-capture.js";
+import type { SoundAsset } from "./workspace.js";
+import { readSampler, samplerRecording, samplerZone, type SamplerRecording, type SamplerSettings } from "./sampler-settings.js";
 
 export const padNotes = [60, 61, 62, 63, 64, 65, 66, 67] as const;
 
-export function assignPad(settings: SamplerSettings, note: number, recording: SamplerRecording, start: number, end: number) {
+export function assignPad(settings: SamplerSettings, note: number, recording: SamplerRecording, start: number, end: number, oneShot = false, original?: SamplerRecording) {
   const existing = settings.zones.find(zone => zone.low === note);
   const index = settings.recordings.length;
   const recordings = [...settings.recordings, recording];
-  const zone = { ...samplerZone(index, end, note), low: note, high: note, start };
+  if (original && !recordings.some(item => item.source?.id === original.source?.id)) recordings.push(original);
+  const zone = { ...samplerZone(index, end, note), low: note, high: note, start, ...(oneShot && { oneShot: true as const }) };
   const zones = existing ? settings.zones.map(item => item === existing ? zone : item) : [...settings.zones, zone];
   return readSampler({ ...settings, recordings, zones });
+}
+
+export function assignSoundToPad(settings: SamplerSettings, note: number, sound: SoundAsset, start: number, end: number, original?: SoundAsset) {
+  const captured = captureHistory(sound.history);
+  const source = captured && sound.originId !== sound.id ? original : undefined;
+  if (captured && sound.originId !== sound.id && source?.id !== sound.originId &&
+      !settings.recordings.some(item => item.source?.id === sound.originId))
+    throw Error("The original recording is unavailable. Reopen the captured sound from the library.");
+  return assignPad(settings, note, samplerRecording(sound), start, end, captured,
+    source?.id === sound.originId ? samplerRecording(source) : undefined);
 }
 
 export function starterBeat(settings: SamplerSettings) {
