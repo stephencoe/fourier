@@ -2,7 +2,7 @@ import { duplicateZone, moveZoneHistory, rememberZone, zoneFor, type SoundHistor
 import { contextSoundEditor, shapeZone } from "./context-sound-editor.js";
 import { icon, waveformThumbnail } from "./instrument-surface.js";
 import { contextSoundPicker, soundColour, soundDisplayName } from "./context-sound-picker.js";
-import { assignSoundToPad, keyboardAuditionSettings, padNotes, starterBeat } from "./builder-settings.js";
+import { assignSoundToPad, keyboardAuditionSettings, padNotes, pitchedPadSettings, starterBeat } from "./builder-settings.js";
 import { openNative, takeNative, takeNativeApply } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { downloadJSON, listPatches, packPatch, savePadVariant, savePatch } from "./patch-library.js";
@@ -354,6 +354,13 @@ export function instrumentBuilder(fresh: boolean) {
           editor.open({
             name: target.name ?? soundDisplayName(sound), label: `${kit.name} · Pad ${index + 1}`,
             sound, settings: kit.settings, zone: target, trigger: edit, origin: originFor(sound),
+            makePitched: apply ? undefined : (updated, reference) => {
+              openNative({
+                version: 2, instrument: "sampler", id: crypto.randomUUID(),
+                name: `${updated.name ?? soundDisplayName(sound)} voice`.slice(0, 80),
+                settings: pitchedPadSettings(kit.settings, updated, reference),
+              }, undefined, "InstrumentBuilder");
+            },
             save(updated) { return savePadVariant(kit.settings, updated, updated.name ?? soundDisplayName(sound)); },
             apply(updated) {
               rememberZone(draft.history, note, target, updated);

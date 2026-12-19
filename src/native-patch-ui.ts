@@ -11,7 +11,8 @@ export function openNative(patch: NativePatch, apply?: (patch: NativePatch) => v
   route = "Rack", label = "Apply to Rack instance", target?: object) {
   pendingApply = apply && { apply, route, label, target };
   pending = patch.instrument === "sampler" ? { ...patch, settings: copySampler(patch.settings) } : structuredClone(patch);
-  location.hash = patch.instrument === "sampler" && patch.settings.builderView ? "InstrumentBuilder" : { synth: "InstrumentSynth", drums: "InstrumentDrums", fm: "InstrumentFM", acid: "InstrumentAcid", physical: "InstrumentPhysical", sampler: "InstrumentSampler", riff: "InstrumentRiff" }[patch.instrument];
+  location.hash = !apply && route === "InstrumentBuilder" ? "InstrumentSampler/from-kit"
+    : patch.instrument === "sampler" && patch.settings.builderView ? "InstrumentBuilder" : { synth: "InstrumentSynth", drums: "InstrumentDrums", fm: "InstrumentFM", acid: "InstrumentAcid", physical: "InstrumentPhysical", sampler: "InstrumentSampler", riff: "InstrumentRiff" }[patch.instrument];
 }
 export function takeNative(type: NativePatch["instrument"]) {
   const result = pending?.instrument === type ? pending : undefined;

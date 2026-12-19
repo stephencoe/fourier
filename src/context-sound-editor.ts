@@ -1,7 +1,8 @@
+import { pitchName } from "./music-score.js";
 import { icon } from "./instrument-surface.js";
 import { createSampler } from "./sampler.js";
-import { samplerRecording, samplerSettings, samplerZone, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
-import { context, routeSignal } from "./ui.js";
+import { samplerPitchRatio, samplerRecording, samplerSettings, samplerZone, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
+import { context, routeSignal, slider as sliderMarkup } from "./ui.js";
 import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
 import type { SoundAsset } from "./workspace.js";
 
@@ -30,6 +31,8 @@ type Target = {
   apply: (zone: SamplerZone) => void;
   trigger: HTMLElement;
   applyLabel?: string;
+  pitched?: boolean;
+  makePitched?: (zone: SamplerZone, reference: number) => void;
   origin?: SoundAsset;
   save?: (zone: SamplerZone) => Promise<void>;
   history?: { undo?: () => void; redo?: () => void };
@@ -52,13 +55,20 @@ export function contextSoundEditor(host: HTMLElement) {
       <p data-target></p>
       ${waveformRegionMarkup(prefix)}
       <div class="row">
-        <label>Pitch (semitones) <input data-pitch type="number" min="-12" max="12" step="any" required></label>
+        ${sliderMarkup(prefix + "pitch-slider", "Pitch", -12, 12, 0).replace("<input ", "<input data-pitch-slider ")}
+        <label>Semitones <input data-pitch type="number" min="-12" max="12" step="any" required></label>
         <label>Gain (%) <input data-gain type="number" min="0" max="400" step="any" required></label>
       </div>
-      <div class="row" role="group" aria-label="Octave shortcuts">
+      <div class="row" role="group" aria-label="Pitch steps">
+        <button type="button" data-semitone-down>−1 semitone</button>
+        <button type="button" data-semitone-up>+1 semitone</button>
+      </div>
+      <details><summary>Octave shortcuts</summary><div class="row">
         <button type="button" data-octave-down>−1 octave</button>
         <button type="button" data-octave-up>+1 octave</button>
-      </div>
+      </div></details>
+      <label data-root-label hidden>Reference note <select data-root></select></label>
+      <p data-pitch-result></p>
       <label>Playback <select data-playback><option value="one-shot">One-shot · play full trim</option><option value="gate">Gate · follow note length</option></select></label>
       <p data-playback-help></p>
       <div class="row">
@@ -72,6 +82,10 @@ export function contextSoundEditor(host: HTMLElement) {
         <p data-shaping></p>
         <button type="button" data-original>${icon("play")} Original source</button>
       </details>
+        <div class="row" data-make-controls hidden>
+          <label>Place current pad pitch on <select data-make-root></select></label>
+          <button type="button" data-make-pitched>Make pitched instrument</button>
+        </div>
       <p data-status role="status"></p>
     </div>
     <div class="sound-picker-footer">
@@ -85,6 +99,13 @@ export function contextSoundEditor(host: HTMLElement) {
   host.append(dialog);
   const field = <T extends HTMLElement = HTMLElement>(name: string) => dialog.querySelector<T>(`[data-${name}]`)!;
   const pitch = field<HTMLInputElement>("pitch");
+  const slider = field<HTMLInputElement>("pitch-slider");
+  const root = field<HTMLSelectElement>("root");
+  const makeRoot = field<HTMLSelectElement>("make-root");
+  for (let note = 0; note <= 127; note++) {
+    root.add(new Option(`${pitchName(note)} · MIDI ${note}`, String(note)));
+    if (note >= 24 && note <= 84) makeRoot.add(new Option(pitchName(note), String(note)));
+  }
   const gain = field<HTMLInputElement>("gain");
   const beat = field<HTMLInputElement>("beat");
   let target: Target | undefined;
@@ -102,7 +123,8 @@ export function contextSoundEditor(host: HTMLElement) {
 
   function draft() {
     const [start, end] = region.frames();
-    return shapeZone(target!.zone, { start, end, tune: pitch.valueAsNumber * 100, gain: gain.valueAsNumber / 100, oneShot: playback.value === "one-shot" }, target!.sound.data.length);
+    const zone = target!.pitched ? { ...target!.zone, root: Number(root.value) } : target!.zone;
+    return shapeZone(zone, { start, end, tune: pitch.valueAsNumber * 100, gain: gain.valueAsNumber / 100, oneShot: playback.value === "one-shot" }, target!.sound.data.length);
   }
 
   function updateBeat() {
@@ -110,7 +132,13 @@ export function contextSoundEditor(host: HTMLElement) {
     stop();
     try {
       const shaped = draft();
+      slider.value = pitch.value;
+      dialog.querySelector<HTMLOutputElement>(`#${slider.id}Out`)!.value = pitch.value;
       const { start, end, tune = 0, gain = 1 } = shaped;
+      const note = previewNote(shaped, target);
+      const ratio = samplerPitchRatio(shaped, note);
+      const seconds = (end - start) / target.sound.rate / ratio;
+      field("pitch-result").textContent = `${target.pitched ? pitchName(note) : pitchName(shaped.low) + " trigger (C4 in Keys)"} · ${ratio.toFixed(3)}× · ${seconds.toFixed(3)} s at full length`;
       field("shaping").textContent =
         `Trim ${(start / target.sound.rate).toFixed(3)}–${(end / target.sound.rate).toFixed(3)} s · ${tune / 100} semitones · ${Math.round(gain * 100)}% gain`;
       field("playback-help").textContent = shaped.oneShot
@@ -129,6 +157,7 @@ export function contextSoundEditor(host: HTMLElement) {
     loading = true;
     region.setSeconds(target.zone.start / target.sound.rate, target.zone.end / target.sound.rate);
     pitch.value = String((target.zone.tune ?? 0) / 100);
+    root.value = String(target.zone.root);
     gain.value = String((target.zone.gain ?? 1) * 100);
     playback.value = target.zone.oneShot ? "one-shot" : "gate";
     playback.options[0].disabled = !!target.zone.loop;
@@ -143,6 +172,10 @@ export function contextSoundEditor(host: HTMLElement) {
     previous?.beat?.preview();
     if (dialog.open) dialog.close();
     if (restore) previous?.trigger.focus({ preventScroll: true });
+  }
+
+  function previewNote(zone: SamplerZone, soundTarget: Target) {
+    return soundTarget.pitched ? Math.max(zone.low, Math.min(zone.high, zone.root)) : zone.low;
   }
 
   function audition(which: "before" | "draft" | "original", soundTarget = target) {
@@ -160,7 +193,7 @@ export function contextSoundEditor(host: HTMLElement) {
       bus.connect(audio.destination);
       const voice = sampler = createSampler(audio, bus, { ...settings, zones: [zone] });
       const duration = soundTarget.beat?.duration() ?? .45;
-      voice.scheduleNote(zone.low, audio.currentTime + .02, duration, soundTarget.beat ? .62 : .7, () => {
+      voice.scheduleNote(original ? zone.root : previewNote(zone, soundTarget), audio.currentTime + .02, duration, soundTarget.beat ? .62 : .7, () => {
         if (sampler === voice) stop();
       });
       field("status").textContent = { before: "Playing before edit.", draft: "Playing draft.", original: "Playing original source." }[which];
@@ -170,8 +203,9 @@ export function contextSoundEditor(host: HTMLElement) {
     } catch (error) { field("status").textContent = (error as Error).message; }
   }
 
-  pitch.oninput = gain.oninput = beat.onchange = playback.onchange = updateBeat;
-  for (const [key, offset] of [["octave-down", -12], ["octave-up", 12]] as const) {
+  pitch.oninput = gain.oninput = beat.onchange = playback.onchange = root.onchange = updateBeat;
+  slider.oninput = () => { pitch.value = slider.value; updateBeat(); };
+  for (const [key, offset] of [["octave-down", -12], ["octave-up", 12], ["semitone-down", -1], ["semitone-up", 1]] as const) {
     field(key).onclick = () => {
       pitch.value = String(Math.max(-12, Math.min(12, (pitch.valueAsNumber || 0) + offset)));
       updateBeat();
@@ -206,6 +240,11 @@ export function contextSoundEditor(host: HTMLElement) {
       if (target === current) field("status").textContent = (error as Error).message;
     } finally { save.disabled = false; }
   };
+  field("make-pitched").onclick = () => {
+    if (!target?.makePitched) return;
+    try { target.makePitched(draft(), Number(makeRoot.value)); close(false); }
+    catch (error) { field("status").textContent = (error as Error).message; }
+  };
   field("cancel").onclick = () => close();
   dialog.oncancel = event => { event.preventDefault(); close(); };
   field("apply").onclick = () => {
@@ -227,7 +266,10 @@ export function contextSoundEditor(host: HTMLElement) {
       field("apply").textContent = next.applyLabel ?? "Apply to sound";
       field("beat-label").hidden = !next.beat;
       beat.checked = !!next.beat;
-      field("source").hidden = !next.save && !next.origin;
+      field("root-label").hidden = !next.pitched;
+      field("make-controls").hidden = !next.makePitched;
+      makeRoot.value = "60";
+      field("source").hidden = !next.save && !next.origin && !next.makePitched;
       field<HTMLDetailsElement>("source").open = false;
       field("source-name").textContent = next.origin ? next.origin.name : `${next.sound.name} · Original audio unavailable`;
       field("original").hidden = !next.origin;

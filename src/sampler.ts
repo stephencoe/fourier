@@ -1,4 +1,4 @@
-import { zoneSelector, type SamplerRecording, type SamplerSettings } from "./sampler-settings.js";
+import { samplerPitchRatio, zoneSelector, type SamplerRecording, type SamplerSettings } from "./sampler-settings.js";
 
 const buffers = new WeakMap<SamplerRecording, AudioBuffer>();
 function bufferFor(audio: BaseAudioContext, recording: SamplerRecording) {
@@ -47,7 +47,7 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     const recording = settings.recordings[zone.recording];
     const source = audio.createBufferSource();
     source.buffer = bufferFor(audio, recording);
-    const speed = 2 ** ((note - zone.root + (zone.tune ?? 0) / 100) / 12);
+    const speed = samplerPitchRatio(zone, note);
     source.playbackRate.value = speed;
     if (zone.loop) {
       source.loop = true;

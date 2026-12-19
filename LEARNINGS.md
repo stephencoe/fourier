@@ -689,3 +689,11 @@ the same resampled fixture rendered about 6 ms of signal. Hardware
 listening is still needed to distinguish that short sound from silence
 on the owner's device. Typing-key controls also now work while the
 builder's octave or sound selector retains focus.
+
+## From a spoken pad to a melody (#162)
+
+A pitched voice can reuse one recording and its optional retained
+original with a single chromatic zone. Mapping a pad's heard sound to
+a keyboard reference must carry any existing trigger-to-root offset
+as well as its fine tuning. Rack keeps using its MIDI pattern and
+simultaneous-hit representation.

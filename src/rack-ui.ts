@@ -564,7 +564,10 @@ export function rackWorkbench() {
             .replace("<input ", `<input data-param="${parameter.id}" `);
         }).join("")}</div>
       </div><div data-rack-panel="pattern">
-        <div ${track.score ? "hidden" : ""}><div data-pattern-editor></div><details><summary>Precise pattern text</summary>
+        <div ${track.score ? "hidden" : ""}>
+        ${track.native?.instrument === "sampler" && !track.native.settings.builderView && track.native.settings.zones.length === 1
+          ? '<button type="button" name="edit-voice">' + icon("edit") + ' Edit pitched sound</button>' : ""}
+        <div data-pattern-editor></div><details><summary>Precise pattern text</summary>
         <label>${track.type === "drums" ? "Drum masks (00–FF), append ! for Accent" : definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
           <textarea name="pattern" rows="2" maxlength="${rackPatternLimit(track.type)}"></textarea></label>
         ${track.type === "acid" ? "<small>Append ! for accent or ~ for slide.</small>" : track.type === "sampler" ? "<small>Join simultaneous hits with +, for example 60+61.</small>" : ""}
@@ -665,55 +668,59 @@ export function rackWorkbench() {
     const error = card.querySelector(".rack-error")!;
     pattern.value = track.pattern;
     const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
+    function soundTarget(note: number, trigger: HTMLButtonElement, pitched = false): Parameters<typeof soundEditor.open>[0] | undefined {
+      const patch = track.native;
+      if (patch?.instrument !== "sampler") return;
+      const target = patch.settings.zones.find(zone => zone.low === note);
+      if (!target) return;
+      const zones = (draft: typeof target) => patch.settings.zones.map(zone => zone === target ? draft : zone);
+      const history: SoundHistory = samplerHistories.get(track) ?? new Map();
+      samplerHistories.set(track, history);
+      const entries = history.get(note);
+      const historyAction = (direction: "undo" | "redo") => entries?.[direction].length ? () => {
+        track.native = { ...patch, settings: moveZoneHistory(history, patch.settings, note, direction) };
+      } : undefined;
+      const recording = patch.settings.recordings[target.recording];
+      const source = recording.source;
+      const original = !source ? recording : patch.settings.recordings.find(item => item.source?.id === source.originId);
+      return {
+        name: target.name ?? padName(recording), label: `Rack lane ${config.tracks.indexOf(track) + 1} · ${trackName(track)}`,
+        sound: recordingAsset(recording), origin: original && recordingAsset(original),
+        settings: patch.settings, zone: target, trigger, pitched,
+        save(draft) { return savePadVariant(patch.settings, draft, draft.name ?? padName(recording)); },
+        history: { undo: historyAction("undo"), redo: historyAction("redo") },
+        beat: {
+          duration: () => (60 / config.bpm / 4) * .82,
+          preview(draft) {
+            if (track.native?.instrument === "sampler")
+              player?.setSamplerZones(track.id, draft ? zones(draft) : track.native.settings.zones);
+          },
+        },
+        apply(draft) {
+          rememberZone(history, note, target, draft);
+          track.native = { ...patch, settings: { ...patch.settings, zones: zones(draft) } };
+        },
+      };
+    }
+    const pitchedEdit = card.querySelector<HTMLButtonElement>("[name=edit-voice]");
+    if (pitchedEdit && sampler) pitchedEdit.onclick = () => {
+      const target = soundTarget(sampler.zones[0].low, pitchedEdit, true);
+      if (target) soundEditor.open(target);
+    };
     const padRows = sampler?.builderView === "pads" && sampler.zones.length ? [...sampler.zones].sort((a, b) => a.low - b.low)
-      .map(initialZone => {
-        const { low: note } = initialZone;
-        const sourceName = sampler.recordings[initialZone.recording].name;
-        const lineage = sampler.recordings[initialZone.recording].source?.originId;
-        const name = (zone: typeof initialZone) => zone.name ?? padName(sampler.recordings[zone.recording]);
-        function makeTarget(trigger: HTMLButtonElement): Parameters<typeof soundEditor.open>[0] | undefined {
-          const patch = track.native;
-          if (patch?.instrument !== "sampler") return;
-          const target = patch.settings.zones.find(zone => zone.low === note);
-          if (!target) return;
-          const zones = (draft: typeof target) => patch.settings.zones.map(zone => zone === target ? draft : zone);
-          const history: SoundHistory = samplerHistories.get(track) ?? new Map();
-          samplerHistories.set(track, history);
-          const entries = history.get(note);
-          const historyAction = (direction: "undo" | "redo") => entries?.[direction].length ? () => {
-            track.native = { ...patch, settings: moveZoneHistory(history, patch.settings, note, direction) };
-          } : undefined;
-          const recording = patch.settings.recordings[target.recording];
-          const source = recording.source;
-          const original = !source ? recording : patch.settings.recordings.find(item => item.source?.id === source.originId);
-          return {
-            name: name(target), label: `Rack lane ${config.tracks.indexOf(track) + 1} · ${trackName(track)}`,
-            sound: recordingAsset(recording), origin: original && recordingAsset(original),
-            settings: patch.settings, zone: target, trigger,
-            save(draft) { return savePadVariant(patch.settings, draft, name(draft)); },
-            history: { undo: historyAction("undo"), redo: historyAction("redo") },
-            beat: {
-              duration: () => (60 / config.bpm / 4) * .82,
-              preview(draft) {
-                if (track.native?.instrument === "sampler")
-                  player?.setSamplerZones(track.id, draft ? zones(draft) : track.native.settings.zones);
-              },
-            },
-            apply(draft) {
-              rememberZone(history, note, target, draft);
-              track.native = { ...patch, settings: { ...patch.settings, zones: zones(draft) } };
-            },
-          };
-        }
+      .map(zone => {
+        const note = zone.low;
+        const recording = sampler.recordings[zone.recording];
+        const lineage = recording.source?.originId;
         return {
-          note, name: name(initialZone), source: sourceName,
+          note, name: zone.name ?? padName(recording), source: recording.name,
           family: lineage ? soundColour(lineage) : identityFor(track).family,
           edit(trigger: HTMLButtonElement) {
-            const target = makeTarget(trigger);
+            const target = soundTarget(note, trigger);
             if (target) soundEditor.open(target);
           },
           audition(trigger: HTMLButtonElement) {
-            const target = makeTarget(trigger);
+            const target = soundTarget(note, trigger);
             if (target) soundEditor.audition(target);
           },
         };
