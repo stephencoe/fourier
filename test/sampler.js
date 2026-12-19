@@ -134,3 +134,22 @@ test("a contextual Rack draft affects only future hits on the selected instrumen
   assert.throws(() => shapeZone(zone, { start: 1, end: 6, gain: 1 }, sample.data.length));
   assert.throws(() => shapeZone(zone, { start: 1, end: 4, tune: 1201, gain: 1 }, sample.data.length));
 });
+
+test("a one-shot keeps a 0.78-second trim across fast steps, with simultaneous hits and bounded retriggers", () => {
+  const { audio, sources } = testAudio();
+  const recording = { ...sample, data: new Float32Array(8000) };
+  const zone = { ...samplerZone(0, 6420), start: 180, low: 60, high: 61, tune: 400, oneShot: true };
+  const voice = createSampler(audio, audio.createGain(), {
+    ...settings, recordings: [recording], zones: [zone], polyphony: 2,
+  });
+  const natural = .78 / 2 ** (4 / 12);
+  voice.scheduleNote(60, .05, (60 / 138 / 4) * .82, .62);
+  voice.scheduleNote(61, .05, .05, .62);
+  voice.noteOff("unrelated");
+  assert.equal(sources[0].stopped, .05 + natural);
+  assert.deepEqual(sources[0].started, [.05, 180 / 8000]);
+  assert.ok(sources[1].stopped > .5);
+  voice.scheduleNote(60, .15, .20, .62);
+  assert.equal(sources[0].stopped, .15);
+  assert.equal(sources[2].stopped, .15 + natural);
+});

@@ -60,8 +60,8 @@ export function bindKeyboard(
       off("pointer" + event.pointerId);
     }, options);
   window.addEventListener("keydown", event => {
-    if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
-    if (event.target instanceof Element && event.target.closest("input, select, textarea, [contenteditable]")) return;
+    if (keys.closest("[hidden]") || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return;
+    if (event.target instanceof Element && event.target.closest("input, select:not([data-note-shortcuts]), textarea, [contenteditable]")) return;
     const index = codes.indexOf(event.code);
     const key = index < 0 ? null : keys.querySelector<HTMLButtonElement>(`[data-key="${index}"]`);
     const focused = keyAt(event.target);

@@ -16,13 +16,17 @@ export function assignPad(settings: SamplerSettings, note: number, recording: Sa
   return readSampler({ ...settings, recordings, zones });
 }
 
+export function padPlaysFullRegion(sound: SoundAsset) {
+  return sound.provenance === "microphone" || sound.provenance === "file" || captureHistory(sound.history);
+}
+
 export function assignSoundToPad(settings: SamplerSettings, note: number, sound: SoundAsset, start: number, end: number, original?: SoundAsset) {
   const captured = captureHistory(sound.history);
   const source = captured && sound.originId !== sound.id ? original : undefined;
   if (captured && sound.originId !== sound.id && source?.id !== sound.originId &&
       !settings.recordings.some(item => item.source?.id === sound.originId))
     throw Error("The original recording is unavailable. Reopen the captured sound from the library.");
-  return assignPad(settings, note, samplerRecording(sound), start, end, captured,
+  return assignPad(settings, note, samplerRecording(sound), start, end, padPlaysFullRegion(sound),
     source?.id === sound.originId ? samplerRecording(source) : undefined);
 }
 

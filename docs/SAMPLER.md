@@ -91,3 +91,11 @@ In Keys mode, pick a pad sound and play it across the keyboard. C4 matches
 the pad's current pitch, and the octave selector changes only the
 keyboard pitch. Use the semitone field or octave buttons in the contextual
 editor to save a tuning change on the pad itself.
+
+New mic and file takes on pads default to **One-shot**. Each hit plays the
+full trim at its current pitch, even across step boundaries. Repeated hits
+overlap within the sampler's polyphony limit, then steal the oldest playing
+voice. **Gate** follows key release or the Rack step gate and supports
+loops. A pad tap auditions a Gate sound with a short fixed gate. Older
+saved zones that omit one-shot still use Gate. Set Playback in the sound
+editor to update an existing zone.

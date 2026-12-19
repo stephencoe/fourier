@@ -147,8 +147,8 @@ export function instrumentBuilder(fresh: boolean) {
           <div class="surface-segments" id="builder-view" role="group" aria-label="Performance interface">
             ${performanceViews.map(view => `<button type="button" data-performance="${view}">${icon(performanceControls[view].glyph)} ${performanceControls[view].label}</button>`).join("")}
           </div>
-          <label id="builder-key-sound-label">Sound <select id="builder-key-sound"></select></label>
-          <label id="builder-octave-label">Octave <select id="builder-octave">
+          <label id="builder-key-sound-label">Sound <select id="builder-key-sound" data-note-shortcuts></select></label>
+          <label id="builder-octave-label">Octave <select id="builder-octave" data-note-shortcuts>
           ${Array.from({ length: 10 }, (_, i) => `<option>${i}</option>`).join("")}</select></label>
         </div>
         <div id="builder-pads" class="builder-pads" aria-label="Drum pads"></div>
@@ -331,7 +331,7 @@ export function instrumentBuilder(fresh: boolean) {
         if (busy) return;
         draft.selected = note;
         if (!current) { openPicker(pad); return; }
-        if (draft.mode === "play") engine().noteOn("pad-" + note, note);
+        if (draft.mode === "play") engine().scheduleNote(note, context().currentTime, .45, .7);
         if (draft.mode === "edit") loadShape();
         sync();
       };

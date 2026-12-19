@@ -5,7 +5,7 @@ import { context, routeSignal } from "./ui.js";
 import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
 import type { SoundAsset } from "./workspace.js";
 
-export type ZoneShape = Pick<SamplerZone, "start" | "end" | "tune" | "gain">;
+export type ZoneShape = Pick<SamplerZone, "start" | "end" | "tune" | "gain"> & { oneShot?: boolean };
 
 export function shapeZone(zone: SamplerZone, shape: ZoneShape, frames: number): SamplerZone {
   const { start, end, gain = 1, tune = 0 } = shape;
@@ -14,7 +14,10 @@ export function shapeZone(zone: SamplerZone, shape: ZoneShape, frames: number): 
     throw Error("Check the trim, gain and pitch values.");
   if (zone.loop && (start > zone.loop.start || end < zone.loop.end))
     throw Error("Keep both sample loop points inside the trim.");
-  return { ...zone, start, end, gain, tune };
+  const { oneShot = !!zone.oneShot } = shape;
+  if (oneShot && zone.loop) throw Error("Looped sounds use Gate playback.");
+  const { oneShot: previous, ...mapping } = zone;
+  return { ...mapping, start, end, gain, tune, ...(oneShot && { oneShot: true }) };
 }
 
 type Target = {
@@ -56,7 +59,8 @@ export function contextSoundEditor(host: HTMLElement) {
         <button type="button" data-octave-down>−1 octave</button>
         <button type="button" data-octave-up>+1 octave</button>
       </div>
-      <p>Envelope and filter follow the instrument.</p>
+      <label>Playback <select data-playback><option value="one-shot">One-shot · play full trim</option><option value="gate">Gate · follow note length</option></select></label>
+      <p data-playback-help></p>
       <div class="row">
         <button type="button" data-before>${icon("play")} Before</button>
         <button type="button" data-draft>${icon("play")} Draft</button>
@@ -87,11 +91,10 @@ export function contextSoundEditor(host: HTMLElement) {
   let loading = false;
   let sampler: ReturnType<typeof createSampler> | undefined;
   let bus: GainNode | undefined;
-  let timer: number | undefined;
+  const playback = field<HTMLSelectElement>("playback");
   const region = connectRegion(updateBeat, prefix);
 
   function stop() {
-    window.clearTimeout(timer);
     sampler?.dispose();
     bus?.disconnect();
     sampler = bus = undefined;
@@ -99,7 +102,7 @@ export function contextSoundEditor(host: HTMLElement) {
 
   function draft() {
     const [start, end] = region.frames();
-    return shapeZone(target!.zone, { start, end, tune: pitch.valueAsNumber * 100, gain: gain.valueAsNumber / 100 }, target!.sound.data.length);
+    return shapeZone(target!.zone, { start, end, tune: pitch.valueAsNumber * 100, gain: gain.valueAsNumber / 100, oneShot: playback.value === "one-shot" }, target!.sound.data.length);
   }
 
   function updateBeat() {
@@ -110,6 +113,9 @@ export function contextSoundEditor(host: HTMLElement) {
       const { start, end, tune = 0, gain = 1 } = shaped;
       field("shaping").textContent =
         `Trim ${(start / target.sound.rate).toFixed(3)}–${(end / target.sound.rate).toFixed(3)} s · ${tune / 100} semitones · ${Math.round(gain * 100)}% gain`;
+      field("playback-help").textContent = shaped.oneShot
+        ? "Each hit starts a full copy. Overlapping hits share the instrument’s voice limit."
+        : "The sound releases at note-off. Looped sounds use Gate.";
       target.beat?.preview(beat.checked ? shaped : undefined);
       field("status").textContent = "";
     } catch (error) {
@@ -124,6 +130,8 @@ export function contextSoundEditor(host: HTMLElement) {
     region.setSeconds(target.zone.start / target.sound.rate, target.zone.end / target.sound.rate);
     pitch.value = String((target.zone.tune ?? 0) / 100);
     gain.value = String((target.zone.gain ?? 1) * 100);
+    playback.value = target.zone.oneShot ? "one-shot" : "gate";
+    playback.options[0].disabled = !!target.zone.loop;
     loading = false;
     updateBeat();
   }
@@ -152,10 +160,9 @@ export function contextSoundEditor(host: HTMLElement) {
       bus.connect(audio.destination);
       const voice = sampler = createSampler(audio, bus, { ...settings, zones: [zone] });
       const duration = soundTarget.beat?.duration() ?? .45;
-      voice.scheduleNote(zone.low, audio.currentTime + .02, duration, soundTarget.beat ? .62 : .7);
-      timer = window.setTimeout(stop, Math.ceil((duration + settings.envelope.release + .1) * 1000) +
-        (zone.oneShot ? Math.ceil(1000 * (zone.end - zone.start) / settings.recordings[zone.recording].rate /
-          2 ** ((zone.low - zone.root + (zone.tune ?? 0) / 100) / 12)) : 0));
+      voice.scheduleNote(zone.low, audio.currentTime + .02, duration, soundTarget.beat ? .62 : .7, () => {
+        if (sampler === voice) stop();
+      });
       field("status").textContent = { before: "Playing before edit.", draft: "Playing draft.", original: "Playing original source." }[which];
       void audio.resume().catch(() => {
         if (sampler === voice) { stop(); field("status").textContent = "Audio unavailable."; }
@@ -163,7 +170,7 @@ export function contextSoundEditor(host: HTMLElement) {
     } catch (error) { field("status").textContent = (error as Error).message; }
   }
 
-  pitch.oninput = gain.oninput = beat.onchange = updateBeat;
+  pitch.oninput = gain.oninput = beat.onchange = playback.onchange = updateBeat;
   for (const [key, offset] of [["octave-down", -12], ["octave-up", 12]] as const) {
     field(key).onclick = () => {
       pitch.value = String(Math.max(-12, Math.min(12, (pitch.valueAsNumber || 0) + offset)));
