@@ -1,3 +1,4 @@
+import { contextSoundEditor, shapeZone } from "./context-sound-editor.js";
 import { icon, waveformThumbnail } from "./instrument-surface.js";
 import { contextSoundPicker, soundColour, soundDisplayName } from "./context-sound-picker.js";
 import { assignSoundToPad, padNotes, starterBeat } from "./builder-settings.js";
@@ -9,7 +10,6 @@ import { createSampler } from "./sampler.js";
 import { performanceViews, readSampler, samplerSettings, type PerformanceView } from "./sampler-settings.js";
 import { bindKeyboard, keyboardMarkup } from "./synth-keys.js";
 import { $, context, routeSignal } from "./ui.js";
-import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
 import { findSound, handoff, rememberSound, workspace, type SoundAsset } from "./workspace.js";
 
 type Kit = Extract<NativePatch, { instrument: "sampler" }>;
@@ -155,16 +155,6 @@ export function instrumentBuilder(fresh: boolean) {
           <label>Instrument name <input id="builder-name" maxlength="80"></label>
           <div id="builder-shaping" hidden>
             <label>Sound name <input id="builder-pad-name" maxlength="80"></label>
-            <label><input type="checkbox" id="builder-unlock"> Unlock shaping</label>
-            <fieldset id="builder-shape" disabled>
-              <legend>Shape sound</legend>
-              <div class="row">
-                <label>Volume (%) <input id="builder-volume" type="number" min="0" max="100" step="1"></label>
-                <label>Pitch change (semitones) <input id="builder-pitch" type="number" min="-12" max="12" step="1"></label>
-              </div>
-              ${waveformRegionMarkup("shape-")}
-              <button id="builder-apply-shape">Apply shaping</button>
-            </fieldset>
             <details><summary>Source</summary><p id="builder-source"></p><ol id="builder-history"></ol>
               <button id="builder-original" hidden>Inspect original</button>
             </details>
@@ -187,7 +177,7 @@ export function instrumentBuilder(fresh: boolean) {
       </section>
     </div>`;
 
-  const shapeRegion = connectRegion(() => {}, "shape-");
+  const editor = contextSoundEditor($("content"));
   const picker = contextSoundPicker($("content"));
   const stop = () => {
     live?.dispose();
@@ -260,7 +250,7 @@ export function instrumentBuilder(fresh: boolean) {
     element("pads").hidden = keyboard;
     for (const pad of element("pads").querySelectorAll<HTMLButtonElement>("button")) {
       pad.disabled = blocked;
-      pad.setAttribute("aria-pressed", String(Number(pad.dataset.note) === draft.selected));
+      if (pad.dataset.note) pad.setAttribute("aria-pressed", String(Number(pad.dataset.note) === draft.selected));
     }
     element("editing").hidden = draft.mode !== "edit";
     element("shaping").hidden = !hasSound;
@@ -277,6 +267,8 @@ export function instrumentBuilder(fresh: boolean) {
     const focused = (document.activeElement as HTMLElement | null)?.dataset.note;
     pads.replaceChildren(...padNotes.map((note, index) => {
       const current = kit.settings.zones.find(zone => zone.low === note);
+      const cell = document.createElement("div");
+      cell.className = "builder-pad-cell";
       const pad = document.createElement("button");
       pad.type = "button";
       pad.dataset.note = String(note);
@@ -313,17 +305,43 @@ export function instrumentBuilder(fresh: boolean) {
         if (draft.mode === "edit") loadShape();
         sync();
       };
-      return pad;
+      cell.append(pad);
+      if (current) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "builder-pad-edit";
+        edit.innerHTML = icon("edit");
+        edit.setAttribute("aria-label", `Edit sound on Pad ${index + 1}`);
+        edit.title = edit.getAttribute("aria-label")!;
+        edit.onclick = () => {
+          const target = kit.settings.zones.find(zone => zone.low === note);
+          if (busy || !target) return;
+          draft.selected = note;
+          panic();
+          if (draft.mode === "edit") loadShape();
+          sync();
+          const sound = localSound(target.recording);
+          editor.open({
+            name: target.name ?? soundDisplayName(sound), label: `${kit.name} · Pad ${index + 1}`,
+            sound, settings: kit.settings, zone: target, trigger: edit,
+            apply(updated) {
+              change({ ...kit, settings: { ...kit.settings, zones: kit.settings.zones.map(item => item === target ? updated : item) } });
+              const wave = pad.querySelector("canvas")!;
+              waveformThumbnail(wave, sound.data.subarray(updated.start, updated.end));
+              tell(`Sound updated on Pad ${index + 1}.`);
+            },
+          });
+        };
+        cell.append(edit);
+      }
+      return cell;
     }));
     if (focused) pads.querySelector<HTMLButtonElement>(`[data-note="${focused}"]`)?.focus();
   }
 
   function loadShape() {
-    field("unlock").checked = false;
-    $<HTMLFieldSetElement>("builder-shape").disabled = true;
     const current = zone();
     if (!current) return;
-    const recording = kit.settings.recordings[current.recording];
     const sound = localSound(current.recording);
     const original = originFor(sound);
     field("pad-name").value = current.name ?? soundDisplayName(sound);
@@ -336,10 +354,7 @@ export function instrumentBuilder(fresh: boolean) {
     }));
     element("mapping").textContent =
       `Original pitch reference: note ${current.root}. Trigger note: ${current.low}. Keyboard octave changes which notes the keys play.`;
-    field("volume").value = String(Math.round((current.gain ?? 1) * 100));
-    field("pitch").value = String((current.tune ?? 0) / 100);
-    shapeRegion.load(localSound(current.recording));
-    shapeRegion.setSeconds(current.start / recording.rate, current.end / recording.rate);
+
   }
 
   function setMode(next: Mode) {
@@ -379,25 +394,6 @@ export function instrumentBuilder(fresh: boolean) {
     drawPads();
     sync();
   };
-  field("unlock").onchange = () => { $<HTMLFieldSetElement>("builder-shape").disabled = !field("unlock").checked; };
-  button("apply-shape").onclick = () => {
-    if (draft.mode !== "edit" || !field("unlock").checked || !zone()) return;
-    const [start, end] = shapeRegion.frames();
-    if (["volume", "pitch"].some(key => !field(key).checkValidity() || !Number.isFinite(field(key).valueAsNumber))) {
-      tell("Enter volume from 0 to 100 and pitch from −12 to 12.");
-      return;
-    }
-    const gain = field("volume").valueAsNumber / 100;
-    const tune = field("pitch").valueAsNumber * 100;
-    const zones = kit.settings.zones.map(item => item === zone() ? { ...item, start, end, gain, tune } : item);
-    try {
-      change({ ...kit, settings: readSampler({ ...kit.settings, zones }) });
-      panic(); loadShape(); drawPads(); sync();
-      engine().noteOn("shape", draft.selected);
-      tell("Shaping applied to the draft.");
-    } catch (error) { tell((error as Error).message); }
-  };
-
   function openPicker(trigger: HTMLButtonElement, record = false) {
     if (busy) return;
     panic();
@@ -411,8 +407,12 @@ export function instrumentBuilder(fresh: boolean) {
       addLabel: existing ? "Replace" : "Add",
       sounds: kit.settings.recordings.map((_, index) => localSound(index)),
       recordingName: `Recording ${padNumber()}`,
-      choose({ sound, original }, start, end) {
+      sampler: { settings: kit.settings, note: target },
+      choose({ sound, original, name, shape }, start, end) {
         const settings = assignSoundToPad(kit.settings, target, sound, start, end, original ?? originFor(sound));
+        settings.zones = settings.zones.map(zone => zone.low !== target ? zone : {
+          ...(shape ? shapeZone(zone, shape, sound.data.length) : zone), ...(name && { name }),
+        });
         if (original) rememberSound(original);
         if (sound.rate <= 48000) rememberSound(sound);
         change({ ...kit, settings });

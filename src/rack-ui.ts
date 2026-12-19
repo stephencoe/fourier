@@ -1,3 +1,4 @@
+import { contextSoundEditor } from "./context-sound-editor.js";
 import { contextSoundPicker } from "./context-sound-picker.js";
 import { soundAsset } from "./workspace.js";
 import { icon, instrumentAudition, instrumentIdentity } from "./instrument-surface.js";
@@ -26,7 +27,7 @@ import { acidParameters, instrumentState, instruments, parseRackPattern, rackPat
 import type { Reconstruction } from "./reconstruction.js";
 import { $, context, labels, onRouteExit, chart, plot, routeSignal, slider } from "./ui.js";
 import { soundDisplayName } from "./context-sound-picker.js";
-import type { SamplerRecording } from "./sampler-settings.js";
+import { recordingAsset, type SamplerRecording } from "./sampler-settings.js";
 
 function padName(recording: SamplerRecording) {
   return soundDisplayName({ name: recording.name, provenance: recording.source?.provenance ?? "file" });
@@ -229,6 +230,7 @@ export function rackWorkbench() {
   const curves = $<HTMLInputElement>("curves");
   let selected = view?.selected ?? config.tracks[0]?.id;
   let panel: RackView = view?.panel ?? "pattern";
+  const soundEditor = contextSoundEditor(root);
   const patternViews = view?.patternViews ?? new Map<number, PatternView>();
   const auditionSound = instrumentAudition();
   const voicePicker = contextSoundPicker(root);
@@ -640,7 +642,34 @@ export function rackWorkbench() {
     pattern.value = track.pattern;
     const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
     const padRows = sampler?.builderView === "pads" && sampler.zones.length ? [...sampler.zones].sort((a, b) => a.low - b.low)
-      .map(zone => ({ note: zone.low, name: zone.name ?? padName(sampler.recordings[zone.recording]) })) : undefined;
+      .map(({ low: note }) => {
+        const name = (zone: typeof sampler.zones[number]) => zone.name ?? padName(sampler.recordings[zone.recording]);
+        return {
+          note, name: name(sampler.zones.find(zone => zone.low === note)!),
+          edit(trigger: HTMLButtonElement) {
+            const patch = track.native;
+            if (patch?.instrument !== "sampler") return;
+            const target = patch.settings.zones.find(zone => zone.low === note);
+            if (!target) return;
+            const zones = (draft: typeof target) => patch.settings.zones.map(zone => zone === target ? draft : zone);
+            soundEditor.open({
+              name: name(target), label: `Rack lane ${config.tracks.indexOf(track) + 1} · ${patch.name}`,
+              sound: recordingAsset(patch.settings.recordings[target.recording]),
+              settings: patch.settings, zone: target, trigger,
+              beat: {
+                duration: () => (60 / config.bpm / 4) * .82,
+                preview(draft) {
+                  if (track.native?.instrument === "sampler")
+                    player?.setSamplerZones(track.id, draft ? zones(draft) : track.native.settings.zones);
+                },
+              },
+              apply(draft) {
+                track.native = { ...patch, settings: { ...patch.settings, zones: zones(draft) } };
+              },
+            });
+          },
+        };
+      }) : undefined;
     const patternView = patternViews.get(track.id) ?? {};
     patternViews.set(track.id, patternView);
     const refreshPattern = patternEditor(card.querySelector("[data-pattern-editor]")!, track.type, track.pattern, text => {

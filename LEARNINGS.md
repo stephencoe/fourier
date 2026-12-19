@@ -650,3 +650,12 @@ only a lookup into its audio. Moving the display name to the zone allows
 two assignments to share PCM and still read independently in Rack.
 Keeping lane drafts scoped to the live Rack instance also prevents imports
 that reuse track numbers from reviving a draft from a different session.
+
+## Contextual sample shaping (#152)
+
+Rack schedules ahead of the playhead. Swapping the sampler's zone lookup
+changes future scheduling without allocating another channel or interrupting
+queued hits. The same trim, tuning and gain controls can preview an
+unassigned candidate with the destination kit's mapping and sampler
+settings. Compare the first hit after a draft change by ear on a device
+to check whether the scheduling delay is noticeable in practice (#83).

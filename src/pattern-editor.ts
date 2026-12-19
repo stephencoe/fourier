@@ -34,7 +34,7 @@ export interface PatternView {
   top?: number;
 }
 
-export function patternEditor(element: HTMLElement, type: InstrumentType, initial: string, change: (text: string) => void, oneBar = false, padRows?: ReadonlyArray<{ note: number; name: string }>, rack?: PatternView) {
+export function patternEditor(element: HTMLElement, type: InstrumentType, initial: string, change: (text: string) => void, oneBar = false, padRows?: ReadonlyArray<{ note: number; name: string; edit?: (trigger: HTMLButtonElement) => void }>, rack?: PatternView) {
   const { pitched } = instruments[type];
   const acid = type === "acid";
   const drums = type === "drums";
@@ -93,8 +93,21 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
   function drawRows() {
     if (padRows) {
       grid.innerHTML = padRows.map(({ note }) => row("", note)).join("");
-      grid.querySelectorAll(".pattern-label").forEach((label, index) => { label.textContent = padRows[index].name; });
-      grid.querySelectorAll("button").forEach(button => {
+      grid.querySelectorAll(".pattern-label").forEach((label, index) => {
+        const { name, edit } = padRows[index];
+        label.textContent = name;
+        if (!edit) return;
+        label.removeAttribute("aria-hidden");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pattern-sound-edit";
+        button.innerHTML = icon("edit");
+        button.setAttribute("aria-label", `Edit ${name}`);
+        button.title = `Edit ${name}`;
+        button.onclick = () => edit(button);
+        label.append(button);
+      });
+      grid.querySelectorAll<HTMLButtonElement>("[data-cell]").forEach(button => {
         const name = padRows.find(pad => pad.note === Number(button.dataset.midi))!.name;
         button.setAttribute("aria-label", `${name}, step ${Number(button.dataset.cell) + 1}`);
       });
@@ -129,7 +142,7 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
       bars.value = String(bar);
       bars.closest("label")!.hidden = steps.length === 16;
     }
-    for (const button of grid.querySelectorAll<HTMLButtonElement>("button")) {
+    for (const button of grid.querySelectorAll<HTMLButtonElement>("[data-cell]")) {
       const step = stepAt(Number(button.dataset.cell));
       const note = Number(button.dataset.midi);
       const hit = [step, ...(step.additional ?? [])].find(hit => hit.note === note);
@@ -177,7 +190,7 @@ export function patternEditor(element: HTMLElement, type: InstrumentType, initia
     const index = keys.indexOf(event.key);
     if (index < 0) return;
     event.preventDefault();
-    const buttons = [...grid.querySelectorAll("button")];
+    const buttons = [...grid.querySelectorAll<HTMLButtonElement>("[data-cell]")];
     const column = Number(button.dataset.cell);
     if ((index === 0 && column === 0) || (index === 1 && column === 15)) return;
     const next = buttons[buttons.indexOf(button) + [-1, 1, -16, 16][index]];

@@ -46,6 +46,7 @@ export interface InstrumentState {
 export interface RackStep extends AcidStep { additional?: AcidStep[] }
 
 export interface InstrumentInstance {
+  setSamplerZones?: ReturnType<typeof createSampler>["setZones"];
   readonly state: InstrumentState;
   readonly output: GainNode;
   readonly automation?: Partial<Record<AutomationTarget, AudioParam[]>>;
@@ -177,6 +178,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
   let dispose = (_time: number) => {};
   let schedule: InstrumentInstance["schedule"];
   let scheduleNote: InstrumentInstance["scheduleNote"];
+  let setSamplerZones: InstrumentInstance["setSamplerZones"];
   switch (state.type) {
     case "drums": {
       const engine = createDrums(audio, output);
@@ -192,6 +194,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     case "sampler": {
       if (state.native?.instrument !== "sampler") throw Error("The Rack lane needs a sampler patch.");
       const voice = createSampler(audio, output, state.native.settings);
+      setSamplerZones = voice.setZones;
       scheduleNote = voice.scheduleNote;
       schedule = (events, step, time, duration) => {
         const event = events[step];
@@ -317,7 +320,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
     }
   }
   return {
-    state, output, automation, update, schedule, scheduleNote,
+    state, output, automation, update, schedule, scheduleNote, setSamplerZones,
     dispose(time) {
       output.disconnect();
       dispose(time);

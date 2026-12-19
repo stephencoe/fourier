@@ -141,3 +141,13 @@ sixteenth-note grid and accent flags.
 pitched instruments. Score-led sessions use their tempo and time signature
 map. Version 4 files embed the score snapshots and retain native patches,
 effects and any embedded samples. Versions 1–3 remain readable.
+
+### Edit a sample row in place
+
+Use the pencil next to a sampler pad row to adjust its trim, pitch and
+gain. Use Before and Draft to compare the sound. Hear draft in beat
+applies the preview to newly scheduled hits while transport plays.
+Apply to sound commits that row in the lane. Close or Escape cancels the
+draft and restores the committed sound for new hits. The instrument's
+envelope and filter are shared by its pads, so they stay in the instrument
+editor.

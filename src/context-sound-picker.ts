@@ -1,3 +1,6 @@
+import { contextSoundEditor, type ZoneShape } from "./context-sound-editor.js";
+import { captureHistory } from "./note-capture.js";
+import { samplerRecording, samplerZone, type SamplerSettings } from "./sampler-settings.js";
 import { importAudio } from "./audio-source.js";
 import { icon, waveformThumbnail } from "./instrument-surface.js";
 import { library, librarySound } from "./library.js";
@@ -6,12 +9,13 @@ import { decodeAudio, player, routeSignal } from "./ui.js";
 import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
 import { listSounds, recentSounds, soundAsset, type SoundAsset } from "./workspace.js";
 
-type Choice = { sound: SoundAsset; original?: SoundAsset };
+type Choice = { sound: SoundAsset; original?: SoundAsset; name?: string; shape?: ZoneShape };
 type Destination = {
   title: string;
   addLabel?: string;
   sounds?: readonly SoundAsset[];
   recordingName?: string;
+  sampler?: { settings: SamplerSettings; note: number };
   choose: (choice: Choice, start: number, end: number) => void | Promise<void>;
   take?: Choice;
   padDestination?: { controls: HTMLElement; choose: (choice: Choice) => void | Promise<void> };
@@ -84,6 +88,7 @@ export function contextSoundPicker(host: HTMLElement) {
         <label>Sound name <input data-name maxlength="80"></label>
         <div class="picker-review-wave" data-review-wave></div>
         <div data-destination></div>
+        <button type="button" data-shape hidden>${icon("edit")} Shape before assigning</button>
         <details data-trim><summary>Trim sound</summary>${waveformRegionMarkup(id)}</details>
       </section>
     </div>
@@ -95,6 +100,7 @@ export function contextSoundPicker(host: HTMLElement) {
     </div>
     <span data-audio-status hidden></span>`;
   host.append(dialog);
+  const editor = contextSoundEditor(host);
   const el = <T extends HTMLElement = HTMLElement>(key: string) => dialog.querySelector<T>(`[data-${key}]`)!;
   const control = (key: string) => el<HTMLButtonElement>(key);
   const name = el<HTMLInputElement>("name");
@@ -172,6 +178,8 @@ export function contextSoundPicker(host: HTMLElement) {
     el("browse").hidden = !!candidate;
     el("list-view").hidden = !!candidate || busy;
     el("review").hidden = el("review-actions").hidden = !candidate;
+    control("shape").hidden = !candidate || !destination?.sampler;
+    control("listen").hidden = !!destination?.sampler;
     for (const item of ["record", "import", "search"]) el<HTMLInputElement | HTMLButtonElement>(item).disabled = busy;
     control("finish").hidden = phase !== "recording";
     control("cancel-recording").hidden = phase === "idle";
@@ -235,7 +243,7 @@ export function contextSoundPicker(host: HTMLElement) {
     announce();
     sync();
     body.scrollTop = 0;
-    control("listen").focus();
+    (destination?.sampler ? control("shape") : control("listen")).focus();
   }
 
   function filter() {
@@ -278,7 +286,7 @@ export function contextSoundPicker(host: HTMLElement) {
     const label = destination?.addLabel ?? "Add";
     add.querySelector("span")!.textContent = label;
     add.setAttribute("aria-label", `${label} ${title}`);
-    add.onclick = () => accept({ ...choice, sound: namedSound(sound, title) });
+    add.onclick = () => accept(destination?.sampler ? choice : { ...choice, sound: namedSound(sound, title) });
     list.append(row);
   }
 
@@ -308,11 +316,35 @@ export function contextSoundPicker(host: HTMLElement) {
   search.oninput = () => { stopPreview(); announce(); filter(); };
   control("back").onclick = browse;
   control("listen").onclick = () => { if (candidate) audition(candidate.sound, control("listen"), true); };
+  control("shape").onclick = () => {
+    if (!candidate || !destination?.sampler) return;
+    stopPreview();
+    const choice = candidate;
+    const { sound } = choice;
+    const { settings, note } = destination.sampler;
+    const [start, end] = region.frames();
+    const zone = {
+      ...samplerZone(0, end, note), low: note, high: note, start,
+      ...(captureHistory(sound.history) && { oneShot: true as const }), ...choice.shape,
+    };
+    editor.open({
+      name: name.value.trim() || soundDisplayName(sound),
+      label: destination.title,
+      sound, settings: { ...settings, recordings: [samplerRecording(sound)] },
+      zone, trigger: control("shape"), applyLabel: "Keep draft",
+      apply({ start, end, gain, tune }) {
+        candidate = { ...choice, shape: { start, end, gain, tune } };
+        region.setSeconds(start / sound.rate, end / sound.rate);
+        announce("Draft ready to assign.");
+      },
+    });
+  };
   control("choose").onclick = () => {
     if (!candidate) return;
     const [start, end] = region.frames();
-    const sound = namedSound(candidate.sound, name.value.trim() || undefined);
-    void accept({ ...candidate, sound }, start, end);
+    const label = name.value.trim() || undefined;
+    if (destination?.sampler) void accept({ ...candidate, name: label === soundDisplayName(candidate.sound) ? undefined : label }, start, end);
+    else void accept({ ...candidate, sound: namedSound(candidate.sound, label) }, start, end);
   };
   control("assign").onclick = () => {
     if (candidate) void accept({ ...candidate, sound: namedSound(candidate.sound, name.value.trim() || undefined) }, undefined, undefined, true);
@@ -349,7 +381,8 @@ export function contextSoundPicker(host: HTMLElement) {
       const request = ++revision;
       el("title").textContent = target.title;
       control("choose").querySelector("span")!.textContent = target.addLabel ?? "Add";
-      control("back").hidden = trim.hidden = !!target.take;
+      control("back").hidden = !!target.take;
+      trim.hidden = !!target.take || !!target.sampler;
       control("assign").hidden = !target.padDestination;
       el("destination").replaceChildren(...(target.padDestination ? [target.padDestination.controls] : []));
       if (target.take) {
