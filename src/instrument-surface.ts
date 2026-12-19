@@ -1,3 +1,4 @@
+import { samplerRegionSeconds } from "./sampler-settings.js";
 import { createInstrument, instrumentState, parseRackPattern, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import { context, onRouteExit, plotColour } from "./ui.js";
 
@@ -86,27 +87,38 @@ export function instrumentAudition() {
       stop();
       const audio = context();
       const at = audio.currentTime + .025;
-      const voice = createInstrument(audio, track, at);
+      let problem: string | undefined;
+      const voice = createInstrument(audio, track, at, reason => { problem = reason; });
       voice.output.gain.value = .18;
       const ceiling = audio.createWaveShaper();
       ceiling.curve = Float32Array.from({ length: 257 }, (_, index) => Math.max(-.165, Math.min(.165, index / 128 - 1)));
       voice.output.connect(ceiling).connect(audio.destination);
       const steps = parseRackPattern(track.type, track.pattern);
-      const zone = track.native?.instrument === "sampler" ? track.native.settings.zones[0] : undefined;
-      if (zone && voice.scheduleNote) voice.scheduleNote(zone.root, at, .24, .65, false, false);
+      const sampler = track.native?.instrument === "sampler" ? track.native.settings : undefined;
+      const zone = sampler?.zones[0];
+      let hold = .9;
+      if (sampler && zone && voice.scheduleNote) {
+        const note = Math.max(zone.low, Math.min(zone.high, zone.root));
+        const velocity = Math.min(zone.loud / 127, Math.max(zone.quiet / 127, .65));
+        if (zone.oneShot) hold = Math.max(hold, samplerRegionSeconds(sampler.recordings[zone.recording], zone, note) + .1);
+        voice.scheduleNote(note, at, .24, velocity, false, false);
+      }
       else {
         const first = steps.findIndex(step => step.note !== null);
         const firstPattern = parseRackPattern(track.type, instrumentState(track.type, track.id).pattern);
         voice.schedule(first < 0 ? firstPattern : steps, first < 0 ? firstPattern.findIndex(step => step.note !== null) : first, at, .19);
       }
-      const timer = window.setTimeout(stop, 900);
+      const timer = window.setTimeout(stop, hold * 1000);
       const dispose = () => {
         clearTimeout(timer);
         voice.dispose(audio.currentTime);
         ceiling.disconnect();
       };
       cleanup = dispose;
-      try { await audio.resume(); }
+      try {
+        if (problem) throw Error(problem);
+        await audio.resume();
+      }
       catch (error) {
         if (cleanup === dispose) stop();
         throw error;

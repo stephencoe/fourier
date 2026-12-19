@@ -161,6 +161,7 @@ export function rackWorkbench() {
       ${slider("rack-tempo", "Tempo (BPM)", 60, 180, config.bpm)}
     </div>
     <p id="rack-score-clock" hidden>Tempo, meter and loop follow the score.</p>
+    <p id="rack-pitch-status" role="status" hidden></p>
     <p id="rack-position" aria-label="Playback position">Stopped</p>
     </div>
     <section aria-labelledby="rack-arrangement-title">
@@ -894,6 +895,7 @@ export function rackWorkbench() {
     currentStep = -1;
     paintPlayhead();
     status.textContent = "Stopped";
+    $("rack-pitch-status").hidden = true;
   }
 
   echo.oninput = () => {
@@ -999,7 +1001,12 @@ export function rackWorkbench() {
     if (audition) stop();
     const audio = context();
     const resumed = audio.resume();
-    const playing = startRack(audio, config, (step, time) => queuedSteps.push({ step, time }), true, 1, loopBar);
+    const playing = startRack(audio, config, (step, time) => queuedSteps.push({ step, time }), true, 1, loopBar, (track, reason) => {
+      const notice = $("rack-pitch-status");
+      const text = `${trackName(track)} · ${reason}`;
+      if (notice.textContent !== text) notice.textContent = text;
+      notice.hidden = false;
+    });
     player = playing;
     monitor(audio);
     status.textContent = "Playing";
