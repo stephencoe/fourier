@@ -144,3 +144,34 @@ test("Firefly follows the same grain recipe in both directions", () => {
   restored.tracks[0].solo = true;
   assert.deepEqual(audibleTracks(restored.tracks), [restored.tracks[0]]);
 });
+
+test("Rack bar edits preserve simultaneous hits and flags, and loop playback is a view", async () => {
+  const { clearPatternRow, rotatePatternBar } = await import("../dist/pattern-actions.js");
+  const { rackPlaybackStep } = await import("../dist/rack-session.js");
+  const rest = " .".repeat(15);
+  const pattern = "60!+61+62!" + rest;
+  const steps = parseRackPattern("sampler", pattern);
+  assert.deepEqual(clearPatternRow("sampler", steps, 60)[0], {
+    note: 61, accent: false, slide: false, additional: [{ note: 62, accent: true, slide: false }],
+  });
+  const drum = parseRackPattern("drums", "03!" + " 00".repeat(15));
+  assert.deepEqual(clearPatternRow("drums", drum, 1)[0], { note: 2, accent: true, slide: false });
+  const acid = parseRackPattern("acid", "60!~" + rest);
+  assert.deepEqual(rotatePatternBar(acid, -1)[15], acid[0]);
+  assert.deepEqual(rotatePatternBar(rotatePatternBar(steps, 1), -1), steps);
+  assert.deepEqual([0, 15, 16, 63].map(step => rackPlaybackStep(step, 1)), [16, 31, 16, 31]);
+  assert.equal(rackPlaybackStep(63), 63);
+});
+
+test("Rack track names are optional and portable, independent of instrument and patch", () => {
+  const original = newRack();
+  const named = structuredClone(original);
+  named.tracks[0].name = "Low clank on the backbeat";
+  const recalled = readRack(JSON.stringify(named));
+  assert.equal(recalled.tracks[0].name, named.tracks[0].name);
+  assert.equal(recalled.tracks[0].type, original.tracks[0].type);
+  assert.equal(recalled.tracks[0].pattern, original.tracks[0].pattern);
+  assert.equal(readRack(JSON.stringify(original)).tracks[0].name, undefined);
+  named.tracks[0].name = "x".repeat(81);
+  assert.throws(() => readRack(JSON.stringify(named)), /track name/);
+});

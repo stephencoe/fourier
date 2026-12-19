@@ -667,3 +667,11 @@ trigger together. Per-pad history can retain mapping objects and refer to
 the existing recording indices, including replaced takes. Undo leaves the
 old takes inside the sampler's existing bounds and never rewrites a source
 recording.
+
+## Rack pattern workflow (#154)
+
+Pattern actions can move existing step objects and retain simultaneous
+hits and their independent flags. Clearing a single row removes its hits
+while keeping the other hits at that onset. An audition loop can remap
+the transport step to one arrangement bar at the scheduling boundary
+without changing either the pattern length or portable arrangement.

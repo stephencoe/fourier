@@ -26,6 +26,7 @@ type Parameter = {
 
 export interface InstrumentState {
   id: number;
+  name?: string;
   patch?: SamplePatch;
   native?: NativePatch;
   type: InstrumentType;

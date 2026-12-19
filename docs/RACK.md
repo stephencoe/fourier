@@ -151,3 +151,24 @@ Apply to sound commits that row in the lane. Close or Escape cancels the
 draft and restores the committed sound for new hits. The instrument's
 envelope and filter are shared by its pads, so they stay in the instrument
 editor.
+
+### Arrange and audition patterns
+
+Sampler row headings stay visible when the pattern scrolls. The play
+button auditions just that pad and the pencil opens its editor. The
+short label uses the pad name and the editor gives the full source
+details. Rename the lane in Sound and use the pressed Mute and Solo
+buttons in Mix to control what is heard.
+
+Use the bar selector or its previous and next buttons to choose a pattern
+bar. Fit, Steps and Wide keep the same horizontal position when changing
+zoom. Bar actions can copy or paste between patterns of the same
+instrument type, duplicate within the four-bar limit, rotate one step
+either way, or clear the selected row or bar. Undo pattern edit reverses
+up to 24 edits in the current session. Simultaneous hits, accents and
+slides move with the steps.
+
+Loop bar repeats the selected bar of a multi-bar arrangement. When
+transport is running it takes effect at the next unscheduled bar boundary.
+The full arrangement remains available and exports with its original
+loop length. Score-clock playback follows the score instead.

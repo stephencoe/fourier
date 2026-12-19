@@ -168,6 +168,9 @@ export function readRack(text: string): RackConfig {
         !Number.isFinite(track.gain) || track.gain < 0 || track.gain > 1 ||
         typeof track.pattern !== "string" || typeof track.mute !== "boolean" || typeof track.solo !== "boolean")
       throw new Error("Invalid Rack instrument.");
+    const { name } = track;
+    if (name !== undefined && (typeof name !== "string" || !name.trim() || name.length > 80))
+      throw Error("Invalid Rack track name.");
     const layer = track.layer ?? 1;
     if (!Number.isInteger(layer) || layer < 1 || layer > 4) throw new Error("Invalid layer stage.");
     parseRackPattern(track.type, track.pattern);
@@ -217,7 +220,7 @@ export function readRack(text: string): RackConfig {
       if (!parameter || !("min" in parameter)) throw new Error("Automation target is unavailable.");
       state.automation[target] = readLane(lane?.mode, lane?.points, parameter.min, parameter.max);
     }
-    tracks.push({ ...state, insert, bypass, send, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo, layer });
+    tracks.push({ ...state, ...(name !== undefined && { name }), insert, bypass, send, pattern: track.pattern, gain: track.gain, mute: track.mute, solo: track.solo, layer });
   }
   return { arrangement: typeof value.arrangement === "string" ? value.arrangement : undefined, version: 2, bpm: value.bpm, bars, scoreClock, stage, buildUp, echo, tracks };
 }
@@ -377,15 +380,24 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
 }
 
 
-export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true, monitor = 1) {
+export function rackPlaybackStep(step: number, bar?: number) {
+  return bar === undefined ? step : bar * 16 + step % 16;
+}
+
+export function startRack(audio: BaseAudioContext, config: RackConfig, onStep = (_step: number, _time: number) => {}, loop = true, monitor = 1, loopBar?: number) {
   const session = createRackSession(audio, config, audio.currentTime, monitor);
   const start = audio.currentTime + 0.05;
+  let requestedBar = config.scoreClock ? undefined : loopBar;
+  let activeBar = requestedBar;
   const stop = stepClock(audio, start, session.stepCount, session.stepDuration, (step, at, length) => {
-    onStep(step, at);
-    session.schedule(step, at, length);
+    if (step % 16 === 0) activeBar = requestedBar;
+    const position = rackPlaybackStep(step, activeBar);
+    onStep(position, at);
+    session.schedule(position, at, length);
   }, loop, 0.15);
   return {
     ...session,
+    loopBar(bar?: number) { requestedBar = config.scoreClock ? undefined : bar; },
     dispose() {
       stop();
       session.dispose();
