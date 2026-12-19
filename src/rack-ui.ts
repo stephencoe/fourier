@@ -20,7 +20,7 @@ import { automationSegment, automationTargets, readLane } from "./rack-automatio
 import { arrangement, arrangements } from "./arrangements.js";
 import { inserts } from "./rack-effects.js";
 import { arrangementStep, audibleTracks, canAddInstrument, copyRack, copyRackTrack, fitsRackAudio, newRack, packRack, rackFileLimit, rackFromReconstruction, readRack, startRack, trackFromPatch } from "./rack-session.js";
-import { acidParameters, instrumentState, instruments, parseRackPattern, synthParameters, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
+import { acidParameters, instrumentState, instruments, parseRackPattern, rackPatternLimit, synthParameters, type InstrumentState, type InstrumentType } from "./rack-instruments.js";
 import type { Reconstruction } from "./reconstruction.js";
 import { $, context, labels, onRouteExit, chart, plot, routeSignal, slider } from "./ui.js";
 
@@ -448,7 +448,8 @@ export function rackWorkbench() {
           ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][note % 12] + (Math.floor(note / 12) - 1);
         const { accent, tie, legato } = articulation(events.slice(barStart, barStart + 16), index, patch);
         const gate = track.type === "acid" ? tie ? 1 : legato ? Math.max(.85, patch.gate) : patch.gate : .7;
-        const info = name + (accent ? " !" : "") + (tie ? " ↗" : "");
+        const names = [name, ...(event.additional ?? []).map(hit => padNames.get(hit.note!) ?? pitchName(hit.note!))];
+        const info = names.join(" + ") + (accent ? " !" : "") + (tie ? " ↗" : "");
         cell.title = `Bar ${Math.floor(step / 16) + 1}, step ${index + 1}, ${!overview ? info : "Active beat"}`;
         if (!overview && note !== null && definition.pitched) {
           cell.style.top = (1 - (note - low) / spread) * (focus ? 60 : 68) + "%";
@@ -537,8 +538,8 @@ export function rackWorkbench() {
       </div><div data-rack-panel="pattern">
         <div ${track.score ? "hidden" : ""}><div data-pattern-editor></div><details><summary>Precise pattern text</summary>
         <label>${track.type === "drums" ? "Drum masks (00–FF), append ! for Accent" : definition.pitched ? "Notes 24–84, dot for rest" : "Triggers (1 or 0)"}
-          <textarea name="pattern" rows="2" maxlength="512"></textarea></label>
-        ${track.type === "acid" ? "<small>Append ! for accent or ~ for slide.</small>" : ""}
+          <textarea name="pattern" rows="2" maxlength="${rackPatternLimit(track.type)}"></textarea></label>
+        ${track.type === "acid" ? "<small>Append ! for accent or ~ for slide.</small>" : track.type === "sampler" ? "<small>Join simultaneous hits with +, for example 60+61.</small>" : ""}
         <small>16 steps per bar. Separate bars with |.</small>
         <small class="rack-error" aria-live="polite"></small>
       </details></div>

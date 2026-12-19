@@ -10,7 +10,7 @@ import type { NativePatch } from "./native-patch.js";
 import { sampleSpeed, type SamplePatch } from "./patch-library.js";
 import type { Automation, AutomationTarget } from "./rack-automation.js";
 import type { Insert } from "./rack-effects.js";
-import { acidPatch, acidPattern, createAcid, parseAcidPattern, type AcidStep } from "./acid.js";
+import { acidPatch, acidPattern, createAcid, parseAcidPattern, parseAcidStep, type AcidStep } from "./acid.js";
 import { library, libraryRate, librarySound } from "./library.js";
 import { synth } from "./score.js";
 import { createSynth, startingPatch, type SynthPatch } from "./synth.js";
@@ -43,12 +43,14 @@ export interface InstrumentState {
   send: number;
 }
 
+export interface RackStep extends AcidStep { additional?: AcidStep[] }
+
 export interface InstrumentInstance {
   readonly state: InstrumentState;
   readonly output: GainNode;
   readonly automation?: Partial<Record<AutomationTarget, AudioParam[]>>;
   update(): void;
-  schedule(events: readonly AcidStep[], step: number, time: number, duration: number): void;
+  schedule(events: readonly RackStep[], step: number, time: number, duration: number): void;
   scheduleNote?(note: number, time: number, duration: number, velocity: number, accent: boolean, glide: boolean): void;
   dispose(time: number): void;
 }
@@ -115,8 +117,11 @@ export function instrumentState(type: InstrumentType, id: number): InstrumentSta
   };
 }
 
-export function parseRackPattern(type: InstrumentType, text: string): AcidStep[] {
-  if (text.length > 512) throw new Error("Pattern is too long.");
+export const samplerHitsPerStep = 8;
+export const rackPatternLimit = (type: InstrumentType) => type === "sampler" ? 4 * 16 * samplerHitsPerStep * 5 + 9 : 512;
+
+export function parseRackPattern(type: InstrumentType, text: string): RackStep[] {
+  if (text.length > rackPatternLimit(type)) throw new Error("Pattern is too long.");
   const bars = text.trim().split(/\s*\|\s*/);
   if (bars.length > 4) throw new Error("Use up to four bars separated by |.");
   return bars.flatMap(bar => {
@@ -125,6 +130,20 @@ export function parseRackPattern(type: InstrumentType, text: string): AcidStep[]
       if (steps.length !== 16 || steps.some(step => !/^[0-9a-f]{2}!?$/i.test(step)))
         throw Error("Enter sixteen two-digit hex drum masks, optionally followed by ! for Accent.");
       return steps.map(step => ({ note: Number.parseInt(step, 16) || null, accent: step.endsWith("!"), slide: false }));
+    }
+    if (type === "sampler") {
+      const steps = bar.split(/\s+/);
+      if (steps.length !== 16) throw Error("Enter 16 steps.");
+      return steps.map(token => {
+        if (!token.includes("+")) return parseAcidStep(token);
+        const hits = token.split("+");
+        if (hits.length > samplerHitsPerStep) throw Error("Use up to eight simultaneous notes.");
+        const [first, ...additional] = hits.map(parseAcidStep);
+        const notes = [first, ...additional].map(hit => hit.note);
+        if (notes.includes(null) || new Set(notes).size !== notes.length)
+          throw Error("Use distinct notes for simultaneous hits.");
+        return { ...first, additional };
+      });
     }
     if (instruments[type].pitched) return parseAcidPattern(bar);
     if (!/^[01]{16}$/.test(bar)) throw new Error("Enter sixteen triggers per bar using 0 and 1.");
@@ -175,8 +194,10 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
       const voice = createSampler(audio, output, state.native.settings);
       scheduleNote = voice.scheduleNote;
       schedule = (events, step, time, duration) => {
-        const { note, accent } = events[step];
-        if (note !== null) voice.scheduleNote(note, time, duration * .82, accent ? .94 : .62);
+        const event = events[step];
+        for (const { note, accent } of [event, ...(event.additional ?? [])]) {
+          if (note !== null) voice.scheduleNote(note, time, duration * .82, accent ? .94 : .62);
+        }
       };
       dispose = voice.dispose;
       break;
