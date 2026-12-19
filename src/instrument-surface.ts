@@ -4,6 +4,8 @@ import { context, onRouteExit, plotColour } from "./ui.js";
 const paths = {
   play: '<path d="m8 5 12 7-12 7z"/>',
   slide: '<path d="M6 17 17 6m-7 0h7v7"/>',
+  mute: '<path d="M4 9h4l5-4v14l-5-4H4zm12 1 5 5m0-5-5 5"/>',
+  solo: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="4" y="12" width="4" height="7" rx="1"/><rect x="16" y="12" width="4" height="7" rx="1"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
   record: '<circle cx="12" cy="12" r="6"/>',
   edit: '<path d="m15 4 5 5M4 20l5-1L21 7l-4-4L5 15z"/>',

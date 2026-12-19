@@ -580,3 +580,27 @@ html:has(.context-sound-picker[open]) { overflow: hidden; }
 .context-sound-editor .sound-picker-body { padding-block: .25rem .75rem; }
 .context-sound-editor .sound-picker-body input[type="number"] { width: 7rem; }
 .context-sound-editor .waveform-region { min-width: 0; }
+
+.rack-pattern .pattern-grid:has(.pattern-sound-label) {
+  --label-width: clamp(6rem, 20vw, 8rem);
+}
+.rack-pattern .pattern-sound-label {
+  min-width: 0;
+  border-inline-start: 2px solid var(--identity);
+  padding-inline: .15rem;
+}
+.pattern-sound-label > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pattern-sound-tools { display: flex; }
+.instrument-surface .rack-pattern .pattern-sound-tools button { width: 44px; min-width: 44px; }
+.instrument-surface .rack-mix button[aria-pressed=true] {
+  background: var(--surface-control);
+  box-shadow: inset 0 0 0 2px var(--surface-live);
+}
+.pattern-actions .row { margin-block: .35rem; }
+.pattern-actions p:empty { display: none; }
+.pattern-navigation button { min-width: 44px; font-size: 1.15rem; }

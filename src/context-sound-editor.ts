@@ -133,22 +133,22 @@ export function contextSoundEditor(host: HTMLElement) {
     if (restore) previous?.trigger.focus({ preventScroll: true });
   }
 
-  function audition(which: "before" | "draft" | "original") {
-    if (!target) return;
+  function audition(which: "before" | "draft" | "original", soundTarget = target) {
+    if (!soundTarget) return;
     stop();
     try {
-      const original = which === "original" ? target.origin : undefined;
+      const original = which === "original" ? soundTarget.origin : undefined;
       const zone = original
         ? { ...samplerZone(0, original.data.length), oneShot: true as const }
-        : which === "before" ? target.zone : draft();
-      const settings = original ? { ...samplerSettings(), recordings: [samplerRecording(original)] } : target.settings;
+        : which === "before" ? soundTarget.zone : draft();
+      const settings = original ? { ...samplerSettings(), recordings: [samplerRecording(original)] } : soundTarget.settings;
       const audio = context();
       bus = audio.createGain();
       bus.gain.value = .24;
       bus.connect(audio.destination);
       const voice = sampler = createSampler(audio, bus, { ...settings, zones: [zone] });
-      const duration = target.beat?.duration() ?? .45;
-      voice.scheduleNote(zone.low, audio.currentTime + .02, duration, target.beat ? .62 : .7);
+      const duration = soundTarget.beat?.duration() ?? .45;
+      voice.scheduleNote(zone.low, audio.currentTime + .02, duration, soundTarget.beat ? .62 : .7);
       timer = window.setTimeout(stop, Math.ceil((duration + settings.envelope.release + .1) * 1000) +
         (zone.oneShot ? Math.ceil(1000 * (zone.end - zone.start) / settings.recordings[zone.recording].rate /
           2 ** ((zone.low - zone.root + (zone.tune ?? 0) / 100) / 12)) : 0));
@@ -200,6 +200,8 @@ export function contextSoundEditor(host: HTMLElement) {
   window.addEventListener("pagehide", stop, { signal });
 
   return {
+    stopAudition: stop,
+    audition(next: Target) { audition("before", next); },
     open(next: Target) {
       if (target || signal.aborted) return;
       target = next;
