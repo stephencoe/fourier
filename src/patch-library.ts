@@ -1,6 +1,6 @@
 import { readSampleShape, type SampleShape } from "./sample-shape.js";
 import { readNativePatch, type NativePatch } from "./native-patch.js";
-import { recordingBytes } from "./sampler-settings.js";
+import { readSampler, recordingBytes, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
 import type { SoundAsset } from "./workspace.js";
 
 export interface SamplePatch {
@@ -140,4 +140,15 @@ export function readPatch(value: unknown): EditablePatch {
   if (sound.originId !== original.id) throw new Error("The patch is missing its original sound.");
   return { version: 1, instrument: "sample", id: string(item.id, 128), name: string(item.name, 80),
     root, sound, original, ...(octave !== undefined && { auditionOctave: octave }), ...(item.shape !== undefined && { shape: readSampleShape(item.shape) }) };
+}
+
+// Save a pad recipe as a portable instrument using its recording and retained origin.
+export async function savePadVariant(settings: SamplerSettings, zone: SamplerZone, name: string) {
+  const recording = settings.recordings[zone.recording];
+  const origin = recording.source && settings.recordings.find(item => item.source?.id === recording.source!.originId);
+  await savePatch({
+    version: 2, instrument: "sampler", id: crypto.randomUUID(), name: name.slice(0, 80),
+    settings: readSampler({ ...settings, recordings: origin && origin !== recording ? [recording, origin] : [recording],
+      zones: [{ ...zone, recording: 0 }], builderView: "pads" }),
+  });
 }

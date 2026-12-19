@@ -1,10 +1,11 @@
+import { duplicateZone, moveZoneHistory, rememberZone, zoneFor, type SoundHistory } from "./sample-history.js";
 import { contextSoundEditor, shapeZone } from "./context-sound-editor.js";
 import { icon, waveformThumbnail } from "./instrument-surface.js";
 import { contextSoundPicker, soundColour, soundDisplayName } from "./context-sound-picker.js";
 import { assignSoundToPad, padNotes, starterBeat } from "./builder-settings.js";
 import { openNative, takeNative, takeNativeApply } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
-import { downloadJSON, listPatches, packPatch, savePatch } from "./patch-library.js";
+import { downloadJSON, listPatches, packPatch, savePadVariant, savePatch } from "./patch-library.js";
 import { addPatchToRack } from "./rack-ui.js";
 import { createSampler } from "./sampler.js";
 import { performanceViews, readSampler, samplerSettings, type PerformanceView } from "./sampler-settings.js";
@@ -19,14 +20,14 @@ const performanceControls = {
   keyboard: { label: "Keys", glyph: "keys" },
 } as const satisfies Record<PerformanceView, { label: string; glyph: "pads" | "keys" }>;
 type Apply = ReturnType<typeof takeNativeApply>;
-type Draft = { working: Kit; saved?: Kit; selected: number; mode: Mode; apply?: Apply };
+type Draft = { working: Kit; saved?: Kit; selected: number; mode: Mode; history: SoundHistory; apply?: Apply };
 const libraryDrafts = new Map<string, Draft>();
 const laneDrafts = new WeakMap<object, Draft>();
 let library: Draft | undefined;
 let exploration: { route: "Microscope" | "Granular"; sound: string; draft: Draft } | undefined;
 
 function newDraft(working: Kit, saved?: Kit, apply?: Apply): Draft {
-  return { working, saved, selected: padNotes[0], mode: "play", apply };
+  return { working, saved, selected: padNotes[0], mode: "play", history: new Map(), apply };
 }
 
 function dirty(draft: Draft) {
@@ -64,24 +65,27 @@ function emptyKit(name = "Untitled instrument"): Kit {
 }
 
 export async function capturePadTargets() {
-  const active = library;
+  const drafts = new Map(libraryDrafts);
+  if (library) drafts.set(library.working.id, library);
   const kits = (await listPatches()).filter((patch): patch is Kit =>
-    patch.instrument === "sampler" && !!patch.settings.builderView && patch.id !== active?.working.id);
-  const targets = [...(active ? [active.working] : []), ...kits];
+    patch.instrument === "sampler" && !!patch.settings.builderView && !drafts.has(patch.id));
+  const targets = [...Array.from(drafts.values(), draft => draft.working), ...kits];
   return {
     targets,
     async assign(id: string, note: number, sound: SoundAsset, original: SoundAsset) {
-      const current = active && id === active.working.id ? active.working : id ? (await listPatches()).find(patch => patch.id === id) : emptyKit("Captured sounds");
+      const draft = drafts.get(id);
+      const current = draft?.working ?? (id ? (await listPatches()).find(patch => patch.id === id) : emptyKit("Captured sounds"));
       if (current?.instrument !== "sampler" || !current.settings.builderView || !padNotes.some(pad => pad === note))
         throw Error("That kit or pad is unavailable.");
-      const filled = current.settings.zones.find(zone => zone.low === note);
-      if (filled && !confirm(`Replace ${current.settings.recordings[filled.recording].name} on Pad ${note - padNotes[0] + 1}?`))
+      const filled = zoneFor(current.settings, note);
+      if (filled && !confirm(`Replace ${filled.name ?? current.settings.recordings[filled.recording].name} on Pad ${note - padNotes[0] + 1}?`))
         throw Error("Pad kept. Choose another pad or close the capture.");
       const next = { ...current, settings: assignSoundToPad(current.settings, note, sound, 0, sound.data.length, original) };
-      if (active && id === active.working.id) {
-        active.working = next;
-        libraryDrafts.set(next.id, active);
-        return { name: next.name, open: () => { library = active; location.hash = "InstrumentBuilder"; } };
+      if (draft) {
+        rememberZone(draft.history, note, filled, zoneFor(next.settings, note));
+        draft.working = next;
+        libraryDrafts.set(next.id, draft);
+        return { name: next.name, open: () => { library = draft; location.hash = "InstrumentBuilder"; } };
       }
       await savePatch(next);
       return {
@@ -153,7 +157,14 @@ export function instrumentBuilder(fresh: boolean) {
         <p id="builder-status" role="status"></p>
         <div id="builder-editing" hidden>
           <label>Instrument name <input id="builder-name" maxlength="80"></label>
+          <div class="row builder-sound-history">
+            <button id="builder-undo">Undo pad edit</button><button id="builder-redo">Redo pad edit</button>
+          </div>
           <div id="builder-shaping" hidden>
+            <div class="row">
+              <label>Duplicate to <select id="builder-copy-target"></select></label>
+              <button id="builder-copy">Duplicate sound</button>
+            </div>
             <label>Sound name <input id="builder-pad-name" maxlength="80"></label>
             <details><summary>Source</summary><p id="builder-source"></p><ol id="builder-history"></ol>
               <button id="builder-original" hidden>Inspect original</button>
@@ -254,6 +265,15 @@ export function instrumentBuilder(fresh: boolean) {
     }
     element("editing").hidden = draft.mode !== "edit";
     element("shaping").hidden = !hasSound;
+    for (const direction of ["undo", "redo"] as const)
+      button(direction).disabled = blocked || !draft.history.get(draft.selected)?.[direction].length;
+    const copyTarget = choice("copy-target");
+    copyTarget.replaceChildren(...padNotes.filter(note => note !== draft.selected).map(note => {
+      const label = zoneFor(kit.settings, note) ? " · occupied" : " · empty";
+      return new Option(`Pad ${note - padNotes[0] + 1}${label}`, String(note));
+    }));
+    const empty = padNotes.find(note => note !== draft.selected && !zoneFor(kit.settings, note));
+    if (empty !== undefined) copyTarget.value = String(empty);
     element("explore").hidden = !hasSound || blocked;
     button("save").disabled = !filled || blocked || (!modified && !apply);
     button("revert").disabled = !modified || blocked;
@@ -323,11 +343,14 @@ export function instrumentBuilder(fresh: boolean) {
           const sound = localSound(target.recording);
           editor.open({
             name: target.name ?? soundDisplayName(sound), label: `${kit.name} · Pad ${index + 1}`,
-            sound, settings: kit.settings, zone: target, trigger: edit,
+            sound, settings: kit.settings, zone: target, trigger: edit, origin: originFor(sound),
+            save(updated) { return savePadVariant(kit.settings, updated, updated.name ?? soundDisplayName(sound)); },
             apply(updated) {
+              rememberZone(draft.history, note, target, updated);
               change({ ...kit, settings: { ...kit.settings, zones: kit.settings.zones.map(item => item === target ? updated : item) } });
               const wave = pad.querySelector("canvas")!;
               waveformThumbnail(wave, sound.data.subarray(updated.start, updated.end));
+              sync();
               tell(`Sound updated on Pad ${index + 1}.`);
             },
           });
@@ -389,11 +412,34 @@ export function instrumentBuilder(fresh: boolean) {
     if (draft.mode !== "edit" || !current) return;
     const name = field("pad-name").value.trim() || undefined;
     if (name === current.name) return;
-    const zones = kit.settings.zones.map(item => item === current ? { ...item, name } : item);
+    const updated = { ...current, name };
+    const zones = kit.settings.zones.map(item => item === current ? updated : item);
+    rememberZone(draft.history, draft.selected, current, updated);
     change({ ...kit, settings: { ...kit.settings, zones } });
     drawPads();
     sync();
   };
+  for (const direction of ["undo", "redo"] as const) button(direction).onclick = () => {
+    panic();
+    change({ ...kit, settings: moveZoneHistory(draft.history, kit.settings, draft.selected, direction) });
+    drawPads(); loadShape(); sync();
+  };
+  button("copy").onclick = () => {
+    const current = zone();
+    if (!current || busy) return;
+    const destination = Number(choice("copy-target").value);
+    const before = zoneFor(kit.settings, destination);
+    if (before && !confirm(`Replace the sound on Pad ${destination - padNotes[0] + 1}?`)) return;
+    try {
+      const settings = duplicateZone(kit.settings, current, destination);
+      rememberZone(draft.history, destination, before, zoneFor(settings, destination));
+      change({ ...kit, settings });
+      draft.selected = destination;
+      panic(); drawPads(); loadShape(); sync();
+      tell(`Sound duplicated to Pad ${padNumber()}.`);
+    } catch (error) { tell((error as Error).message); }
+  };
+
   function openPicker(trigger: HTMLButtonElement, record = false) {
     if (busy) return;
     panic();
@@ -415,6 +461,7 @@ export function instrumentBuilder(fresh: boolean) {
         });
         if (original) rememberSound(original);
         if (sound.rate <= 48000) rememberSound(sound);
+        rememberZone(draft.history, target, existing, zoneFor(settings, target));
         change({ ...kit, settings });
         setMode("play");
         drawPads();
@@ -441,7 +488,7 @@ export function instrumentBuilder(fresh: boolean) {
       await savePatch(apply ? { ...patch, id: crypto.randomUUID() } : patch);
       if (!apply) {
         draft.saved = snapshot;
-        if (draft.working === snapshot) libraryDrafts.delete(snapshot.id);
+        if (draft.working === snapshot && !draft.history.size) libraryDrafts.delete(snapshot.id);
       }
       if (!signal.aborted) tell(apply ? "Instrument copy saved on this device." : "Instrument saved on this device.");
     } catch (error) { if (!signal.aborted) tell((error as Error).message); }
@@ -450,6 +497,7 @@ export function instrumentBuilder(fresh: boolean) {
   button("revert").onclick = () => {
     if (busy || !confirm("Revert unsaved changes to this instrument?")) return;
     if (!apply) libraryDrafts.delete(kit.id);
+    draft.history.clear();
     kit = draft.working = draft.saved ?? { ...emptyKit(), id: kit.id };
     setMode("play"); drawPads(); sync();
     tell("Changes reverted.");

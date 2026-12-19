@@ -659,3 +659,11 @@ queued hits. The same trim, tuning and gain controls can preview an
 unassigned candidate with the destination kit's mapping and sampler
 settings. Compare the first hit after a draft change by ear on a device
 to check whether the scheduling delay is noticeable in practice (#83).
+
+## Clank variations (#153)
+
+Duplicating a pad keeps the original pitch interval by moving the root and
+trigger together. Per-pad history can retain mapping objects and refer to
+the existing recording indices, including replaced takes. Undo leaves the
+old takes inside the sampler's existing bounds and never rewrites a source
+recording.
