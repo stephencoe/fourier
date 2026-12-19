@@ -196,7 +196,7 @@ export function createInstrument(audio: BaseAudioContext, state: InstrumentState
       if (state.native?.instrument !== "sampler") throw Error("The Rack lane needs a sampler patch.");
       const voice = createSampler(audio, output, state.native.settings);
       setSamplerZones = voice.setZones;
-      scheduleNote = voice.scheduleNote;
+      scheduleNote = (note, time, duration, velocity) => voice.scheduleNote(note, time, duration, velocity);
       schedule = (events, step, time, duration) => {
         const event = events[step];
         for (const { note, accent } of [event, ...(event.additional ?? [])]) {

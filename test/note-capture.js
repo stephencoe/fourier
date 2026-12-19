@@ -46,7 +46,7 @@ test("capture pads retain one-shot pitch, timing and original through patch and 
   const audio = {
     createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
     createBiquadFilter: () => ({ ...node(), frequency: {}, Q: {} }),
-    createGain: () => ({ ...node(), gain: { setValueAtTime() {} } }),
+    createGain: () => ({ ...node(), gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } }),
     createBufferSource() {
       const source = { ...node(), playbackRate: {}, start(...args) { this.started = args; }, stop(time) { this.end = time; } };
       sources.push(source);

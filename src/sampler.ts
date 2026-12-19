@@ -32,7 +32,7 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
   const sources = new Set<Voice>();
   let disposed = false;
 
-  function trigger(note: number, velocity: number, time: number, duration?: number, token?: string) {
+  function trigger(note: number, velocity: number, time: number, duration?: number, token?: string, ended?: () => void) {
     if (disposed || velocity <= 0) return;
     const zone = zoneAt(note, Math.max(1, Math.min(127, Math.round(velocity * 127))));
     if (!zone) return;
@@ -84,9 +84,14 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
     };
     voices.add(voice);
     sources.add(voice);
-    source.onended = () => { voices.delete(voice); sources.delete(voice); source.disconnect(); amp.disconnect(); };
+    source.onended = () => { voices.delete(voice); sources.delete(voice); source.disconnect(); amp.disconnect(); ended?.(); };
     source.start(time, zone.start / recording.rate);
-    if (zone.oneShot) source.stop(naturalEnd);
+    if (zone.oneShot) {
+      const fade = Math.min(.005, (naturalEnd - time) * .1);
+      gain.setValueAtTime(level, naturalEnd - fade);
+      gain.linearRampToValueAtTime(0, naturalEnd);
+      source.stop(naturalEnd);
+    }
     else if (duration !== undefined && time + duration < naturalEnd) voice.release(time + duration);
     else if (!zone.loop) {
       const fade = Math.max(time, naturalEnd - .005);
@@ -113,8 +118,8 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
       trigger(note, velocity, audio.currentTime, undefined, token);
     },
     noteOff,
-    scheduleNote(note: number, time: number, duration: number, velocity: number) {
-      trigger(note, velocity, time, duration);
+    scheduleNote(note: number, time: number, duration: number, velocity: number, ended?: () => void) {
+      trigger(note, velocity, time, duration, undefined, ended);
     },
     dispose(time = audio.currentTime) {
       disposed = true;

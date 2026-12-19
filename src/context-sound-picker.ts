@@ -1,5 +1,5 @@
 import { contextSoundEditor, type ZoneShape } from "./context-sound-editor.js";
-import { captureHistory } from "./note-capture.js";
+import { padPlaysFullRegion } from "./builder-settings.js";
 import { samplerRecording, samplerZone, type SamplerSettings } from "./sampler-settings.js";
 import { importAudio } from "./audio-source.js";
 import { icon, waveformThumbnail } from "./instrument-surface.js";
@@ -325,15 +325,18 @@ export function contextSoundPicker(host: HTMLElement) {
     const [start, end] = region.frames();
     const zone = {
       ...samplerZone(0, end, note), low: note, high: note, start,
-      ...(captureHistory(sound.history) && { oneShot: true as const }), ...choice.shape,
+      ...(padPlaysFullRegion(sound) && { oneShot: true as const }),
+      ...(choice.shape && { start: choice.shape.start, end: choice.shape.end, gain: choice.shape.gain, tune: choice.shape.tune }),
     };
+    if (choice.shape?.oneShot === false) delete zone.oneShot;
+    if (choice.shape?.oneShot === true) zone.oneShot = true;
     editor.open({
       name: name.value.trim() || soundDisplayName(sound),
       label: destination.title,
       sound, settings: { ...settings, recordings: [samplerRecording(sound)] },
       zone, trigger: control("shape"), applyLabel: "Keep draft",
-      apply({ start, end, gain, tune }) {
-        candidate = { ...choice, shape: { start, end, gain, tune } };
+      apply({ start, end, gain, tune, oneShot }) {
+        candidate = { ...choice, shape: { start, end, gain, tune, oneShot: !!oneShot } };
         region.setSeconds(start / sound.rate, end / sound.rate);
         announce("Draft ready to assign.");
       },

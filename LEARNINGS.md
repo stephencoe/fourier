@@ -679,3 +679,13 @@ without changing either the pattern length or portable arrangement.
 Keys now uses the selected pad as a chromatic audition voice. Matching C4
 to the pad's current pitch retains captured tuning and leaves the fixed
 drum triggers used by Pads and Rack intact.
+
+## Full-word samples (#161)
+
+At 138 BPM a legacy Gate hit releases after about 89 ms, followed by the
+envelope release. Chromium rendered the end of a 0.78 s three-event
+fixture at +4 semitones only with One-shot. At the highest keyboard note
+the same resampled fixture rendered about 6 ms of signal. Hardware
+listening is still needed to distinguish that short sound from silence
+on the owner's device. Typing-key controls also now work while the
+builder's octave or sound selector retains focus.
