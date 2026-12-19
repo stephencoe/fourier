@@ -1,6 +1,6 @@
 import { captureHistory } from "./note-capture.js";
 import type { SoundAsset } from "./workspace.js";
-import { readSampler, samplerRecording, samplerZone, type SamplerRecording, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
+import { readSampler, samplerRecording, samplerZone, singleZoneSettings, type SamplerRecording, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
 
 export const padNotes = [60, 61, 62, 63, 64, 65, 66, 67] as const;
 
@@ -38,4 +38,10 @@ export function starterBeat(settings: SamplerSettings) {
 // C4 matches the pad's current pitch, including its root offset and tuning.
 export function keyboardAuditionSettings(settings: SamplerSettings, zone: SamplerZone): SamplerSettings {
   return { ...settings, zones: [{ ...zone, low: 0, high: 132, root: zone.root + 60 - zone.low }] };
+}
+
+export function pitchedPadSettings(settings: SamplerSettings, zone: SamplerZone, reference: number) {
+  const voice = singleZoneSettings(settings, { ...zone, low: 0, high: 127, root: reference + zone.root - zone.low });
+  return readSampler({ ...voice, builderView: undefined, performanceView: undefined,
+    auditionOctave: Math.max(0, Math.min(9, Math.floor(reference / 12) - 1)) });
 }

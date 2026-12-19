@@ -1,6 +1,6 @@
 import { readSampleShape, type SampleShape } from "./sample-shape.js";
 import { readNativePatch, type NativePatch } from "./native-patch.js";
-import { readSampler, recordingBytes, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
+import { readSampler, recordingBytes, singleZoneSettings, type SamplerSettings, type SamplerZone } from "./sampler-settings.js";
 import type { SoundAsset } from "./workspace.js";
 
 export interface SamplePatch {
@@ -144,11 +144,8 @@ export function readPatch(value: unknown): EditablePatch {
 
 // Save a pad recipe as a portable instrument using its recording and retained origin.
 export async function savePadVariant(settings: SamplerSettings, zone: SamplerZone, name: string) {
-  const recording = settings.recordings[zone.recording];
-  const origin = recording.source && settings.recordings.find(item => item.source?.id === recording.source!.originId);
   await savePatch({
     version: 2, instrument: "sampler", id: crypto.randomUUID(), name: name.slice(0, 80),
-    settings: readSampler({ ...settings, recordings: origin && origin !== recording ? [recording, origin] : [recording],
-      zones: [{ ...zone, recording: 0 }], builderView: "pads" }),
+    settings: readSampler(singleZoneSettings(settings, zone)),
   });
 }

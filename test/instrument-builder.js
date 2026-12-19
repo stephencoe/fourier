@@ -127,3 +127,21 @@ test("Keys audition transposes the selected pad without changing its stored mapp
   assert.equal(kit.zones[0].low, 62);
   assert.equal(kit.zones[0].high, 62);
 });
+
+test("a pitched voice reuses the captured PCM and retains the heard tuning at its chosen note", async () => {
+  const { pitchedPadSettings } = await import("../dist/builder-settings.js");
+  const { samplerPitchRatio } = await import("../dist/sampler-settings.js");
+  const kit = assignPad({ ...samplerSettings(), builderView: "pads" }, 62, recording, 1, 5, true);
+  const pad = { ...kit.zones[0], root: 60, tune: 400 };
+  const voice = pitchedPadSettings(kit, pad, 60);
+  assert.equal(voice.recordings[0].data, kit.recordings[0].data);
+  assert.deepEqual([voice.zones[0].low, voice.zones[0].high, voice.zones[0].start, voice.zones[0].end], [0, 127, 1, 5]);
+  assert.equal(voice.builderView, undefined);
+  assert.equal(voice.zones[0].oneShot, true);
+  assert.equal(kit.zones[0].low, 62);
+  const zone = voice.zones[0];
+  assert.equal(samplerPitchRatio(zone, 60), samplerPitchRatio(pad, 62));
+  assert.equal(samplerPitchRatio(zone, 72), 2 * samplerPitchRatio(zone, 60));
+  assert.ok(Math.abs(samplerPitchRatio(zone, 61) / samplerPitchRatio(zone, 60) - 2 ** (1 / 12)) < 1e-12);
+  assert.deepEqual(readPatch(JSON.parse(JSON.stringify(packPatch({ version:2, id:"voice", name:"Banana", instrument:"sampler", settings:voice })))).settings, voice);
+});

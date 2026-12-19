@@ -182,3 +182,15 @@ export function zoneSelector(zones: SamplerZone[]) {
     return options[next % options.length];
   };
 }
+
+export function singleZoneSettings(settings: SamplerSettings, zone: SamplerZone): SamplerSettings {
+  const recording = settings.recordings[zone.recording];
+  const originId = recording.source?.originId;
+  const origin = originId && settings.recordings.find(item => item.source?.id === originId);
+  return { ...settings, recordings: origin && origin !== recording ? [recording, origin] : [recording],
+    zones: [{ ...zone, recording: 0 }] };
+}
+
+export function samplerPitchRatio(zone: SamplerZone, note: number) {
+  return 2 ** ((note - zone.root + (zone.tune ?? 0) / 100) / 12);
+}

@@ -99,3 +99,12 @@ voice. **Gate** follows key release or the Rack step gate and supports
 loops. A pad tap auditions a Gate sound with a short fixed gate. Older
 saved zones that omit one-shot still use Gate. Set Playback in the sound
 editor to update an existing zone.
+
+To play a word as a melody, open its pad editor, choose the note that
+should sound like the pad (C4 by default), and select **Make pitched
+instrument**. The resulting sampler reuses the pad's recording and trim.
+Its reference note is a manual mapping, so speech and unpitched sounds
+work without pitch detection. Play the keyboard or add the voice to
+Rack and use named note rows such as C4, E4 and G4. The kit remains
+available through Return to kit. Resample playback changes both pitch
+and duration.

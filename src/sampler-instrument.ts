@@ -1,3 +1,4 @@
+import { contextSoundEditor } from "./context-sound-editor.js";
 import { loadRecordedInstrument, recordedInstruments, type RecordedInstrument } from "./instrument-library.js";
 import { importSfz } from "./sfz-import.js";
 import { importAudio } from "./audio-source.js";
@@ -30,10 +31,12 @@ export function samplerInstrument() {
   const signal = routeSignal();
   $("content").innerHTML = `
     <h1>Sampler 01</h1>
-    <div class="row transport"><button id="sampler-play">Play mapped note</button><button id="sampler-stop">Stop</button></div>
+    <div class="row transport"><button id="sampler-play">Play mapped note</button><button id="sampler-stop">Stop</button>
+      <button id="sampler-context-edit">Edit sound</button>
+      ${location.hash.endsWith("/from-kit") ? '<a href="#InstrumentBuilder">Return to kit</a>' : ""}</div>
     <div class="synth-keys" id="sampler-keys" role="group" aria-label="Sampler keyboard">${keyboardMarkup()}</div>
     <div class="row">
-      <label>Octave <select id="sampler-octave">${octaves}</select></label>
+      <label>Octave <select id="sampler-octave" data-note-shortcuts>${octaves}</select></label>
       <label>Play velocity <input id="sampler-velocity" type="number" min="1" max="127" value="90"></label>
     </div>
     <p id="sampler-status" role="status"></p>
@@ -94,6 +97,7 @@ export function samplerInstrument() {
       <button id="sampler-print">Inspect rendered note</button></div>
     ${nativeActions}
   `;
+  const editor = contextSoundEditor($("content"));
   let selected = 0;
   let live: ReturnType<typeof createSampler> | undefined;
   let bus: GainNode | undefined;
@@ -128,9 +132,35 @@ export function samplerInstrument() {
   const panic = bindKeyboard($("sampler-keys"), () => +select("octave").value, signal,
     (token, note) => {
       if (!settings.zones.length) { tell("Add a recording to play."); return; }
-      engine().live.noteOn(token, note, velocity());
+      const level = velocity();
+      if (!settings.zones.some(zone => note >= zone.low && note <= zone.high &&
+          Math.round(level * 127) >= zone.quiet && Math.round(level * 127) <= zone.loud)) {
+        tell(`${note <= 127 ? pitchName(note) : "That key"} has no sample mapping at this octave and velocity.`);
+        return;
+      }
+      tell("");
+      engine().live.noteOn(token, note, level);
     }, token => live?.noteOff(token), stop);
-  button("stop").onclick = panic;
+  button("stop").onclick = () => { panic(); editor.stopAudition(); };
+  select("octave").onchange = panic;
+  button("context-edit").onclick = () => {
+    const zone = settings.zones[selected];
+    if (!zone) return;
+    panic();
+    const recording = settings.recordings[zone.recording];
+    const original = recording.source
+      ? settings.recordings.find(item => item.source?.id === recording.source?.originId)
+      : recording;
+    editor.open({
+      name: zone.name ?? recording.name, label: "Sampler voice", sound: recordingAsset(recording),
+      origin: original && recordingAsset(original), settings, zone, pitched: true, trigger: button("context-edit"),
+      apply(updated) {
+        settings = readSampler({ ...settings, zones: settings.zones.map(item => item === zone ? updated : item) });
+        show();
+        tell("Sound updated.");
+      },
+    });
+  };
   button("play").onclick = () => {
     const zone = settings.zones[selected];
     const note = Math.max(zone.low, Math.min(zone.high, zone.root));
@@ -143,7 +173,7 @@ export function samplerInstrument() {
     const credit = $("sampler-credit");
     credit.hidden = !settings.credit;
     credit.textContent = settings.credit ?? "";
-    for (const id of ["sampler-play", "sampler-score", "sampler-print", "native-save", "native-rack", "native-apply", "native-export"])
+    for (const id of ["sampler-play", "sampler-context-edit", "sampler-score", "sampler-print", "native-save", "native-rack", "native-apply", "native-export"])
       $<HTMLButtonElement>(id).disabled = !zone || busy;
     button("load").disabled = input("sfz").disabled = input("sfz-folder").disabled = busy;
     input("files").disabled = busy || settings.recordings.length >= samplerCount || settings.zones.length >= samplerCount;
@@ -203,6 +233,7 @@ export function samplerInstrument() {
     for (const [key] of keyFields) zone[key] = input(key).valueAsNumber;
     zone.start = frame("start");
     zone.end = frame("end");
+    if (input("loop").checked) delete zone.oneShot;
     zone.loop = input("loop").checked ? { start: frame("loop-start"), end: frame("loop-end") } : undefined;
     const zones = [...settings.zones];
     zones[selected] = zone;
