@@ -27,7 +27,7 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
   filter.Q.value = settings.filter.resonance;
   if (!settings.filter.bypass) filter.connect(destination);
   const output = settings.filter.bypass ? destination : filter;
-  const zoneAt = zoneSelector(settings.zones);
+  let zoneAt = zoneSelector(settings.zones);
   const voices = new Set<Voice>();
   const sources = new Set<Voice>();
   let disposed = false;
@@ -107,6 +107,7 @@ export function createSampler(audio: BaseAudioContext, destination: AudioNode, s
   }
 
   return {
+    setZones(zones: SamplerSettings["zones"]) { zoneAt = zoneSelector(zones); },
     noteOn(token: string, note: number, velocity = .7) {
       noteOff(token);
       trigger(note, velocity, audio.currentTime, undefined, token);

@@ -109,3 +109,28 @@ test("Rack sampler hits share an onset and survive arrangement export and recall
     assert.throws(() => parseRackPattern("sampler", invalid + rest));
   assert.throws(() => parseRackPattern("acid", "60+61" + rest));
 });
+
+test("a contextual Rack draft affects only future hits on the selected instrument", async () => {
+  const { shapeZone } = await import("../dist/context-sound-editor.js");
+  const { audio, sources } = testAudio();
+  const zone = { ...settings.zones[0], low: 60, high: 60, oneShot: true };
+  const sister = { ...zone, low: 61, high: 61, root: 61 };
+  const patch = { version: 2, id: "kit", name: "Clank", instrument: "sampler",
+    settings: { ...settings, zones: [zone, sister] } };
+  const first = createInstrument(audio, trackFromPatch(patch, 1), 0);
+  const second = createInstrument(audio, trackFromPatch(patch, 2), 0);
+  const events = parseRackPattern("sampler", "60+61" + " .".repeat(15));
+  first.schedule(events, 0, .15, .15);
+  const draft = shapeZone(zone, { start: 1, end: 4, gain: .5, tune: -1200 }, sample.data.length);
+  first.setSamplerZones([draft, sister]);
+  first.schedule(events, 0, .30, .15);
+  second.schedule(events, 0, .30, .15);
+  first.setSamplerZones([zone, sister]);
+  first.schedule(events, 0, .45, .15);
+  assert.deepEqual(sources.map(source => source.playbackRate.value), [1, 1, .5, 1, 1, 1, 1, 1]);
+  assert.deepEqual(sources.map(source => source.started[1]), [0, 0, 1 / 8000, 0, 0, 0, 0, 0]);
+  assert.equal(sources[0].stopped, .15 + 5 / 8000);
+  assert.equal(zone.tune, undefined);
+  assert.throws(() => shapeZone(zone, { start: 1, end: 6, gain: 1 }, sample.data.length));
+  assert.throws(() => shapeZone(zone, { start: 1, end: 4, tune: 1201, gain: 1 }, sample.data.length));
+});

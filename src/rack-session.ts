@@ -1,4 +1,4 @@
-import { copySampler } from "./sampler-settings.js";
+import { copySampler, type SamplerSettings } from "./sampler-settings.js";
 import { readScore, readScoreTiming, scorePhrase } from "./music-score.js";
 import { checkRackScoreClock, rackScoreTimeline, scoreWindows, type RackScoreClock } from "./rack-score.js";
 import { readEffect } from "./effects.js";
@@ -351,6 +351,7 @@ export function createRackSession(audio: BaseAudioContext, config: RackConfig, s
   return {
     sync, schedule, stepDuration, stepCount,
     meter(id: number) { return active.get(id)?.meter; },
+    setSamplerZones(id: number, zones: SamplerSettings["zones"]) { active.get(id)?.instrument.setSamplerZones?.(zones); },
     patch(id: number) { active.get(id)?.instrument.update(); },
     reset(id: number) {
       const channel = active.get(id);

@@ -459,7 +459,7 @@ export function patchWorkbench() {
         pad.replaceChildren();
         const choices = padNotes.map((note, i) => {
           const zone = settings?.zones.find(zone => zone.low === note);
-          pad.add(new Option(`Pad ${i + 1} · ${zone ? settings?.recordings[zone.recording].name : "Empty"}`, String(note)));
+          pad.add(new Option(`Pad ${i + 1} · ${zone ? zone.name ?? settings?.recordings[zone.recording].name : "Empty"}`, String(note)));
           return zone ? undefined : note;
         });
         pad.value = String(choices.find(note => note !== undefined) ?? padNotes[0]);

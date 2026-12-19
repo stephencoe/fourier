@@ -1,0 +1,170 @@
+import { icon } from "./instrument-surface.js";
+import { createSampler } from "./sampler.js";
+import type { SamplerSettings, SamplerZone } from "./sampler-settings.js";
+import { context, routeSignal } from "./ui.js";
+import { connectRegion, waveformRegionMarkup } from "./waveform-region.js";
+import type { SoundAsset } from "./workspace.js";
+
+export type ZoneShape = Pick<SamplerZone, "start" | "end" | "tune" | "gain">;
+
+export function shapeZone(zone: SamplerZone, shape: ZoneShape, frames: number): SamplerZone {
+  const { start, end, gain = 1, tune = 0 } = shape;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= end || end > frames ||
+      !Number.isFinite(gain) || gain < 0 || gain > 4 || !Number.isFinite(tune) || Math.abs(tune) > 1200)
+    throw Error("Check the trim, gain and pitch values.");
+  if (zone.loop && (start > zone.loop.start || end < zone.loop.end))
+    throw Error("Keep both sample loop points inside the trim.");
+  return { ...zone, start, end, gain, tune };
+}
+
+type Target = {
+  name: string;
+  label: string;
+  sound: SoundAsset;
+  settings: SamplerSettings;
+  zone: SamplerZone;
+  beat?: { duration: () => number; preview: (zone?: SamplerZone) => void };
+  apply: (zone: SamplerZone) => void;
+  trigger: HTMLElement;
+  applyLabel?: string;
+};
+
+let serial = 0;
+
+export function contextSoundEditor(host: HTMLElement) {
+  const signal = routeSignal();
+  const prefix = `context-shape-${++serial}-`;
+  const dialog = document.createElement("dialog");
+  dialog.className = "context-sound-picker context-sound-editor";
+  dialog.setAttribute("aria-labelledby", prefix + "title");
+  dialog.innerHTML = `
+    <div class="sound-picker-heading">
+      <h2 id="${prefix}title" data-title></h2>
+      <button type="button" data-cancel aria-label="Cancel sound edit">${icon("close")}</button>
+    </div>
+    <div class="sound-picker-body">
+      <p data-target></p>
+      ${waveformRegionMarkup(prefix)}
+      <div class="row">
+        <label>Pitch (semitones) <input data-pitch type="number" min="-12" max="12" step="any" required></label>
+        <label>Gain (%) <input data-gain type="number" min="0" max="400" step="any" required></label>
+      </div>
+      <p>Envelope and filter follow the instrument.</p>
+      <div class="row">
+        <button type="button" data-before>${icon("play")} Before</button>
+        <button type="button" data-draft>${icon("play")} Draft</button>
+        <label data-beat-label hidden><input type="checkbox" data-beat> Hear draft in beat</label>
+      </div>
+      <p data-status role="status"></p>
+    </div>
+    <div class="sound-picker-footer">
+      <button type="button" data-reset>Reset draft</button>
+      <button type="button" data-apply></button>
+    </div>`;
+  host.append(dialog);
+  const field = <T extends HTMLElement = HTMLElement>(name: string) => dialog.querySelector<T>(`[data-${name}]`)!;
+  const pitch = field<HTMLInputElement>("pitch");
+  const gain = field<HTMLInputElement>("gain");
+  const beat = field<HTMLInputElement>("beat");
+  let target: Target | undefined;
+  let loading = false;
+  let sampler: ReturnType<typeof createSampler> | undefined;
+  let bus: GainNode | undefined;
+  let timer: number | undefined;
+  const region = connectRegion(updateBeat, prefix);
+
+  function stop() {
+    window.clearTimeout(timer);
+    sampler?.dispose();
+    bus?.disconnect();
+    sampler = bus = undefined;
+  }
+
+  function draft() {
+    const [start, end] = region.frames();
+    return shapeZone(target!.zone, { start, end, tune: pitch.valueAsNumber * 100, gain: gain.valueAsNumber / 100 }, target!.sound.data.length);
+  }
+
+  function updateBeat() {
+    if (!target || loading) return;
+    stop();
+    try {
+      target.beat?.preview(beat.checked ? draft() : undefined);
+      field("status").textContent = "";
+    } catch (error) {
+      target.beat?.preview();
+      field("status").textContent = (error as Error).message;
+    }
+  }
+
+  function reset() {
+    if (!target) return;
+    loading = true;
+    region.setSeconds(target.zone.start / target.sound.rate, target.zone.end / target.sound.rate);
+    pitch.value = String((target.zone.tune ?? 0) / 100);
+    gain.value = String((target.zone.gain ?? 1) * 100);
+    loading = false;
+    updateBeat();
+  }
+
+  function close(restore = true) {
+    const previous = target;
+    target = undefined;
+    stop();
+    previous?.beat?.preview();
+    if (dialog.open) dialog.close();
+    if (restore) previous?.trigger.focus({ preventScroll: true });
+  }
+
+  function audition(before: boolean) {
+    if (!target) return;
+    stop();
+    try {
+      const zone = before ? target.zone : draft();
+      const audio = context();
+      bus = audio.createGain();
+      bus.gain.value = .24;
+      bus.connect(audio.destination);
+      const voice = sampler = createSampler(audio, bus, { ...target.settings, zones: [zone] });
+      const duration = target.beat?.duration() ?? .45;
+      voice.scheduleNote(zone.low, audio.currentTime + .02, duration, target.beat ? .62 : .7);
+      timer = window.setTimeout(stop, Math.ceil((duration + target.settings.envelope.release + .1) * 1000) +
+        (zone.oneShot ? Math.ceil(1000 * (zone.end - zone.start) / target.sound.rate /
+          2 ** ((zone.low - zone.root + (zone.tune ?? 0) / 100) / 12)) : 0));
+      field("status").textContent = before ? "Playing before edit." : "Playing draft.";
+      void audio.resume().catch(() => {
+        if (sampler === voice) { stop(); field("status").textContent = "Audio unavailable."; }
+      });
+    } catch (error) { field("status").textContent = (error as Error).message; }
+  }
+
+  pitch.oninput = gain.oninput = beat.onchange = updateBeat;
+  field("before").onclick = () => audition(true);
+  field("draft").onclick = () => audition(false);
+  field("reset").onclick = reset;
+  field("cancel").onclick = () => close();
+  dialog.oncancel = event => { event.preventDefault(); close(); };
+  field("apply").onclick = () => {
+    if (!target) return;
+    try { target.apply(draft()); close(); }
+    catch (error) { field("status").textContent = (error as Error).message; }
+  };
+  signal.addEventListener("abort", () => close(false), { once: true });
+  window.addEventListener("pagehide", stop, { signal });
+
+  return {
+    open(next: Target) {
+      if (target || signal.aborted) return;
+      target = next;
+      field("title").textContent = next.name;
+      field("target").textContent = next.label;
+      field("apply").textContent = next.applyLabel ?? "Apply to sound";
+      field("beat-label").hidden = !next.beat;
+      beat.checked = !!next.beat;
+      loading = true;
+      dialog.showModal();
+      region.load(next.sound);
+      reset();
+    },
+  };
+}
