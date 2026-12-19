@@ -52,6 +52,10 @@ export function contextSoundEditor(host: HTMLElement) {
         <label>Pitch (semitones) <input data-pitch type="number" min="-12" max="12" step="any" required></label>
         <label>Gain (%) <input data-gain type="number" min="0" max="400" step="any" required></label>
       </div>
+      <div class="row" role="group" aria-label="Octave shortcuts">
+        <button type="button" data-octave-down>−1 octave</button>
+        <button type="button" data-octave-up>+1 octave</button>
+      </div>
       <p>Envelope and filter follow the instrument.</p>
       <div class="row">
         <button type="button" data-before>${icon("play")} Before</button>
@@ -160,6 +164,12 @@ export function contextSoundEditor(host: HTMLElement) {
   }
 
   pitch.oninput = gain.oninput = beat.onchange = updateBeat;
+  for (const [key, offset] of [["octave-down", -12], ["octave-up", 12]] as const) {
+    field(key).onclick = () => {
+      pitch.value = String(Math.max(-12, Math.min(12, (pitch.valueAsNumber || 0) + offset)));
+      updateBeat();
+    };
+  }
   field("before").onclick = () => audition("before");
   field("draft").onclick = () => audition("draft");
   field("original").onclick = () => audition("original");

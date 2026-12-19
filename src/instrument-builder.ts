@@ -2,7 +2,7 @@ import { duplicateZone, moveZoneHistory, rememberZone, zoneFor, type SoundHistor
 import { contextSoundEditor, shapeZone } from "./context-sound-editor.js";
 import { icon, waveformThumbnail } from "./instrument-surface.js";
 import { contextSoundPicker, soundColour, soundDisplayName } from "./context-sound-picker.js";
-import { assignSoundToPad, padNotes, starterBeat } from "./builder-settings.js";
+import { assignSoundToPad, keyboardAuditionSettings, padNotes, starterBeat } from "./builder-settings.js";
 import { openNative, takeNative, takeNativeApply } from "./native-patch-ui.js";
 import type { NativePatch } from "./native-patch.js";
 import { downloadJSON, listPatches, packPatch, savePadVariant, savePatch } from "./patch-library.js";
@@ -147,6 +147,7 @@ export function instrumentBuilder(fresh: boolean) {
           <div class="surface-segments" id="builder-view" role="group" aria-label="Performance interface">
             ${performanceViews.map(view => `<button type="button" data-performance="${view}">${icon(performanceControls[view].glyph)} ${performanceControls[view].label}</button>`).join("")}
           </div>
+          <label id="builder-key-sound-label">Sound <select id="builder-key-sound"></select></label>
           <label id="builder-octave-label">Octave <select id="builder-octave">
           ${Array.from({ length: 10 }, (_, i) => `<option>${i}</option>`).join("")}</select></label>
         </div>
@@ -229,10 +230,9 @@ export function instrumentBuilder(fresh: boolean) {
   }
   const panic = bindKeyboard(element("keyboard"), () => +choice("octave").value, signal,
     (token, note) => {
-      if (!busy && draft.mode === "play" && kit.settings.zones.some(zone => zone.low === note)) {
-        draft.selected = note;
-        engine().noteOn(token, note);
-      }
+      const current = zone();
+      if (!busy && draft.mode === "play" && performance() === "keyboard" && current)
+        engine(keyboardAuditionSettings(kit.settings, current)).noteOn(token, note);
     }, token => live?.noteOff(token), stop);
 
   function sync() {
@@ -257,7 +257,17 @@ export function instrumentBuilder(fresh: boolean) {
     button("replace").hidden = draft.mode !== "edit" || !hasSound;
     button("replace").disabled = blocked;
     choice("octave").value = String(kit.settings.auditionOctave ?? 4);
-    element("octave-label").hidden = element("keyboard").hidden = !keyboard;
+    element("key-sound-label").hidden = element("octave-label").hidden = element("keyboard").hidden = !keyboard;
+    if (keyboard) {
+      const sounds = choice("key-sound");
+      const zones = kit.settings.zones;
+      if (!hasSound && zones.length) draft.selected = zones[0].low;
+      sounds.replaceChildren(...zones.map(item =>
+        new Option(`Pad ${item.low - padNotes[0] + 1} · ${item.name ?? soundDisplayName(localSound(item.recording))}`, String(item.low))));
+      if (!zones.length) sounds.add(new Option("Add a sound in Pads"));
+      sounds.disabled = blocked || !zones.length;
+      if (zones.length) sounds.value = String(draft.selected);
+    }
     element("pads").hidden = keyboard;
     for (const pad of element("pads").querySelectorAll<HTMLButtonElement>("button")) {
       pad.disabled = blocked;
@@ -376,7 +386,7 @@ export function instrumentBuilder(fresh: boolean) {
       return step;
     }));
     element("mapping").textContent =
-      `Original pitch reference: note ${current.root}. Trigger note: ${current.low}. Keyboard octave changes which notes the keys play.`;
+      `Original pitch reference: note ${current.root}. Trigger note: ${current.low}. In Keys, C4 matches this pad’s pitch.`;
 
   }
 
@@ -394,6 +404,11 @@ export function instrumentBuilder(fresh: boolean) {
     const performanceView = performanceViews.find(view => view === control.dataset.performance);
     if (!performanceView || performanceView === performance()) return;
     change({ ...kit, settings: { ...kit.settings, performanceView } });
+    panic();
+    sync();
+  };
+  choice("key-sound").onchange = () => {
+    draft.selected = Number(choice("key-sound").value);
     panic();
     sync();
   };
